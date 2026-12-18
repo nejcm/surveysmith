@@ -203,7 +203,9 @@ function lastPointerSegment(path: string): string {
 }
 
 function keywordToCode(keyword: string): string {
-  const mapped = (SCHEMA_KEYWORD_CODES as Record<string, string>)[keyword];
+  const mapped = Object.hasOwn(SCHEMA_KEYWORD_CODES, keyword)
+    ? (SCHEMA_KEYWORD_CODES as Record<string, string>)[keyword]
+    : undefined;
   if (mapped !== undefined) return mapped;
   const name = keyword
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')

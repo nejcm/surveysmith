@@ -1,5 +1,5 @@
 import type { SurveyDefinition } from '@surveysmith/core';
-import { buildRespondentPrompt } from '@surveysmith/core/agent';
+import { buildRespondentPrompt, normalizePromptUrl } from '@surveysmith/core/agent';
 import { resolve } from 'node:path';
 import { errorMessage, formatDiagnostic, sanitizeText, usageError } from './format';
 import { helpText } from './help';
@@ -12,15 +12,6 @@ type PromptArgs = {
   url: string;
   help: boolean;
 };
-
-function isValidHttpUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 function parsePromptArgs(args: string[]): PromptArgs | string {
   let file: string | undefined;
@@ -53,7 +44,11 @@ function parsePromptArgs(args: string[]): PromptArgs | string {
   if (help) return { file: file ?? '', url: url ?? '', help: true };
   if (file === undefined) return 'missing <file>';
   if (url === undefined) return 'missing --url <page-url>';
-  if (!isValidHttpUrl(url)) return 'option --url requires an absolute http or https URL';
+  try {
+    normalizePromptUrl(url);
+  } catch (error) {
+    return `option --url: ${errorMessage(error)}`;
+  }
   return { file, url, help: false };
 }
 

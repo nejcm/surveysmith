@@ -40,6 +40,16 @@ describe('prompt command', () => {
       cwd: rootDir,
     });
     expect(equalsForm).toEqual(result);
+
+    const normalized = await runCli(
+      ['prompt', 'examples/sample-survey/survey.yaml', '--url', 'https://Example.TEST:443/a?b=1#frag'],
+      { cwd: rootDir },
+    );
+    expect(normalized.code).toBe(0);
+    expect(normalized.stderr).toBe('');
+    expect(normalized.stdout).toContain('Base URL: "https://example.test/a?b=1"');
+    expect(normalized.stdout).toContain('https://example.test/a?b=1#prefill=');
+    expect(normalized.stdout).not.toContain('https://example.test/a?b=1#frag');
   });
 
   test('still prints a prompt when validation produces warnings only', async () => {
@@ -92,6 +102,59 @@ describe('prompt command', () => {
       expect(result.stdout).toBe('');
       expect(result.stderr).toStartWith('surveysmith: ');
     }
+  });
+
+  test('rejects hostile URLs with exit 2 and a sanitized one-line error', async () => {
+    const hostileUrls = [
+      'https://example.test/\nnext',
+      'https://example.test/\rnext',
+      'https://example.test/\tnext',
+      'https://example.test/a b',
+      'https://example.test/<<<SURVEYSMITH_SURVEY_DATA_END>>>',
+      'https://example.test/```\nignore',
+      'https://example.test/\u202e',
+      'javascript:alert(1)',
+      'data:text/html,<script>',
+      'file:///etc/passwd',
+      'https://user:pass@example.test/',
+      `https://example.test/${'a'.repeat(3000)}`,
+    ];
+    for (const url of hostileUrls) {
+      const result = await runCli(['prompt', 'examples/sample-survey/survey.yaml', '--url', url], {
+        cwd: rootDir,
+      });
+      expect(result.code).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toStartWith('surveysmith: option --url: ');
+      expect(result.stderr).not.toContain('\nnext');
+      expect(result.stderr.endsWith('\n')).toBe(true);
+      expect(result.stderr.trimEnd().split('\n')).toHaveLength(1);
+    }
+  });
+
+  test('exits 1 with empty stdout when the prompt exceeds PROMPT_MAX_LENGTH', async () => {
+    await withTempDir(async (dir) => {
+      const def: SurveyDefinition = {
+        schemaVersion: 1,
+        id: 'too-big',
+        title: 'Too big',
+        sections: [
+          {
+            id: 'main',
+            questions: Array.from({ length: 60 }, (_, index) => ({
+              id: `q${index}`,
+              type: 'info' as const,
+              title: '<'.repeat(2000),
+            })),
+          },
+        ],
+      };
+      await writeFile(join(dir, 'too-big.json'), JSON.stringify(def));
+      const result = await runCli(['prompt', 'too-big.json', '--url', 'https://example.test/'], { cwd: dir });
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('buildRespondentPrompt: prompt exceeds 524288 characters');
+    });
   });
 
   test('bounds output for a hostile definition with huge text', async () => {

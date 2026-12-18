@@ -18,7 +18,7 @@
 4. **Fix and repeat** until validation exits `0`, then run `surveysmith lint survey.yaml` and resolve the warnings (warnings do not fail the command).
 5. **Compile** with `surveysmith validate survey.yaml --out survey.json`. Commit both files. The printed `sha256:` hash identifies this definition version.
 6. **Edit later** by changing the YAML and repeating steps 3 to 5. For a survey already collecting responses: never change or reuse an option `value` or question `id` (change the `label` instead); any edit changes the hash so stored responses stay tied to the definition that produced them; open pages with the old definition receive HTTP 409 on submit and must reload.
-7. **Offer the respondent agent link (optional)** with `surveysmith prompt survey.yaml --url https://your-survey.example/`. The command prints a prompt that rules first, then embeds the survey as one escaped JSON data block, then explains the `#prefill=` link format with a worked example. It refuses invalid definitions with the same diagnostics as `validate` (exit `1`) and reports usage problems with exit `2`.
+7. **Offer the respondent agent link (optional)** with `surveysmith prompt survey.yaml --url https://your-survey.example/`. The command prints a prompt with rules first, then embeds the survey as one escaped JSON data block, then explains the `#prefill=` link format with a worked example. It refuses invalid definitions with the same diagnostics as `validate` (exit `1`) and reports usage problems with exit `2`.
 
 ## Respondent prompt and opinion questions
 
