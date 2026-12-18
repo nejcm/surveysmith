@@ -25,6 +25,8 @@ export type RenderInput = {
   optionOrder?: (questionId: string) => string[];
   submitting?: boolean;
   submitError?: string | null;
+  exitHook?: boolean;
+  skipAnimations?: boolean;
 };
 
 type HeadingTag = 'h3' | 'h4';
@@ -1092,33 +1094,35 @@ function renderPage(
       children: [state.isLastPage ? 'Submit' : 'Next'],
     }),
   );
+  const actions = h('div', {
+    key: 'actions',
+    attrs: { class: SV_CLASS.actions },
+    children: actionChildren,
+  });
+  const pageChildren = nonNullChildren([
+    summary,
+    h('h2', {
+      key: 'page-heading',
+      attrs: {
+        class: SV_CLASS.pageHeading,
+        id: headingId,
+        [SV_ATTR.pageHeading]: '',
+        tabindex: '-1',
+      },
+      children: [headingText],
+    }),
+    ...sectionNodes,
+  ]);
+  const splitActions = input.exitHook === true;
   const page = h('section', {
     key: 'page',
     attrs: { class: SV_CLASS.page, [SV_ATTR.page]: String(state.progress.currentPage) },
-    children: nonNullChildren([
-      summary,
-      h('h2', {
-        key: 'page-heading',
-        attrs: {
-          class: SV_CLASS.pageHeading,
-          id: headingId,
-          [SV_ATTR.pageHeading]: '',
-          tabindex: '-1',
-        },
-        children: [headingText],
-      }),
-      ...sectionNodes,
-      h('div', {
-        key: 'actions',
-        attrs: { class: SV_CLASS.actions },
-        children: actionChildren,
-      }),
-    ]),
+    children: splitActions ? pageChildren : [...pageChildren, actions],
   });
   return h('form', {
     key: 'form',
     attrs: { class: SV_CLASS.form, novalidate: '' },
-    children: [page],
+    children: splitActions ? [page, actions] : [page],
   });
 }
 
@@ -1221,19 +1225,36 @@ export function renderSurvey(input: RenderInput): VNode {
   const title = resolveLocalizedText(input.def.title, input.locale);
   const description =
     input.def.description === undefined ? '' : resolveLocalizedText(input.def.description, input.locale);
+  const headerChildren: VNode[] = [h('h1', { key: 'title', attrs: { class: SV_CLASS.title }, children: [title] })];
+  if (description !== '') {
+    headerChildren.push(
+      h('p', {
+        key: 'description',
+        attrs: { class: SV_CLASS.description },
+        children: [description],
+      }),
+    );
+  }
+  if (input.exitHook === true) {
+    headerChildren.push(
+      h('label', {
+        key: 'motion-toggle',
+        attrs: { class: SV_CLASS.motionToggle },
+        children: [
+          h('input', {
+            key: 'input',
+            attrs: { type: 'checkbox', [SV_ATTR.motionToggle]: '' },
+            props: { checked: input.skipAnimations === true },
+          }),
+          h('span', { key: 'label', children: ['Skip animations'] }),
+        ],
+      }),
+    );
+  }
   const header = h('header', {
     key: 'header',
     attrs: { class: SV_CLASS.header },
-    children: nonNullChildren([
-      h('h1', { key: 'title', attrs: { class: SV_CLASS.title }, children: [title] }),
-      description === ''
-        ? null
-        : h('p', {
-            key: 'description',
-            attrs: { class: SV_CLASS.description },
-            children: [description],
-          }),
-    ]),
+    children: headerChildren,
   });
   const notices: VNode[] = [];
   if (prefilledCount > 0) {

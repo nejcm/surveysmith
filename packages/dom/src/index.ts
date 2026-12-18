@@ -1,5 +1,7 @@
 export { mount } from './mount';
-export type { MountOptions, MountedSurvey } from './mount';
+export type { ExitHandler, MountOptions, MountedSurvey } from './mount';
+export { DEFAULT_EXIT_TIMEOUT_MS } from './exit';
+export type { ExitContext, ExitDirection, ExitOutcome } from './exit';
 export { SV_ATTR, SV_CLASS } from './contract';
 export {
   RENDERABLE_TYPES,

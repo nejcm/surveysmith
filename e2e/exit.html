@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>surveysmith e2e exit harness</title>
+    <link rel="stylesheet" href="/packages/dom/dist/styles.css" />
+    <style>
+      #submission {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@surveysmith/core": "/packages/core/dist/index.js",
+          "@surveysmith/core/agent": "/packages/core/dist/agent.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="survey"></div>
+    <pre id="submission" hidden></pre>
+    <script type="module">
+      import { mount } from '/packages/dom/dist/index.js';
+
+      const params = new URLSearchParams(location.search);
+      const defPath = params.get('def') ?? 'e2e/fixtures/exit-survey.json';
+      let activeMode = params.get('mode') ?? 'quick';
+      const timeoutParam = params.get('timeout');
+      const timeoutMs = timeoutParam === null ? undefined : Number(timeoutParam);
+      const unstyled = params.get('unstyled') === '1';
+      const log = [];
+      globalThis.exitLog = log;
+      globalThis.setExitMode = (value) => {
+        activeMode = value;
+      };
+      try {
+        const response = await fetch(`/__definition?path=${encodeURIComponent(defPath)}`);
+        if (!response.ok) throw new Error(`definition ${defPath}: ${response.status}`);
+        const def = await response.json();
+        const output = document.getElementById('submission');
+        const mounted = mount(document.getElementById('survey'), def, {
+          unstyled,
+          exitTimeoutMs: timeoutMs,
+          onExit(el, ctx) {
+            globalThis.lastExitEl = el;
+            log.push({
+              type: 'onExit',
+              from: ctx.from,
+              to: ctx.to,
+              direction: ctx.direction,
+              tag: el.tagName.toLowerCase(),
+              className: el.className,
+              inert: el.hasAttribute('inert'),
+              inertProperty: el.inert === true,
+              ariaHidden: el.getAttribute('aria-hidden'),
+              containsActive: el.contains(document.activeElement),
+              questionId: el.querySelector('[data-sv-id]')?.getAttribute('data-sv-id') ?? null,
+              time: performance.now(),
+            });
+            if (activeMode === 'never') return new Promise(() => {});
+            if (activeMode === 'reject') return Promise.reject(new Error('exit failed'));
+            if (activeMode === 'full') {
+              const delay = Math.max(0, (timeoutMs ?? 1500) - 20);
+              return new Promise((resolve) => {
+                setTimeout(() => {
+                  log.push({ type: 'onExitResolved', time: performance.now() });
+                  resolve();
+                }, delay);
+              });
+            }
+            return Promise.resolve();
+          },
+          onSubmit(submission) {
+            output.hidden = false;
+            output.textContent = JSON.stringify(submission, null, 2);
+            output.dataset.ready = 'true';
+          },
+        });
+        const survey = mounted.survey;
+        for (const eventName of ['answer-committed', 'step-changed']) {
+          survey.on(eventName, (payload) => {
+            log.push({ type: eventName, ...payload, time: performance.now() });
+          });
+        }
+        globalThis.survey = survey;
+        globalThis.mounted = mounted;
+        globalThis.def = def;
+      } catch (error) {
+        globalThis.surveysmithE2eMountError = error instanceof Error ? error.message : String(error);
+      }
+      globalThis.surveysmithE2eMounted = true;
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@ import type {
   HiddenValues,
   Question,
   QuestionType,
+  StepChangedEvent,
   Submission,
   Survey,
   SurveyDefinition,
@@ -10,9 +11,16 @@ import type {
 import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
 import { parsePrefill } from '@surveysmith/core/agent';
 import { SV_ATTR, SV_CLASS } from './contract';
+import {
+  beginTransition,
+  createMotionController,
+  type ExitContext,
+  type RevealMode,
+  type TransitionHandle,
+} from './exit';
 import { focusIntent, type FocusIntent } from './focus';
 import { readHiddenFields } from './query';
-import { assertRenderable, renderSurvey } from './render';
+import { assertRenderable, renderSurvey, type RenderInput } from './render';
 import {
   childrenMatchDom,
   matchChildren,
@@ -22,6 +30,8 @@ import {
   type VNodeProps,
 } from './vdom';
 
+export type ExitHandler = (el: HTMLElement, context: ExitContext) => Promise<void>;
+
 export type MountOptions = {
   onSubmit: (submission: Submission) => void | Promise<void>;
   definitionHash?: string;
@@ -30,11 +40,22 @@ export type MountOptions = {
   unstyled?: boolean;
   prefill?: string;
   hidden?: HiddenValues;
+  onExit?: ExitHandler;
+  exitTimeoutMs?: number;
 };
 
 export type MountedSurvey = {
   survey: Survey;
   destroy(): void;
+  setMotion(enabled: boolean): void;
+};
+
+type ActiveExit = {
+  context: ExitContext;
+  leaving: HTMLElement | null;
+  handle: TransitionHandle | null;
+  skipRequested: boolean;
+  cleanup: () => void;
 };
 
 function applyAttrs(element: Element, attrs: Record<string, string> | undefined): void {
@@ -149,6 +170,12 @@ function patchDomNode(doc: Document, node: Node, oldChild: VNodeChild, newChild:
   return node;
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 export function mount(target: HTMLElement, def: SurveyDefinition, options: MountOptions): MountedSurvey {
   assertRenderable(def);
   const doc = target.ownerDocument;
@@ -173,11 +200,14 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     locale: options.locale,
     types: options.types,
   });
+  const motion = createMotionController(prefersReducedMotion);
+  const exitHook = options.onExit !== undefined;
   let state = survey.getState();
   let acting = false;
   let submitting = false;
   let submitError: string | null = null;
   let destroyed = false;
+  let activeExit: ActiveExit | null = null;
   const initialTree = renderSurvey({
     def,
     state,
@@ -188,6 +218,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     optionOrder: (questionId) => survey.getOptionOrder(questionId),
     submitting,
     submitError,
+    exitHook,
+    skipAnimations: !motion.userMotion(),
   });
   const rootNode = createDomNode(doc, initialTree);
   if (!(rootNode instanceof HTMLElement)) throw new Error('surveysmith: invalid root node');
@@ -195,9 +227,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let tree: VNode = initialTree;
   target.append(root);
 
-  function paint(): void {
-    if (destroyed) return;
-    const nextTree = renderSurvey({
+  function renderInput(): RenderInput {
+    return {
       def,
       state,
       locale: options.locale,
@@ -207,7 +238,14 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       optionOrder: (questionId) => survey.getOptionOrder(questionId),
       submitting,
       submitError,
-    });
+      exitHook,
+      skipAnimations: !motion.userMotion(),
+    };
+  }
+
+  function paint(): void {
+    if (destroyed) return;
+    const nextTree = renderSurvey(renderInput());
     patchDomNode(doc, root, tree, nextTree);
     tree = nextTree;
   }
@@ -243,46 +281,211 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     paint();
   }
 
+  function runFade(): void {
+    if (options.unstyled === true) return;
+    root.classList.remove(SV_CLASS.fade);
+    void root.offsetWidth;
+    root.classList.add(SV_CLASS.fade);
+    const clear = (): void => {
+      root.classList.remove(SV_CLASS.fade);
+      root.removeEventListener('animationend', clear);
+    };
+    root.addEventListener('animationend', clear);
+  }
+
+  function leavingScreen(): HTMLElement | null {
+    return root.querySelector<HTMLElement>(`[${SV_ATTR.page}]`);
+  }
+
+  function cleanupActiveExit(): void {
+    const exit = activeExit;
+    if (!exit) return;
+    activeExit = null;
+    exit.cleanup();
+  }
+
+  function skipActiveExit(): void {
+    const exit = activeExit;
+    if (!exit) return;
+    if (exit.handle) exit.handle.skip();
+    else exit.skipRequested = true;
+  }
+
+  function startExitUi(context: ExitContext): void {
+    const leaving = leavingScreen();
+    if (leaving) {
+      const active = doc.activeElement;
+      if (active instanceof HTMLElement && leaving.contains(active)) active.blur();
+      leaving.setAttribute('inert', '');
+      leaving.setAttribute('aria-hidden', 'true');
+    }
+    const exit: ActiveExit = {
+      context,
+      leaving,
+      handle: null,
+      skipRequested: false,
+      cleanup: () => {},
+    };
+    const onClickExit = (event: MouseEvent): void => {
+      if (activeExit !== exit) return;
+      const eventTarget = event.target;
+      if (eventTarget instanceof Element) {
+        if (eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
+        const actionEl = eventTarget.closest(`[${SV_ATTR.action}]`);
+        const action = actionEl?.getAttribute(SV_ATTR.action) ?? null;
+        if (action === 'back') return;
+        if (action === 'next' || action === 'submit' || action === 'retry') event.preventDefault();
+      }
+      skipActiveExit();
+    };
+    const onKeyExit = (event: KeyboardEvent): void => {
+      if (activeExit !== exit) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        const eventTarget = event.target;
+        if (eventTarget instanceof Element) {
+          if (eventTarget.closest(`[${SV_ATTR.action}]`) !== null) return;
+          if (eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
+        }
+      }
+      skipActiveExit();
+    };
+    exit.cleanup = () => {
+      doc.removeEventListener('click', onClickExit, true);
+      doc.removeEventListener('keydown', onKeyExit, true);
+      if (leaving?.parentNode) leaving.remove();
+    };
+    activeExit = exit;
+    doc.addEventListener('click', onClickExit, true);
+    doc.addEventListener('keydown', onKeyExit, true);
+  }
+
+  function beginStep(commitCore: () => void, onMode: (mode: RevealMode) => void): TransitionHandle | null {
+    const handle = beginTransition({
+      onExit:
+        options.onExit === undefined
+          ? undefined
+          : (context) => {
+              const element = activeExit?.leaving ?? leavingScreen() ?? root;
+              return options.onExit!(element, context);
+            },
+      timeoutMs: options.exitTimeoutMs,
+      motionEnabled: motion.enabled(),
+      commit: () => {
+        let step: StepChangedEvent | null = null;
+        const off = survey.on('step-changed', (event) => {
+          if (step === null) step = event;
+        });
+        try {
+          withActing(commitCore);
+        } finally {
+          off();
+        }
+        state = survey.getState();
+        if (step === null) return null;
+        const changed: StepChangedEvent = step;
+        return { from: changed.from, to: changed.to, direction: changed.direction };
+      },
+      onExitStart: (context) => startExitUi(context),
+      onReveal: (mode) => {
+        cleanupActiveExit();
+        if (destroyed) return;
+        onMode(mode);
+      },
+    });
+    if (handle !== null && activeExit !== null) {
+      const exit = activeExit;
+      exit.handle = handle;
+      if (exit.skipRequested) handle.skip();
+    }
+    return handle;
+  }
+
   const unsubscribe = survey.subscribe((next) => {
     if (destroyed) return;
     const previous = state;
     state = next;
     if (acting) return;
+    if (activeExit) {
+      if (activeExit.handle) activeExit.handle.cancel();
+      cleanupActiveExit();
+      paint();
+      focusIntentTarget(focusIntent(previous, state) ?? 'page-heading');
+      return;
+    }
     const intent = focusIntent(previous, state);
     paint();
     focusIntentTarget(intent);
   });
 
   function proceed(): void {
-    if (submitting || state.status !== 'in-progress') return;
-    if (state.isLastPage) {
-      withActing(() => survey.next());
-      state = survey.getState();
-      if (Object.keys(state.errors).length > 0) {
-        paint();
-        focusIntentTarget('error-summary');
-        return;
-      }
-      if (state.status !== 'in-progress') {
-        void submit();
-        return;
-      }
+    if (destroyed) return;
+    if (activeExit) {
+      skipActiveExit();
       return;
     }
+    if (submitting || state.status !== 'in-progress') return;
     const previous = state;
-    withActing(() => survey.next());
-    state = survey.getState();
-    paint();
-    focusIntentTarget(focusIntent(previous, state) ?? 'page-heading');
+    const handle = beginStep(
+      () => survey.next(),
+      (mode) => {
+        if (Object.keys(state.errors).length > 0) {
+          paint();
+          focusIntentTarget('error-summary');
+          return;
+        }
+        if (state.status !== 'in-progress') {
+          void submit();
+          if (mode === 'fade') runFade();
+          return;
+        }
+        paint();
+        focusIntentTarget(focusIntent(previous, state) ?? 'page-heading');
+        if (mode === 'fade') runFade();
+      },
+    );
+    if (handle === null && Object.keys(state.errors).length > 0) {
+      paint();
+      focusIntentTarget('error-summary');
+    }
   }
 
   function goBack(): void {
+    if (destroyed) return;
+    const exit = activeExit;
+    if (exit) {
+      if (exit.context.direction === 'next') {
+        if (exit.handle) exit.handle.cancel();
+        cleanupActiveExit();
+        withActing(() => survey.back());
+        state = survey.getState();
+        paint();
+        focusIntentTarget('page-heading');
+        return;
+      }
+      if (exit.handle) exit.handle.skip();
+      return;
+    }
     if (!state.canGoBack || submitting || state.status !== 'in-progress') return;
     const previous = state;
-    withActing(() => survey.back());
-    state = survey.getState();
-    paint();
-    focusIntentTarget(focusIntent(previous, state) ?? 'page-heading');
+    beginStep(
+      () => survey.back(),
+      (mode) => {
+        paint();
+        focusIntentTarget(focusIntent(previous, state) ?? 'page-heading');
+        if (mode === 'fade') runFade();
+      },
+    );
+  }
+
+  function setMotion(enabled: boolean): void {
+    if (destroyed) return;
+    const changed = motion.userMotion() !== enabled;
+    motion.setMotion(enabled);
+    if (!enabled && activeExit) {
+      skipActiveExit();
+      return;
+    }
+    if (changed && activeExit === null) paint();
   }
 
   async function submit(): Promise<void> {
@@ -343,6 +546,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (!(element instanceof Element) || !root.contains(element)) return;
     if (!(element instanceof HTMLInputElement)) return;
     if (element.type !== 'radio' && element.type !== 'checkbox') return;
+    if (element.hasAttribute(SV_ATTR.motionToggle)) {
+      setMotion(!element.checked);
+      return;
+    }
     const questionHost = element.closest(`[${SV_ATTR.type}]`);
     if (questionHost === null) return;
     const questionId = questionHost.getAttribute(SV_ATTR.id);
@@ -434,8 +641,13 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
 
   return {
     survey,
+    setMotion,
     destroy() {
       destroyed = true;
+      if (activeExit) {
+        if (activeExit.handle) activeExit.handle.cancel();
+        cleanupActiveExit();
+      }
       unsubscribe();
       target.removeEventListener('input', onInput);
       target.removeEventListener('change', onChange);

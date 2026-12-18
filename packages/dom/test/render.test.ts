@@ -196,6 +196,8 @@ describe('markup contract snapshot', () => {
       endingDescription: 'sv-ending-description',
       status: 'sv-status',
       submitError: 'sv-submit-error',
+      motionToggle: 'sv-motion-toggle',
+      fade: 'sv-fade',
       visuallyHidden: 'sv-visually-hidden',
     });
     expect(SV_ATTR).toEqual({
@@ -214,6 +216,7 @@ describe('markup contract snapshot', () => {
       otherFor: 'data-sv-other-for',
       otherInput: 'data-sv-other-input',
       action: 'data-sv-action',
+      motionToggle: 'data-sv-motion-toggle',
     });
     for (const key of Object.keys(SV_CLASS)) {
       const className = SV_CLASS[key as keyof typeof SV_CLASS];
@@ -275,6 +278,33 @@ describe('markup contract snapshot', () => {
     expect(attr(primary ?? tree, SV_ATTR.action)).toBe('submit');
     expect(textOf(primary ?? tree)).toBe('Submit');
     expect(byKey(tree, 'back')).toBeUndefined();
+  });
+
+  test('exit hook markup adds the skip animations toggle and keeps actions outside the leaving page', () => {
+    const tree = render({
+      state: stateFor(['role'], {
+        answers: { role: 'a' },
+        progress: { currentPage: 1, totalPages: 2, answered: 1, total: 2 },
+        canGoBack: true,
+        isLastPage: false,
+      }),
+      exitHook: true,
+      skipAnimations: true,
+    });
+    const toggle = find(tree, (node) => node.tag === 'input' && attr(node, SV_ATTR.motionToggle) === '');
+    expect(toggle).toBeDefined();
+    expect(props(toggle ?? tree).checked).toBe(true);
+    const toggleLabel = find(tree, (node) => node.tag === 'label' && hasClass(node, SV_CLASS.motionToggle));
+    expect(toggleLabel).toBeDefined();
+    expect(textOf(toggleLabel ?? tree)).toBe('Skip animations');
+    const form = byTag(tree, 'form')[0] ?? tree;
+    const page = byKey(tree, 'page') ?? tree;
+    expect(elementChildren(form).map((node) => node.key)).toEqual(['page', 'actions']);
+    expect(elementChildren(page).map((node) => node.key)).not.toContain('actions');
+
+    const plain = render({ state: stateFor(['role']) });
+    expect(find(plain, (node) => node.key === 'motion-toggle')).toBeUndefined();
+    expect(elementChildren(byKey(plain, 'page') ?? plain).map((node) => node.key)).toContain('actions');
   });
 });
 
@@ -1136,6 +1166,9 @@ describe('localization, markup safety, progress and endings', () => {
     expect(css).toContain('min-inline-size: var(--sv-control-size)');
     expect(css).toContain('display: flow-root');
     expect(css).toContain('float: inline-start');
+    expect(css).toContain('@keyframes sv-fade');
+    expect(css).toContain('.sv-root.sv-fade');
+    expect(css).toContain('.sv-motion-toggle');
     expect(css).not.toContain('inset-inline-start');
     expect(css).not.toContain('color: Mark');
     expect(css).not.toContain('.sv-button:disabled');

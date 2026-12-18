@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "exit-survey",
+  "title": "Exit survey",
+  "pagination": "section",
+  "sections": [
+    {
+      "id": "one",
+      "title": "One",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "single",
+          "title": "First?",
+          "required": true,
+          "options": [
+            { "value": "a", "label": "A" },
+            { "value": "b", "label": "B" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two",
+      "title": "Two",
+      "questions": [
+        {
+          "id": "q2",
+          "type": "single",
+          "title": "Second?",
+          "required": true,
+          "options": [
+            { "value": "a", "label": "A" },
+            { "value": "b", "label": "B" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "three",
+      "title": "Three",
+      "questions": [
+        {
+          "id": "q3",
+          "type": "single",
+          "title": "Third?",
+          "required": true,
+          "options": [
+            { "value": "a", "label": "A" },
+            { "value": "b", "label": "B" }
+          ]
+        }
+      ]
+    }
+  ]
+}

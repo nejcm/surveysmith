@@ -14,6 +14,7 @@ export const SV_ATTR = {
   otherFor: 'data-sv-other-for',
   otherInput: 'data-sv-other-input',
   action: 'data-sv-action',
+  motionToggle: 'data-sv-motion-toggle',
 } as const;
 
 export const SV_CLASS = {
@@ -73,5 +74,7 @@ export const SV_CLASS = {
   endingDescription: 'sv-ending-description',
   status: 'sv-status',
   submitError: 'sv-submit-error',
+  motionToggle: 'sv-motion-toggle',
+  fade: 'sv-fade',
   visuallyHidden: 'sv-visually-hidden',
 } as const;
