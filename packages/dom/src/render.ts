@@ -29,6 +29,15 @@ export type RenderInput = {
 
 type HeadingTag = 'h3' | 'h4';
 
+type RenderableQuestion =
+  | QuestionSingle
+  | QuestionMulti
+  | QuestionGrid
+  | QuestionAgree
+  | Extract<Question, { type: 'text' }>
+  | Extract<Question, { type: 'longtext' }>
+  | Extract<Question, { type: 'info' }>;
+
 type HOptions = {
   key?: string;
   attrs?: Record<string, string | undefined>;
@@ -271,11 +280,7 @@ function questionPrefilled(input: RenderInput, question: Question): boolean {
   return isOtherEnabled(question) && prefilledKeyMatches(input, question, `${question.id}.other`);
 }
 
-function prefilledAttr(mark: boolean): string | undefined {
-  return mark ? 'true' : undefined;
-}
-
-function invalidAttr(mark: boolean): string | undefined {
+function markAttr(mark: boolean): string | undefined {
   return mark ? 'true' : undefined;
 }
 
@@ -390,7 +395,7 @@ function questionAttrs(question: Question, chrome: QuestionChrome): Record<strin
     [SV_ATTR.id]: chrome.id,
     [SV_ATTR.type]: question.type,
     [SV_ATTR.state]: chrome.errors.length > 0 ? 'error' : 'normal',
-    [SV_ATTR.prefilled]: prefilledAttr(chrome.prefilled),
+    [SV_ATTR.prefilled]: markAttr(chrome.prefilled),
   };
 }
 
@@ -430,8 +435,8 @@ function renderOtherField(
           id: otherId,
           [SV_ATTR.otherInput]: question.id,
           value: text,
-          'aria-invalid': invalidAttr(otherInvalid),
-          [SV_ATTR.prefilled]: prefilledAttr(prefilledOther),
+          'aria-invalid': markAttr(otherInvalid),
+          [SV_ATTR.prefilled]: markAttr(prefilledOther),
           'aria-describedby': chrome.describedBy,
         },
         props: { disabled: !selectedOther },
@@ -445,6 +450,40 @@ function optionControl(attrs: Record<string, string | undefined>, checked: boole
     key: 'input',
     attrs,
     props: { checked },
+  });
+}
+
+function choiceQuestion(
+  question: Question,
+  chrome: QuestionChrome,
+  optionsClass: string,
+  optionsNodes: VNode[],
+): VNode {
+  const className = optionsClass === '' ? SV_CLASS.options : `${SV_CLASS.options} ${optionsClass}`;
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: [
+      h('fieldset', {
+        key: 'fieldset',
+        attrs: { class: SV_CLASS.fieldset },
+        children: nonNullChildren([
+          h('legend', {
+            key: 'legend',
+            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
+            children: chrome.titleChildren,
+          }),
+          chrome.descriptionNode,
+          chrome.prefilledNode,
+          chrome.errorNode,
+          h('div', {
+            key: 'options',
+            attrs: { class: className },
+            children: optionsNodes,
+          }),
+        ]),
+      }),
+    ],
   });
 }
 
@@ -470,8 +509,8 @@ function renderSingle(input: RenderInput, question: QuestionSingle): VNode {
             name: `${chrome.prefix}-${question.id}`,
             value: option.value,
             required: chrome.required ? '' : undefined,
-            'aria-invalid': invalidAttr(errors.base),
-            [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === option.value),
+            'aria-invalid': markAttr(errors.base),
+            [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === option.value),
             'aria-describedby': chrome.describedBy,
           },
           selected === option.value,
@@ -499,8 +538,8 @@ function renderSingle(input: RenderInput, question: QuestionSingle): VNode {
               name: `${chrome.prefix}-${question.id}`,
               value: 'other',
               required: chrome.required ? '' : undefined,
-              'aria-invalid': invalidAttr(errors.base),
-              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === 'other'),
+              'aria-invalid': markAttr(errors.base),
+              [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === 'other'),
               'aria-describedby': chrome.describedBy,
             },
             selectedOther,
@@ -515,31 +554,7 @@ function renderSingle(input: RenderInput, question: QuestionSingle): VNode {
       renderOtherField(input, question, chrome, selectedOther, errors.other),
     );
   }
-  return h('div', {
-    key: `question-${question.id}`,
-    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
-    children: [
-      h('fieldset', {
-        key: 'fieldset',
-        attrs: { class: SV_CLASS.fieldset },
-        children: nonNullChildren([
-          h('legend', {
-            key: 'legend',
-            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
-            children: chrome.titleChildren,
-          }),
-          chrome.descriptionNode,
-          chrome.prefilledNode,
-          chrome.errorNode,
-          h('div', {
-            key: 'options',
-            attrs: { class: SV_CLASS.options },
-            children: optionsNodes,
-          }),
-        ]),
-      }),
-    ],
-  });
+  return choiceQuestion(question, chrome, '', optionsNodes);
 }
 
 function renderMulti(input: RenderInput, question: QuestionMulti): VNode {
@@ -563,8 +578,8 @@ function renderMulti(input: RenderInput, question: QuestionMulti): VNode {
             id: inputId,
             name: `${chrome.prefix}-${question.id}`,
             value: option.value,
-            'aria-invalid': invalidAttr(errors.base),
-            [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && arrayContains(prefilledValue, option.value)),
+            'aria-invalid': markAttr(errors.base),
+            [SV_ATTR.prefilled]: markAttr(prefilledBase && arrayContains(prefilledValue, option.value)),
             'aria-describedby': chrome.describedBy,
           },
           arrayContains(selected, option.value),
@@ -591,8 +606,8 @@ function renderMulti(input: RenderInput, question: QuestionMulti): VNode {
               id: optionId,
               name: `${chrome.prefix}-${question.id}`,
               value: 'other',
-              'aria-invalid': invalidAttr(errors.base),
-              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && arrayContains(prefilledValue, 'other')),
+              'aria-invalid': markAttr(errors.base),
+              [SV_ATTR.prefilled]: markAttr(prefilledBase && arrayContains(prefilledValue, 'other')),
               'aria-describedby': chrome.describedBy,
             },
             selectedOther,
@@ -607,31 +622,7 @@ function renderMulti(input: RenderInput, question: QuestionMulti): VNode {
       renderOtherField(input, question, chrome, selectedOther, errors.other),
     );
   }
-  return h('div', {
-    key: `question-${question.id}`,
-    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
-    children: [
-      h('fieldset', {
-        key: 'fieldset',
-        attrs: { class: SV_CLASS.fieldset },
-        children: nonNullChildren([
-          h('legend', {
-            key: 'legend',
-            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
-            children: chrome.titleChildren,
-          }),
-          chrome.descriptionNode,
-          chrome.prefilledNode,
-          chrome.errorNode,
-          h('div', {
-            key: 'options',
-            attrs: { class: SV_CLASS.options },
-            children: optionsNodes,
-          }),
-        ]),
-      }),
-    ],
-  });
+  return choiceQuestion(question, chrome, '', optionsNodes);
 }
 
 function renderAgree(input: RenderInput, question: QuestionAgree): VNode {
@@ -655,8 +646,8 @@ function renderAgree(input: RenderInput, question: QuestionAgree): VNode {
             name: `${chrome.prefix}-${question.id}`,
             value: String(value),
             required: chrome.required ? '' : undefined,
-            'aria-invalid': invalidAttr(invalid),
-            [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === value),
+            'aria-invalid': markAttr(invalid),
+            [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === value),
             'aria-describedby': chrome.describedBy,
           },
           selected === value,
@@ -689,8 +680,8 @@ function renderAgree(input: RenderInput, question: QuestionAgree): VNode {
               name: `${chrome.prefix}-${question.id}`,
               value: 'na',
               required: chrome.required ? '' : undefined,
-              'aria-invalid': invalidAttr(invalid),
-              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === 'na'),
+              'aria-invalid': markAttr(invalid),
+              [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === 'na'),
               'aria-describedby': chrome.describedBy,
             },
             selected === 'na',
@@ -704,31 +695,7 @@ function renderAgree(input: RenderInput, question: QuestionAgree): VNode {
       }),
     );
   }
-  return h('div', {
-    key: `question-${question.id}`,
-    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
-    children: [
-      h('fieldset', {
-        key: 'fieldset',
-        attrs: { class: SV_CLASS.fieldset },
-        children: nonNullChildren([
-          h('legend', {
-            key: 'legend',
-            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
-            children: chrome.titleChildren,
-          }),
-          chrome.descriptionNode,
-          chrome.prefilledNode,
-          chrome.errorNode,
-          h('div', {
-            key: 'options',
-            attrs: { class: `${SV_CLASS.options} ${SV_CLASS.agree}` },
-            children: optionNodes,
-          }),
-        ]),
-      }),
-    ],
-  });
+  return choiceQuestion(question, chrome, SV_CLASS.agree, optionNodes);
 }
 
 function renderText(input: RenderInput, question: Extract<Question, { type: 'text' }>): VNode {
@@ -758,8 +725,8 @@ function renderText(input: RenderInput, question: Extract<Question, { type: 'tex
           name: `${chrome.prefix}-${question.id}`,
           value,
           'aria-required': chrome.required ? 'true' : undefined,
-          'aria-invalid': invalidAttr(chrome.errors.length > 0),
-          [SV_ATTR.prefilled]: prefilledAttr(prefilled),
+          'aria-invalid': markAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: markAttr(prefilled),
           'aria-describedby': chrome.describedBy,
         },
       }),
@@ -793,8 +760,8 @@ function renderLongtext(input: RenderInput, question: Extract<Question, { type: 
           name: `${chrome.prefix}-${question.id}`,
           rows: '4',
           'aria-required': chrome.required ? 'true' : undefined,
-          'aria-invalid': invalidAttr(chrome.errors.length > 0),
-          [SV_ATTR.prefilled]: prefilledAttr(prefilled),
+          'aria-invalid': markAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: markAttr(prefilled),
           'aria-describedby': chrome.describedBy,
         },
         props: { value },
@@ -865,8 +832,8 @@ function renderGrid(input: RenderInput, question: QuestionGrid, headingTag: Head
               name,
               value: column.value,
               required: question.mode === 'single' && chrome.required ? '' : undefined,
-              'aria-invalid': invalidAttr(rowInvalid),
-              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledMark),
+              'aria-invalid': markAttr(rowInvalid),
+              [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledMark),
               'aria-describedby': chrome.describedBy,
             },
             checked,
@@ -972,7 +939,7 @@ function errorTargetId(input: RenderInput, question: Question, issue: Issue): st
 
 type ErrorGroup = { targetId: string; title: string; messages: string[] };
 
-function errorGroups(input: RenderInput, questionMap: Map<string, Question>): ErrorGroup[] {
+function errorGroups(input: RenderInput, questionMap: Map<string, RenderableQuestion>): ErrorGroup[] {
   const groups = new Map<string, ErrorGroup>();
   for (const questionId of input.state.page.questions) {
     const question = questionMap.get(questionId);
@@ -994,7 +961,7 @@ function errorGroups(input: RenderInput, questionMap: Map<string, Question>): Er
   return [...groups.values()];
 }
 
-function renderErrorSummary(input: RenderInput, questionMap: Map<string, Question>): VNode | null {
+function renderErrorSummary(input: RenderInput, questionMap: Map<string, RenderableQuestion>): VNode | null {
   const groups = errorGroups(input, questionMap);
   if (groups.length === 0) return null;
   const titleId = `${surveyPrefix(input.def)}-error-summary-title`;
@@ -1037,7 +1004,7 @@ function renderErrorSummary(input: RenderInput, questionMap: Map<string, Questio
   });
 }
 
-function renderQuestion(input: RenderInput, question: Question, headingTag: HeadingTag): VNode {
+function renderQuestion(input: RenderInput, question: RenderableQuestion, headingTag: HeadingTag): VNode {
   switch (question.type) {
     case 'single':
       return renderSingle(input, question);
@@ -1053,16 +1020,12 @@ function renderQuestion(input: RenderInput, question: Question, headingTag: Head
       return renderInfo(input, question, headingTag);
     case 'grid':
       return renderGrid(input, question, headingTag);
-    default: {
-      const unknown = question as { type: string; id: string };
-      throw new Error(`surveysmith: unsupported question type "${unknown.type}" for question "${unknown.id}"`);
-    }
   }
 }
 
 function renderPage(
   input: RenderInput,
-  questionMap: Map<string, Question>,
+  questionMap: Map<string, RenderableQuestion>,
   sectionMap: Map<string, Section>,
   sectionByQuestion: Map<string, string>,
 ): VNode {
@@ -1082,7 +1045,7 @@ function renderPage(
       section?.description === undefined ? '' : resolveLocalizedText(section.description, input.locale);
     const sectionTitle =
       multipleSections && section?.title !== undefined ? resolveLocalizedText(section.title, input.locale) : '';
-    const headingTag: HeadingTag = sectionTitle !== '' ? 'h4' : 'h3';
+    const headingTag: HeadingTag = multipleSections ? 'h4' : 'h3';
     const questionNodes = state.page.questions
       .filter((questionId) => sectionByQuestion.get(questionId) === sectionId)
       .map((questionId) => {
@@ -1094,19 +1057,19 @@ function renderPage(
       key: `section-${sectionId}`,
       attrs: { class: SV_CLASS.section, [SV_ATTR.section]: sectionId },
       children: nonNullChildren([
-        description === ''
-          ? null
-          : h('p', {
-              key: 'description',
-              attrs: { class: SV_CLASS.sectionDescription },
-              children: [description],
-            }),
         sectionTitle === ''
           ? null
           : h('h3', {
               key: 'section-heading',
               attrs: { class: SV_CLASS.sectionTitle },
               children: [sectionTitle],
+            }),
+        description === ''
+          ? null
+          : h('p', {
+              key: 'description',
+              attrs: { class: SV_CLASS.sectionDescription },
+              children: [description],
             }),
         ...questionNodes,
       ]),
@@ -1249,13 +1212,13 @@ function renderEnding(input: RenderInput): VNode {
 export function renderSurvey(input: RenderInput): VNode {
   assertRenderable(input.def);
   const state = input.state;
-  const questionMap = new Map<string, Question>();
+  const questionMap = new Map<string, RenderableQuestion>();
   const sectionMap = new Map<string, Section>();
   const sectionByQuestion = new Map<string, string>();
   for (const section of input.def.sections) {
     if (!sectionMap.has(section.id)) sectionMap.set(section.id, section);
     for (const question of section.questions) {
-      if (!questionMap.has(question.id)) questionMap.set(question.id, question);
+      if (!questionMap.has(question.id)) questionMap.set(question.id, question as RenderableQuestion);
       if (!sectionByQuestion.has(question.id)) sectionByQuestion.set(question.id, section.id);
     }
   }

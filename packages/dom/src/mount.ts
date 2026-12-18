@@ -13,7 +13,7 @@ import { SV_ATTR, SV_CLASS } from './contract';
 import { focusIntent, type FocusIntent } from './focus';
 import { readHiddenFields } from './query';
 import { assertRenderable, renderSurvey } from './render';
-import { isVNode, matchChildren, shouldSkipValuePatch, type VNode, type VNodeChild, type VNodeProps } from './vdom';
+import { matchChildren, shouldSkipValuePatch, type VNode, type VNodeChild, type VNodeProps } from './vdom';
 
 export type MountOptions = {
   onSubmit: (submission: Submission) => void | Promise<void>;
@@ -35,22 +35,33 @@ function applyAttrs(element: Element, attrs: Record<string, string> | undefined)
   for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
 }
 
-function applyProps(element: Element, props: VNodeProps | undefined, skipValue: boolean): void {
-  if (!props) return;
-  if (props.value !== undefined && !skipValue) {
+function syncProps(
+  element: Element,
+  oldProps: VNodeProps | undefined,
+  newProps: VNodeProps | undefined,
+  skipValue: boolean,
+): void {
+  const old = oldProps ?? {};
+  const next = newProps ?? {};
+  const keys = new Set([...Object.keys(old), ...Object.keys(next)]);
+  if (keys.has('value') && !skipValue) {
     if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-      if (element.value !== props.value) element.value = props.value;
+      const value = next.value ?? '';
+      if (element.value !== value) element.value = value;
     }
   }
-  if (props.checked !== undefined && element instanceof HTMLInputElement) {
-    if (element.checked !== props.checked) element.checked = props.checked;
+  if (keys.has('checked') && element instanceof HTMLInputElement) {
+    const checked = next.checked === true;
+    if (element.checked !== checked) element.checked = checked;
   }
-  if (props.disabled !== undefined && 'disabled' in element) {
+  if (keys.has('disabled') && 'disabled' in element) {
     const control = element as HTMLInputElement | HTMLButtonElement | HTMLTextAreaElement;
-    if (control.disabled !== props.disabled) control.disabled = props.disabled;
+    const disabled = next.disabled === true;
+    if (control.disabled !== disabled) control.disabled = disabled;
   }
-  if (props.hidden !== undefined && element instanceof HTMLElement) {
-    if (element.hidden !== props.hidden) element.hidden = props.hidden;
+  if (keys.has('hidden') && element instanceof HTMLElement) {
+    const hidden = next.hidden === true;
+    if (element.hidden !== hidden) element.hidden = hidden;
   }
 }
 
@@ -58,35 +69,9 @@ function createDomNode(doc: Document, child: VNodeChild): Node {
   if (typeof child === 'string') return doc.createTextNode(child);
   const element = doc.createElement(child.tag);
   applyAttrs(element, child.attrs);
-  if (child.tag === 'input' && child.attrs?.value !== undefined) {
-    (element as HTMLInputElement).value = child.attrs.value;
-  }
-  applyProps(element, child.props, false);
+  syncProps(element, undefined, child.props, false);
   for (const grandchild of child.children ?? []) element.appendChild(createDomNode(doc, grandchild));
   return element;
-}
-
-function patchProps(element: Element, oldProps: VNodeProps, newProps: VNodeProps, skipValue: boolean): void {
-  const keys = new Set([...Object.keys(oldProps), ...Object.keys(newProps)]);
-  if (keys.has('value') && !skipValue) {
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-      const value = newProps.value ?? '';
-      if (element.value !== value) element.value = value;
-    }
-  }
-  if (keys.has('checked') && element instanceof HTMLInputElement) {
-    const checked = newProps.checked === true;
-    if (element.checked !== checked) element.checked = checked;
-  }
-  if (keys.has('disabled') && 'disabled' in element) {
-    const control = element as HTMLInputElement | HTMLButtonElement | HTMLTextAreaElement;
-    const disabled = newProps.disabled === true;
-    if (control.disabled !== disabled) control.disabled = disabled;
-  }
-  if (keys.has('hidden') && element instanceof HTMLElement) {
-    const hidden = newProps.hidden === true;
-    if (element.hidden !== hidden) element.hidden = hidden;
-  }
 }
 
 function patchChildren(
@@ -120,11 +105,6 @@ function patchChildren(
     const current = parent.childNodes[index];
     if (current !== node) parent.insertBefore(node, current ?? null);
   }
-  while (parent.childNodes.length > resultNodes.length) {
-    const last = parent.lastChild;
-    if (last === null) break;
-    parent.removeChild(last);
-  }
 }
 
 function patchElement(doc: Document, element: Element, oldNode: VNode, newNode: VNode): void {
@@ -132,20 +112,20 @@ function patchElement(doc: Document, element: Element, oldNode: VNode, newNode: 
   const oldAttrs = oldNode.attrs ?? {};
   const newAttrs = newNode.attrs ?? {};
   for (const name of Object.keys(oldAttrs)) {
-    if (!(name in newAttrs)) {
+    if (!Object.hasOwn(newAttrs, name)) {
       if (skipValue && name === 'value') continue;
       element.removeAttribute(name);
     }
   }
   for (const [name, value] of Object.entries(newAttrs)) {
     if (skipValue && name === 'value') continue;
-    if (oldAttrs[name] !== value) element.setAttribute(name, value);
+    if (!Object.hasOwn(oldAttrs, name) || oldAttrs[name] !== value) element.setAttribute(name, value);
   }
   if (newNode.tag === 'input' && newNode.attrs?.value !== undefined && !skipValue) {
     const input = element as HTMLInputElement;
     if (input.value !== newNode.attrs.value) input.value = newNode.attrs.value;
   }
-  patchProps(element, oldNode.props ?? {}, newNode.props ?? {}, skipValue);
+  syncProps(element, oldNode.props, newNode.props, skipValue);
   patchChildren(doc, element, oldNode.children ?? [], newNode.children ?? []);
 }
 
@@ -154,16 +134,8 @@ function patchDomNode(doc: Document, node: Node, oldChild: VNodeChild, newChild:
     if (node.nodeValue !== newChild) node.nodeValue = newChild;
     return node;
   }
-  if (
-    isVNode(oldChild) &&
-    isVNode(newChild) &&
-    node instanceof Element &&
-    node.tagName.toLowerCase() === newChild.tag
-  ) {
-    patchElement(doc, node, oldChild, newChild);
-    return node;
-  }
-  return createDomNode(doc, newChild);
+  patchElement(doc, node as Element, oldChild as VNode, newChild as VNode);
+  return node;
 }
 
 export function mount(target: HTMLElement, def: SurveyDefinition, options: MountOptions): MountedSurvey {

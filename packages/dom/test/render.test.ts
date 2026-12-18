@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { State, SurveyDefinition } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../src/contract';
-import { focusIntent, pageSignature } from '../src/focus';
+import { focusIntent } from '../src/focus';
 import { assertRenderable, errorMessage, progressText, renderSurvey, resolveLocalizedText } from '../src/render';
 import { matchChildren } from '../src/vdom';
 import type { VNode } from '../src/vdom';
@@ -563,6 +563,83 @@ describe('prefill marks and notices', () => {
     expect(textOf(byKey(tree, 'prefill-notice') ?? tree)).toBe('3 answers were prefilled, please review');
   });
 
+  test('live prefill marks handle multi and grid values and clear on edits', () => {
+    const multiSame = render({
+      state: stateFor(['tools'], { answers: { tools: ['y', 'x'] } }),
+      prefilled: { tools: ['x', 'y'] },
+    });
+    const tools = questionNode(multiSame, 'tools');
+    expect(attr(tools, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(tools, 'sv-dom-test-tools-opt-0') ?? tools, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(tools, 'sv-dom-test-tools-opt-1') ?? tools, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(tools, 'sv-dom-test-tools-opt-2') ?? tools, SV_ATTR.prefilled)).toBeUndefined();
+    expect(textOf(byKey(tools, 'prefilled-note') ?? tools)).toBe('Prefilled — please review');
+    const multiChanged = render({
+      state: stateFor(['tools'], { answers: { tools: ['y'] } }),
+      prefilled: { tools: ['x', 'y'] },
+    });
+    const changedTools = questionNode(multiChanged, 'tools');
+    expect(attr(changedTools, SV_ATTR.prefilled)).toBeUndefined();
+    expect(byKey(changedTools, 'prefilled-note')).toBeUndefined();
+    expect(findAll(changedTools, (node) => hasAttr(node, SV_ATTR.prefilled))).toEqual([]);
+    const multiAdded = render({
+      state: stateFor(['tools'], { answers: { tools: ['x', 'y', 'none'] } }),
+      prefilled: { tools: ['x', 'y'] },
+    });
+    expect(attr(questionNode(multiAdded, 'tools'), SV_ATTR.prefilled)).toBeUndefined();
+
+    const gridSame = render({
+      state: stateFor(['matrix'], { answers: { matrix: { r2: 'c1', r1: 'c2' } } }),
+      prefilled: { matrix: { r1: 'c2', r2: 'c1' } },
+    });
+    const matrix = questionNode(gridSame, 'matrix');
+    expect(attr(matrix, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(matrix, 'sv-dom-test-matrix-r1-col-1') ?? matrix, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(matrix, 'sv-dom-test-matrix-r2-col-0') ?? matrix, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(matrix, 'sv-dom-test-matrix-r1-col-0') ?? matrix, SV_ATTR.prefilled)).toBeUndefined();
+    const gridChanged = render({
+      state: stateFor(['matrix'], { answers: { matrix: { r1: 'c2', r2: 'c2' } } }),
+      prefilled: { matrix: { r1: 'c2', r2: 'c1' } },
+    });
+    const changedMatrix = questionNode(gridChanged, 'matrix');
+    expect(attr(changedMatrix, SV_ATTR.prefilled)).toBeUndefined();
+    expect(byKey(changedMatrix, 'prefilled-note')).toBeUndefined();
+    expect(findAll(changedMatrix, (node) => hasAttr(node, SV_ATTR.prefilled))).toEqual([]);
+    const gridWrongRows = render({
+      state: stateFor(['matrix'], { answers: { matrix: { r1: 'c2' } } }),
+      prefilled: { matrix: { r2: 'c1' } },
+    });
+    expect(attr(questionNode(gridWrongRows, 'matrix'), SV_ATTR.prefilled)).toBeUndefined();
+
+    const multiDef = fullDef();
+    const multiGrid = multiDef.sections[0]?.questions.find((question) => question.id === 'matrix');
+    if (!multiGrid || multiGrid.type !== 'grid') throw new Error('missing grid');
+    multiGrid.mode = 'multi';
+    const gridMultiSame = render({
+      def: multiDef,
+      state: stateFor(['matrix'], { answers: { matrix: { r1: ['c2', 'c1'] } } }),
+      prefilled: { matrix: { r1: ['c1', 'c2'] } },
+    });
+    const matrixMulti = questionNode(gridMultiSame, 'matrix');
+    expect(attr(matrixMulti, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(matrixMulti, 'sv-dom-test-matrix-r1-col-0') ?? matrixMulti, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(matrixMulti, 'sv-dom-test-matrix-r1-col-1') ?? matrixMulti, SV_ATTR.prefilled)).toBe('true');
+    const gridMultiChanged = render({
+      def: multiDef,
+      state: stateFor(['matrix'], { answers: { matrix: { r1: ['c1'] } } }),
+      prefilled: { matrix: { r1: ['c1', 'c2'] } },
+    });
+    const changedMulti = questionNode(gridMultiChanged, 'matrix');
+    expect(attr(changedMulti, SV_ATTR.prefilled)).toBeUndefined();
+    expect(findAll(changedMulti, (node) => hasAttr(node, SV_ATTR.prefilled))).toEqual([]);
+    const gridMultiExtraRow = render({
+      def: multiDef,
+      state: stateFor(['matrix'], { answers: { matrix: { r1: ['c1', 'c2'], r2: ['c1'] } } }),
+      prefilled: { matrix: { r1: ['c1', 'c2'] } },
+    });
+    expect(attr(questionNode(gridMultiExtraRow, 'matrix'), SV_ATTR.prefilled)).toBeUndefined();
+  });
+
   test('uses singular wording for one rejected prefill answer and omits empty notices', () => {
     const one = render({
       state: stateFor(['role']),
@@ -714,7 +791,6 @@ describe('focus target logic', () => {
       focusIntent(first, stateFor(['role'], { progress: { currentPage: 2, totalPages: 2, answered: 0, total: 2 } })),
     ).toBe('page-heading');
     expect(focusIntent(first, stateFor(['role'], { status: 'complete' }))).toBe('page-heading');
-    expect(pageSignature(first)).toContain('in-progress');
   });
 });
 
@@ -769,6 +845,7 @@ describe('localization, markup safety, progress and endings', () => {
         {
           id: 'one',
           title: 'First section',
+          description: 'First description',
           questions: [
             { id: 'info_one', type: 'info', title: 'Info one' },
             { id: 'q_one', type: 'text', title: 'Question one' },
@@ -777,6 +854,7 @@ describe('localization, markup safety, progress and endings', () => {
         {
           id: 'two',
           title: 'Second section',
+          description: 'Second description',
           questions: [{ id: 'q_two', type: 'text', title: 'Question two' }],
         },
       ],
@@ -794,6 +872,14 @@ describe('localization, markup safety, progress and endings', () => {
       ['h3', 'First section'],
       ['h3', 'Second section'],
     ]);
+    for (const [sectionKey, description] of [
+      ['section-one', 'First description'],
+      ['section-two', 'Second description'],
+    ] as const) {
+      const children = elementChildren(byKey(tree, sectionKey) ?? tree);
+      expect(children.slice(0, 2).map((node) => node.key)).toEqual(['section-heading', 'description']);
+      expect(textOf(children[1] ?? tree)).toBe(description);
+    }
     expect(elementChildren(questionNode(tree, 'info_one'))[0]?.tag).toBe('h4');
     expect(elementChildren(questionNode(tree, 'q_two'))[0]?.tag).toBe('label');
   });

@@ -45,10 +45,6 @@ export function byClass(root: VNodeChild, name: string): VNode[] {
   return findAll(root, (node) => hasClass(node, name));
 }
 
-export function filterClass(root: VNodeChild, name: string): VNode[] {
-  return byClass(root, name);
-}
-
 export function byKey(root: VNodeChild, key: string): VNode | undefined {
   return find(root, (node) => node.key === key);
 }
@@ -59,10 +55,6 @@ export function byTag(root: VNodeChild, tag: string): VNode[] {
 
 export function props(node: VNode): VNodeProps {
   return node.props ?? {};
-}
-
-export function childrenOf(node: VNode): VNodeChild[] {
-  return node.children ?? [];
 }
 
 export function elementChildren(node: VNode): VNode[] {

@@ -1,5 +1,6 @@
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { assertSharedCoreSplit } from './core-split';
 
 const root = join(import.meta.dir, '..');
 
@@ -52,6 +53,18 @@ for (const build of builds) {
   if (!result.success) {
     for (const log of result.logs) console.error(log.message);
     process.exit(1);
+  }
+  if (build.package === 'core') {
+    const [agentCode, indexCode] = await Promise.all([
+      Bun.file(join(dir, 'dist/agent.js')).text(),
+      Bun.file(join(dir, 'dist/index.js')).text(),
+    ]);
+    try {
+      assertSharedCoreSplit(agentCode, indexCode);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
   }
   for (const source of build.copy ?? []) {
     const name = source.slice(source.lastIndexOf('/') + 1);

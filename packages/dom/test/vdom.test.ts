@@ -32,12 +32,6 @@ describe('matchChildren keyed patch decisions', () => {
     const newChildren: VNodeChild[] = [el('error-summary'), el('page-heading', 'h2'), el('section-s', 'section')];
     expect(matchChildren(oldChildren, newChildren)).toEqual([-1, 0, 1]);
   });
-
-  test('changing answer state preserves the keyed question and its control nodes', () => {
-    const oldChildren: VNodeChild[] = [el('question-role'), el('question-email'), el('actions')];
-    const newChildren: VNodeChild[] = [el('question-role'), el('question-email'), el('actions')];
-    expect(matchChildren(oldChildren, newChildren)).toEqual([0, 1, 2]);
-  });
 });
 
 describe('shouldSkipValuePatch', () => {

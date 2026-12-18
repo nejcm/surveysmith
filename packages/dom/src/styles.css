@@ -339,7 +339,8 @@
     inline-size: 32%;
     min-inline-size: 0;
     margin: 0;
-    padding: 0 var(--sv-space-2) 0 0;
+    padding: 0;
+    padding-inline-end: var(--sv-space-2);
     font-weight: 600;
     overflow-wrap: anywhere;
   }

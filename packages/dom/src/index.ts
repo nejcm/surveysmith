@@ -10,8 +10,7 @@ export {
   progressText,
 } from './render';
 export type { RenderInput } from './render';
-export { focusIntent, pageSignature } from './focus';
+export { focusIntent } from './focus';
 export type { FocusIntent } from './focus';
 export { readHiddenFields, sanitizeHidden } from './query';
-export { isVNode, matchChildren, shouldSkipValuePatch } from './vdom';
 export type { VNode, VNodeChild, VNodeProps } from './vdom';
