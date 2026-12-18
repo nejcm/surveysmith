@@ -259,6 +259,7 @@ function validateSubmissionChecked(
   }
 
   for (const key of Object.keys(submission)) {
+    if (truncated) break;
     if (!TOP_LEVEL_KEYS.has(key)) shape('', 'Unknown');
   }
   const readMap = (key: string): Record<string, unknown> | null => {
@@ -292,6 +293,7 @@ function validateSubmissionChecked(
 
   if (meta) {
     for (const key of Object.keys(meta)) {
+      if (truncated) break;
       if (!META_KEYS.has(key)) shape(`/meta/${escapePointerSegment(key)}`, 'Unknown');
     }
     const outcome = ownProp(meta, 'outcome');

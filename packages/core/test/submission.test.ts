@@ -1015,3 +1015,15 @@ describe('validateSubmission review-round fixes', () => {
     }
   });
 });
+
+test('grid unknown row keys are rejected even when the value is undefined', () => {
+  const def = baseDefinition();
+  const result = validation(def, {
+    ...validSubmission(),
+    answers: { single: 'a', agree: 3, req: 'ok', grid: { bogus_row: undefined } },
+  });
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(pairs(result.issues)).toEqual([['submission/unknown-row-key', '/answers/grid/bogus_row']]);
+  }
+});

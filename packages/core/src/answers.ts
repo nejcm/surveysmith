@@ -109,6 +109,17 @@ export function isOtherEnabled(question: Question): boolean {
   return Object.hasOwn(question, 'other') && (question as unknown as { other?: unknown }).other === true;
 }
 
+export function arrayIncludes(values: unknown[], item: unknown): boolean {
+  try {
+    for (const key of Object.keys(values)) {
+      if (ownProp(values, key) === item) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export function isEmptyValue(type: string, value: unknown): boolean {
   switch (type) {
     case 'info':
@@ -262,7 +273,7 @@ export function questionAnswerState(question: Question, answers: Answers, contex
     case 'multi': {
       if (isEmptyValue('multi', raw)) return missingState(raw);
       if (!Array.isArray(raw)) return invalidState(raw);
-      if (otherEnabled && raw.includes('other') && otherTextValue(answers, question.id) === undefined) {
+      if (otherEnabled && arrayIncludes(raw, 'other') && otherTextValue(answers, question.id) === undefined) {
         return missingState(raw);
       }
       return answeredState(raw);
@@ -443,13 +454,13 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
   for (const rowKey of rowKeys) {
     if (issues.length >= VALIDATION_ISSUE_LIMIT) return issues;
     const rowPath = `${path}/${escapePointerSegment(rowKey)}`;
+    if (!rowValues.has(rowKey)) {
+      issues.push(issue('submission/unknown-row-key', rowPath, 'Rows'));
+      continue;
+    }
     const rowValue = ownProp(raw, rowKey);
     if (rowValue === undefined) {
       if (isAccessor(raw, rowKey)) issues.push(wrongShape(rowPath, 'a string', `${id}.${rowKey}`));
-      continue;
-    }
-    if (!rowValues.has(rowKey)) {
-      issues.push(issue('submission/unknown-row-key', rowPath, 'Rows'));
       continue;
     }
     if (question.mode === 'single') {

@@ -15,6 +15,7 @@ import type {
   ToSubmissionOptions,
 } from './types';
 import {
+  arrayIncludes,
   declaredHidden,
   defaultIsEmpty,
   deleteKey,
@@ -33,9 +34,30 @@ import { cutPages, resolvePath } from './path';
 import { indexDefinition, type DefinitionIndex } from './references';
 import { buildVisibleAnswers } from './submission';
 
-function cloneAnswer(value: unknown): unknown {
+function cloneAnswer(value: unknown, seen = new WeakMap<object, unknown>()): unknown {
   if (value === null || typeof value !== 'object') return value;
-  return JSON.parse(JSON.stringify(value));
+  const prior = seen.get(value);
+  if (prior !== undefined) return prior;
+  try {
+    if (Array.isArray(value)) {
+      const out: unknown[] = [];
+      seen.set(value, out);
+      for (let index = 0; index < value.length; index += 1) {
+        out.push(cloneAnswer(ownProp(value, String(index)), seen));
+      }
+      return out;
+    }
+    if (!isPlainObject(value)) return value;
+    const out: Record<string, unknown> = {};
+    seen.set(value, out);
+    for (const key of Object.keys(value)) {
+      const item = ownProp(value, key);
+      if (item !== undefined) setOwn(out, key, cloneAnswer(item, seen));
+    }
+    return out;
+  } catch {
+    return value;
+  }
 }
 
 function copyMap(source: Answers | undefined, deep = false): Answers {
@@ -147,7 +169,7 @@ function applyBaseAnswer(
 function selectsOther(question: Question, answers: Answers): boolean {
   const raw = ownProp(answers, question.id);
   if (question.type === 'single') return raw === 'other';
-  if (question.type === 'multi') return Array.isArray(raw) && raw.includes('other');
+  if (question.type === 'multi') return Array.isArray(raw) && arrayIncludes(raw, 'other');
   return false;
 }
 
@@ -224,11 +246,13 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     }
     notifying = true;
     try {
+      let passes = 0;
       do {
         notifyAgain = false;
         const snapshot = state;
         for (const listener of Array.from(subscribers)) listener(snapshot);
-      } while (notifyAgain);
+        passes += 1;
+      } while (notifyAgain && passes < 100);
     } finally {
       notifying = false;
     }
@@ -291,7 +315,6 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
       if (Object.keys(pageErrors).length > 0) {
         errors = pageErrors;
         state = buildState();
-        notify();
         return false;
       }
     }
@@ -306,35 +329,37 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     if (transitioning || status !== 'in-progress' || pages.length === 0) return;
     transitioning = true;
     try {
-      if (!leavePage(true)) return;
-      const from = activeIndex;
-      const last = activeIndex >= pages.length - 1;
-      const oldTotal = pages.length;
-      if (last) status = path.end;
-      else activeIndex += 1;
-      refreshPath();
-      state = buildState();
-      emit('step-changed', { from, to: last ? oldTotal : activeIndex, direction: 'next' } satisfies StepChangedEvent);
-      notify();
+      if (leavePage(true)) {
+        const from = activeIndex;
+        const last = activeIndex >= pages.length - 1;
+        const oldTotal = pages.length;
+        if (last) status = path.end;
+        else activeIndex += 1;
+        refreshPath();
+        state = buildState();
+        emit('step-changed', { from, to: last ? oldTotal : activeIndex, direction: 'next' } satisfies StepChangedEvent);
+      }
     } finally {
       transitioning = false;
     }
+    notify();
   }
 
   function back(): void {
     if (transitioning || status !== 'in-progress' || activeIndex <= 0 || pages.length === 0) return;
     transitioning = true;
     try {
-      if (!leavePage(false)) return;
-      const from = activeIndex;
-      activeIndex -= 1;
-      refreshPath();
-      state = buildState();
-      emit('step-changed', { from, to: activeIndex, direction: 'back' } satisfies StepChangedEvent);
-      notify();
+      if (leavePage(false)) {
+        const from = activeIndex;
+        activeIndex -= 1;
+        refreshPath();
+        state = buildState();
+        emit('step-changed', { from, to: activeIndex, direction: 'back' } satisfies StepChangedEvent);
+      }
     } finally {
       transitioning = false;
     }
+    notify();
   }
 
   function commitAnswers(nextAnswers: Answers): void {

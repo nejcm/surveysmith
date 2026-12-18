@@ -837,3 +837,142 @@ describe('state review-round fixes', () => {
     expect(result.ok).toBe(true);
   });
 });
+
+describe('state round 2 fixes', () => {
+  const threePage: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'round2',
+    title: 'Round 2',
+    pagination: 'section',
+    sections: [
+      {
+        id: 'p0',
+        questions: [
+          {
+            id: 'q0',
+            type: 'single',
+            title: 'Q0',
+            required: true,
+            options: [
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'B' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'p1',
+        questions: [
+          {
+            id: 'q1',
+            type: 'single',
+            title: 'Q1',
+            required: true,
+            options: [
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'B' },
+            ],
+          },
+        ],
+      },
+      { id: 'p2', questions: [{ id: 'q2', type: 'text', title: 'Q2' }] },
+    ],
+  };
+
+  test('subscribers can setAnswer after next(), failed next(), and back()', () => {
+    const advance = createSurvey(threePage, { answers: { q0: 'a' } });
+    let filled = false;
+    advance.subscribe((state) => {
+      if (!filled && state.page.sections[0] === 'p1') {
+        filled = true;
+        advance.setAnswer('q1', 'b');
+      }
+    });
+    advance.next();
+    expect(advance.getState().page.sections).toEqual(['p1']);
+    expect(advance.getState().answers.q1).toBe('b');
+    advance.next();
+    expect(advance.getState().page.sections).toEqual(['p2']);
+
+    const failed = createSurvey(threePage);
+    let fixed = false;
+    failed.subscribe((state) => {
+      if (!fixed && Object.keys(state.errors).includes('q0')) {
+        fixed = true;
+        failed.setAnswer('q0', 'a');
+      }
+    });
+    failed.next();
+    expect(failed.getState().errors).toEqual({});
+    expect(failed.getState().answers.q0).toBe('a');
+    expect(failed.getState().page.sections).toEqual(['p0']);
+    failed.next();
+    expect(failed.getState().page.sections).toEqual(['p1']);
+
+    const goBack = createSurvey(threePage, { answers: { q0: 'a', q1: 'b' } });
+    goBack.next();
+    let revised = false;
+    goBack.subscribe((state) => {
+      if (!revised && state.page.sections[0] === 'p0') {
+        revised = true;
+        goBack.setAnswer('q0', 'b');
+      }
+    });
+    goBack.back();
+    expect(goBack.getState().page.sections).toEqual(['p0']);
+    expect(goBack.getState().answers.q0).toBe('b');
+  });
+
+  test('subscriber-triggered next() does not bypass page validation', () => {
+    const survey = createSurvey(threePage, { answers: { q0: 'a' } });
+    let triggered = false;
+    survey.subscribe((state) => {
+      if (!triggered && state.page.sections[0] === 'p1' && Object.keys(state.errors).length === 0) {
+        triggered = true;
+        survey.next();
+      }
+    });
+    survey.next();
+    expect(survey.getState().page.sections).toEqual(['p1']);
+    expect(survey.getState().errors.q1?.[0]?.code).toBe('submission/missing-required');
+  });
+
+  test('cloneAnswer never throws on non-JSON or cyclic values and preserves Date', () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    let created: ReturnType<typeof createSurvey> | undefined;
+    expect(() => {
+      created = createSurvey(threePage, { answers: { q0: cyclic } });
+    }).not.toThrow();
+    const copied = created?.getState().answers.q0 as Record<string, unknown> | undefined;
+    expect(copied).toBeDefined();
+    expect(copied?.self).toBe(copied);
+
+    const date = new Date('2025-01-01T00:00:00.000Z');
+    const withDate = createSurvey(threePage, { answers: { q0: date } });
+    expect(withDate.getState().answers.q0).toBeInstanceOf(Date);
+    expect(withDate.getState().answers.q0).toBe(date);
+
+    const toJson = createSurvey(threePage, { answers: { q0: 'a' } });
+    toJson.next();
+    toJson.setAnswer('q1', { toJSON: () => undefined });
+    expect(() => toJson.back()).not.toThrow();
+
+    const bigint = createSurvey(threePage, { answers: { q0: 'a' } });
+    bigint.next();
+    bigint.setAnswer('q1', { n: 1n });
+    expect(() => bigint.back()).not.toThrow();
+  });
+
+  test('self-triggering subscriber notifications are bounded', () => {
+    const survey = createSurvey(threePage);
+    let calls = 0;
+    survey.subscribe(() => {
+      calls += 1;
+      survey.setAnswer('q0', calls % 2 === 1 ? 'a' : 'b');
+    });
+    survey.setAnswer('q0', 'a');
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(100);
+  });
+});
