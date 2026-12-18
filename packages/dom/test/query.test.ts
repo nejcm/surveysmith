@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'bun:test';
+import type { SurveyDefinition } from '@surveysmith/core';
+import { readHiddenFields, sanitizeHidden } from '../src/query';
+
+const def: SurveyDefinition = {
+  schemaVersion: 1,
+  id: 'hidden-query',
+  title: 'Hidden query',
+  hidden: [{ id: 'src', values: ['web', 'email'] }, { id: 'campaign' }],
+  sections: [{ id: 's', questions: [{ id: 'q', type: 'text', title: 'Q' }] }],
+};
+
+describe('hidden fields from the query string', () => {
+  test('reads declared allowed hidden fields and ignores invalid or undeclared values', () => {
+    expect(readHiddenFields(def, '?src=web&campaign=spring%20sale&other=x')).toEqual({
+      src: 'web',
+      campaign: 'spring sale',
+    });
+    expect(readHiddenFields(def, '?src=bogus')).toEqual({});
+    expect(readHiddenFields(def, '?src=&campaign=')).toEqual({});
+    expect(readHiddenFields(def, '?unknown=value')).toEqual({});
+    expect(readHiddenFields(def, '')).toEqual({});
+    expect(readHiddenFields(def, 'src=email')).toEqual({ src: 'email' });
+    expect(readHiddenFields(def, '?src=bogus&src=email')).toEqual({ src: 'email' });
+  });
+
+  test('merges page-supplied hidden values over query values and sanitizes both', () => {
+    expect(readHiddenFields(def, '?src=web&campaign=query', { src: 'email', campaign: 'page' })).toEqual({
+      src: 'email',
+      campaign: 'page',
+    });
+    expect(readHiddenFields(def, '?src=web', { src: 'bogus' })).toEqual({ src: 'web' });
+    expect(readHiddenFields(def, '?src=web', { ghost: 'x' })).toEqual({ src: 'web' });
+    expect(readHiddenFields(def, '?campaign=q', { campaign: '' })).toEqual({ campaign: 'q' });
+  });
+
+  test('sanitizeHidden keeps declared open-ended and allowed values only', () => {
+    expect(
+      sanitizeHidden(def, {
+        src: 'email',
+        campaign: 'c',
+        ghost: 'x',
+      }),
+    ).toEqual({ src: 'email', campaign: 'c' });
+    expect(sanitizeHidden(def, { src: 'bogus', campaign: '' })).toEqual({});
+    const proto = JSON.parse('{"__proto__":"polluted"}') as Record<string, string>;
+    expect(sanitizeHidden(def, proto)).toEqual({});
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.prototype).not.toHaveProperty('polluted');
+  });
+});

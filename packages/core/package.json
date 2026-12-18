@@ -17,6 +17,11 @@
       "types": "./dist/validate.d.ts",
       "import": "./dist/validate.js",
       "default": "./dist/validate.js"
+    },
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "import": "./dist/agent.js",
+      "default": "./dist/agent.js"
     }
   },
   "publishConfig": {

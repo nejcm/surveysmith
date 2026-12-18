@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>surveysmith DOM demo</title>
+    <link rel="stylesheet" href="../dist/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@surveysmith/core": "../../core/dist/index.js",
+          "@surveysmith/core/agent": "../../core/dist/agent.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="survey"></div>
+    <pre id="submission" hidden></pre>
+    <script type="module">
+      import { mount } from '../dist/index.js';
+
+      const def = await (await fetch('./survey.json')).json();
+      const output = document.getElementById('submission');
+      const mounted = mount(document.getElementById('survey'), def, {
+        onSubmit(submission) {
+          output.hidden = false;
+          output.textContent = JSON.stringify(submission, null, 2);
+        },
+      });
+      globalThis.survey = mounted.survey;
+    </script>
+  </body>
+</html>

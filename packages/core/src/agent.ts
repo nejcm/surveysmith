@@ -1,0 +1,249 @@
+import type { Question, SurveyDefinition } from './types.generated';
+import type { Answers, Issue } from './types';
+import {
+  answerIssue,
+  codePointLength,
+  escapePointerSegment,
+  isOtherEnabled,
+  isPlainObject,
+  ownProp,
+  setOwn,
+  validateQuestionValue,
+} from './answers';
+import { canonicalJson } from './hash';
+import { indexDefinition } from './references';
+import { resolvePath } from './path';
+
+export const PREFILL_WARNING_LENGTH = 2000;
+
+export type ParsePrefillResult = {
+  answers: Answers;
+  rejected: Issue[];
+};
+
+export type BuildPrefillUrlOptions = {
+  onWarning?: (message: string) => void;
+};
+
+const PREFILLABLE_TYPES: ReadonlySet<string> = new Set(['single', 'multi', 'grid', 'agree', 'text', 'longtext']);
+
+function prefillIssue(code: string, path: string, hint?: string): Issue {
+  return answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint);
+}
+
+function keyPath(key: string): string {
+  return `/prefill/${escapePointerSegment(key)}`;
+}
+
+function selectsOther(question: Question, value: unknown): boolean {
+  if (question.type === 'single') return value === 'other';
+  if (question.type === 'multi') {
+    if (!Array.isArray(value)) return false;
+    for (let position = 0; position < value.length; position += 1) {
+      if (ownProp(value, String(position)) === 'other') return true;
+    }
+  }
+  return false;
+}
+
+function isVisible(def: SurveyDefinition, accepted: Answers, questionId: string): boolean {
+  return resolvePath(def, accepted, {}).visible.has(questionId);
+}
+
+function validateBase(
+  def: SurveyDefinition,
+  question: Question,
+  raw: unknown,
+  hasOther: boolean,
+  rawOther: unknown,
+): Issue[] {
+  const temp: Answers = {};
+  setOwn(temp, question.id, raw);
+  if (hasOther) setOwn(temp, `${question.id}.other`, rawOther);
+  return validateQuestionValue(question, temp, {
+    root: '/prefill',
+    context: { def, hidden: {}, types: undefined },
+  }).filter((issue) => issue.code !== 'submission/other-not-selected');
+}
+
+function otherTextIssues(id: string, value: unknown, path: string): Issue[] {
+  if (typeof value !== 'string') {
+    return [prefillIssue('submission/wrong-shape', path, `a string for ${id}.other`)];
+  }
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    return [prefillIssue('submission/missing-other', path, `Provide ${id}.other text`)];
+  }
+  if (codePointLength(trimmed) > 5000) {
+    return [prefillIssue('submission/too-long', path, 'At most 5000 characters')];
+  }
+  return [];
+}
+
+function normalizeBase(question: Question, raw: unknown): unknown {
+  switch (question.type) {
+    case 'single':
+      return typeof raw === 'string' && raw !== '' ? raw : undefined;
+    case 'multi': {
+      if (!Array.isArray(raw) || raw.length === 0) return undefined;
+      const selected = new Set<string>();
+      for (let position = 0; position < raw.length; position += 1) {
+        const value = ownProp(raw, String(position));
+        if (typeof value === 'string') selected.add(value);
+      }
+      const ordered: string[] = [];
+      for (const option of question.options) {
+        if (selected.has(option.value)) ordered.push(option.value);
+      }
+      if (isOtherEnabled(question) && selected.has('other')) ordered.push('other');
+      return ordered.length > 0 ? ordered : undefined;
+    }
+    case 'grid': {
+      if (!isPlainObject(raw)) return undefined;
+      const normalized: Record<string, unknown> = {};
+      let answered = false;
+      for (const row of question.rows) {
+        if (!Object.hasOwn(raw, row.value)) continue;
+        const rowValue = ownProp(raw, row.value);
+        if (question.mode === 'single') {
+          if (typeof rowValue !== 'string' || rowValue === '') continue;
+          setOwn(normalized, row.value, rowValue);
+          answered = true;
+          continue;
+        }
+        if (!Array.isArray(rowValue) || rowValue.length === 0) continue;
+        const selected = new Set<unknown>();
+        for (let position = 0; position < rowValue.length; position += 1) {
+          const value = ownProp(rowValue, String(position));
+          if (typeof value === 'string') selected.add(value);
+        }
+        const ordered: string[] = [];
+        for (const column of question.columns) {
+          if (selected.has(column.value)) ordered.push(column.value);
+        }
+        if (ordered.length > 0) {
+          setOwn(normalized, row.value, ordered);
+          answered = true;
+        }
+      }
+      return answered ? normalized : undefined;
+    }
+    case 'agree':
+      return typeof raw === 'number' || raw === 'na' ? raw : undefined;
+    case 'text':
+    case 'longtext':
+      return typeof raw === 'string' && raw.trim() !== '' ? raw : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function invalidPrefill(): ParsePrefillResult {
+  return {
+    answers: {},
+    rejected: [prefillIssue('submission/prefill-invalid', '/prefill', 'Rebuild the link with buildPrefillUrl')],
+  };
+}
+
+export function buildPrefillUrl(
+  def: SurveyDefinition,
+  answers: Answers,
+  baseUrl: string,
+  options: BuildPrefillUrlOptions = {},
+): string {
+  const hashIndex = baseUrl.indexOf('#');
+  const base = hashIndex === -1 ? baseUrl : baseUrl.slice(0, hashIndex);
+  const link = `${base}#prefill=${encodeURIComponent(canonicalJson(answers))}`;
+  if (link.length > PREFILL_WARNING_LENGTH) {
+    options.onWarning?.(`Prefill URL for "${def.id}" is ${link.length} characters (over ${PREFILL_WARNING_LENGTH}).`);
+  }
+  return link;
+}
+
+export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParsePrefillResult {
+  if (typeof urlFragment !== 'string') return { answers: {}, rejected: [] };
+  let fragment = urlFragment;
+  if (fragment.startsWith('#')) fragment = fragment.slice(1);
+  if (fragment === '' || !fragment.startsWith('prefill=')) return { answers: {}, rejected: [] };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(decodeURIComponent(fragment.slice('prefill='.length)));
+  } catch {
+    return invalidPrefill();
+  }
+  if (!isPlainObject(parsed)) return invalidPrefill();
+
+  const index = indexDefinition(def);
+  const accepted: Answers = {};
+  const rejected: Issue[] = [];
+  const seen = new Set<string>();
+  const consumed = new Set<string>();
+  const record = (entry: Issue): void => {
+    const marker = `${entry.code}\u0000${entry.path}`;
+    if (seen.has(marker)) return;
+    seen.add(marker);
+    rejected.push(entry);
+  };
+  const recordAll = (issues: Issue[]): void => {
+    for (const entry of issues) record(entry);
+  };
+
+  for (const entry of index.questionsById.values()) {
+    const question = entry.question;
+    if (!PREFILLABLE_TYPES.has(question.type)) continue;
+    if (Object.hasOwn(parsed, question.id)) {
+      consumed.add(question.id);
+      const path = keyPath(question.id);
+      const raw = ownProp(parsed, question.id);
+      if (!isVisible(def, accepted, question.id)) {
+        record(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
+      } else {
+        const otherKey = `${question.id}.other`;
+        const hasOther = isOtherEnabled(question) && Object.hasOwn(parsed, otherKey);
+        const issues = validateBase(def, question, raw, hasOther, hasOther ? ownProp(parsed, otherKey) : undefined);
+        if (issues.length > 0) {
+          recordAll(issues);
+        } else {
+          const normalized = normalizeBase(question, raw);
+          if (normalized !== undefined) setOwn(accepted, question.id, normalized);
+        }
+      }
+    }
+
+    if (!isOtherEnabled(question)) continue;
+    const otherKey = `${question.id}.other`;
+    if (!Object.hasOwn(parsed, otherKey)) continue;
+    consumed.add(otherKey);
+    const path = keyPath(otherKey);
+    const rawOther = ownProp(parsed, otherKey);
+    if (!isVisible(def, accepted, question.id)) {
+      record(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
+      continue;
+    }
+    const acceptedSelectsOther = selectsOther(question, ownProp(accepted, question.id));
+    const rawBaseSelectsOther =
+      Object.hasOwn(parsed, question.id) && selectsOther(question, ownProp(parsed, question.id));
+    if (acceptedSelectsOther) {
+      const issues = otherTextIssues(question.id, rawOther, path);
+      if (issues.length > 0) recordAll(issues);
+      else setOwn(accepted, otherKey, (rawOther as string).trim());
+      continue;
+    }
+    if (rawBaseSelectsOther) {
+      const issues = otherTextIssues(question.id, rawOther, path);
+      if (issues.length > 0) recordAll(issues);
+      else record(prefillIssue('submission/other-not-selected', path, `Select Other for ${question.id}`));
+      continue;
+    }
+    if (typeof rawOther === 'string' && rawOther.trim() === '') continue;
+    record(prefillIssue('submission/other-not-selected', path, `Select Other for ${question.id}`));
+  }
+
+  for (const key of Object.keys(parsed)) {
+    if (consumed.has(key)) continue;
+    record(prefillIssue('submission/unknown-id', keyPath(key), 'Use a question id from the definition'));
+  }
+
+  return { answers: accepted, rejected };
+}

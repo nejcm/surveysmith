@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..');
@@ -5,7 +6,7 @@ const root = join(import.meta.dir, '..');
 const builds = [
   {
     package: 'core',
-    entrypoints: ['src/index.ts', 'src/validate.ts'],
+    entrypoints: ['src/index.ts', 'src/validate.ts', 'src/agent.ts'],
     target: 'browser' as const,
     external: [],
   },
@@ -14,6 +15,7 @@ const builds = [
     entrypoints: ['src/index.ts'],
     target: 'browser' as const,
     external: ['@surveysmith/core', '@surveysmith/core/*'],
+    copy: ['src/styles.css'],
   },
   {
     package: 'react',
@@ -47,5 +49,10 @@ for (const build of builds) {
   if (!result.success) {
     for (const log of result.logs) console.error(log.message);
     process.exit(1);
+  }
+  for (const source of build.copy ?? []) {
+    const name = source.slice(source.lastIndexOf('/') + 1);
+    await mkdir(join(dir, 'dist'), { recursive: true });
+    await copyFile(join(dir, source), join(dir, 'dist', name));
   }
 }

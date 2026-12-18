@@ -31,6 +31,12 @@
     "packages/dom": {
       "name": "@surveysmith/dom",
       "version": "0.0.0",
+      "devDependencies": {
+        "@surveysmith/core": "workspace:*",
+      },
+      "peerDependencies": {
+        "@surveysmith/core": "0.0.0",
+      },
     },
     "packages/react": {
       "name": "@surveysmith/react",
