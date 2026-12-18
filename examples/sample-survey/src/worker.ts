@@ -155,13 +155,7 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname.startsWith('/assets/')) return await env.ASSETS.fetch(request);
-      if (url.pathname === '/submit') {
-        try {
-          return await submitHandler(env)(request);
-        } catch {
-          return internalErrorResponse();
-        }
-      }
+      if (url.pathname === '/submit') return await submitHandler(env)(request);
       if (request.method === 'GET' && url.pathname === '/start-token') {
         const startToken = await issueStartToken(env.START_TOKEN_SECRET);
         return new Response(JSON.stringify({ startToken }), {
@@ -188,10 +182,7 @@ export default {
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       });
     } catch {
-      return new Response('Server error', {
-        status: 500,
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
-      });
+      return internalErrorResponse();
     }
   },
 };

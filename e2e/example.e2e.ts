@@ -336,27 +336,53 @@ test('rejects a stale definitionHash with 409 and a hidden answer with 400', asy
   );
 });
 
-test('keeps answers and shows retry UI without reloading on min-time and turnstile failures', async ({ page }) => {
+test('keeps answers and retry UI while refreshing expired tokens and resetting Turnstile', async ({ page }) => {
   let submitCalls = 0;
+  let startTokenRequests = 0;
+  let rewroteBootstrap = false;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/start-token') startTokenRequests += 1;
+  });
+  await page.route(
+    (url) => url.pathname === '/' && url.search === '?src=referral',
+    async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const rewritten = html.replace(/"startToken":"v1\.\d+\.([0-9a-f]{64})"/, '"startToken":"v1.0.$1"');
+      if (rewritten !== html) rewroteBootstrap = true;
+      await route.fulfill({ response, body: rewritten });
+    },
+  );
+  const outcomes: Array<{ status: number; code: string } | 'abort'> = [
+    { status: 400, code: 'submission/min-time' },
+    { status: 400, code: 'submission/turnstile-failed' },
+    { status: 429, code: 'submission/rate-limited' },
+    { status: 500, code: 'submission/internal-error' },
+    'abort',
+  ];
   await page.route('**/submit', async (route) => {
+    const outcome = outcomes[submitCalls];
     submitCalls += 1;
-    const code =
-      submitCalls === 1 ? 'submission/min-time' : submitCalls === 2 ? 'submission/turnstile-failed' : undefined;
-    if (code === undefined) {
+    if (outcome === undefined) {
       await route.continue();
       return;
     }
+    if (outcome === 'abort') {
+      await route.abort('failed');
+      return;
+    }
     await route.fulfill({
-      status: 400,
+      status: outcome.status,
       contentType: 'application/json',
       body: JSON.stringify({
         ok: false,
-        issues: [{ code, severity: 'error', path: '', message: 'failed', hint: 'Retry' }],
+        issues: [{ code: outcome.code, severity: 'error', path: '', message: 'failed', hint: 'Retry' }],
       }),
     });
   });
   await page.goto('/?src=referral');
   await expect(page.locator('.sv-root')).toBeVisible();
+  expect(rewroteBootstrap).toBe(true);
   await page.waitForFunction(
     () => {
       const input = document.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]');
@@ -368,24 +394,52 @@ test('keeps answers and shows retry UI without reloading on min-time and turnsti
   await choose(page, 'role', 'developer');
   await choose(page, 'usage', 'weekly');
   await page.evaluate(() => {
-    (window as unknown as { keptMarker: boolean }).keptMarker = true;
+    const w = window as unknown as {
+      keptMarker: boolean;
+      resetCalls: number;
+      turnstile: { reset: () => void };
+    };
+    w.keptMarker = true;
+    w.resetCalls = 0;
+    w.turnstile = {
+      reset: () => {
+        w.resetCalls += 1;
+      },
+    };
   });
   const marker = (): Promise<boolean> =>
     page.evaluate(() => (window as unknown as { keptMarker?: boolean }).keptMarker === true);
-  const assertRetryUi = async (expectedCalls: number): Promise<void> => {
-    expect(submitCalls).toBe(expectedCalls);
+  const resets = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { resetCalls?: number }).resetCalls ?? 0);
+  const assertRetryUi = async (
+    expectedCalls: number,
+    expectedResets: number,
+    expectedRefreshes: number,
+  ): Promise<void> => {
     expect(await marker()).toBe(true);
     const summary = page.locator('[data-sv-error-summary]');
     await expect(summary).toBeFocused();
     await expect(summary).toContainText('Your answers could not be submitted. Please try again.');
     await expect(page.locator('[data-sv-action="retry"]')).toBeVisible();
+    expect(submitCalls).toBe(expectedCalls);
+    expect(await resets()).toBe(expectedResets);
+    expect(startTokenRequests).toBe(expectedRefreshes);
   };
 
   await page.locator('[data-sv-action="submit"]').click();
-  await assertRetryUi(1);
+  await assertRetryUi(1, 0, 1);
 
   await page.locator('[data-sv-action="retry"]').click();
-  await assertRetryUi(2);
+  await assertRetryUi(2, 1, 1);
+
+  await page.locator('[data-sv-action="retry"]').click();
+  await assertRetryUi(3, 1, 1);
+
+  await page.locator('[data-sv-action="retry"]').click();
+  await assertRetryUi(4, 2, 1);
+
+  await page.locator('[data-sv-action="retry"]').click();
+  await assertRetryUi(5, 3, 1);
 
   await page.unroute('**/submit');
   await page.waitForTimeout(3_200);
@@ -407,6 +461,8 @@ test('enforces honeypot, min-time, fail-closed turnstile and rate limit', async 
   const bootstrap = await readBootstrap(request);
   const tokenResponse = await request.get('/start-token');
   expect(tokenResponse.status()).toBe(200);
+  expect(tokenResponse.headers()['content-type']).toContain('application/json');
+  expect(tokenResponse.headers()['cache-control']).toBe('no-store');
   const tokenBody = (await tokenResponse.json()) as { startToken?: unknown };
   expect(tokenBody.startToken).toMatch(/^v1\.\d+\.[0-9a-f]{64}$/);
 

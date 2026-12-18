@@ -21,7 +21,10 @@ function startTokenIssuedAt(token: string): number | undefined {
 
 async function refreshExpiredStartToken(): Promise<void> {
   const issuedAt = startTokenIssuedAt(startToken);
-  if (issuedAt !== undefined && Date.now() - issuedAt < 24 * 60 * 60 * 1000) return;
+  if (issuedAt !== undefined) {
+    const age = Date.now() - issuedAt;
+    if (age >= 0 && age < 24 * 60 * 60 * 1000) return;
+  }
   try {
     const response = await fetch('/start-token', { cache: 'no-store' });
     if (!response.ok) return;
@@ -30,6 +33,11 @@ async function refreshExpiredStartToken(): Promise<void> {
   } catch {
     return;
   }
+}
+
+function resetTurnstile(): void {
+  const api = (window as unknown as { turnstile?: { reset?: () => void } }).turnstile;
+  api?.reset?.();
 }
 
 mount(target, bootstrap.definition, {
@@ -48,15 +56,23 @@ mount(target, bootstrap.definition, {
         },
       },
     };
-    const response = await fetch('/submit', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    let response: Response;
+    try {
+      response = await fetch('/submit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch (error) {
+      resetTurnstile();
+      throw error;
+    }
     if (response.ok) return;
     const payload = (await response.json().catch(() => undefined)) as { issues?: Array<{ code?: string }> } | undefined;
     const code = payload?.issues?.[0]?.code;
     if (response.status === 400 && code === 'submission/min-time') await refreshExpiredStartToken();
+    if (response.status === 400 && code === 'submission/turnstile-failed') resetTurnstile();
+    if (response.status >= 500) resetTurnstile();
     if (response.status === 409) throw new Error('Survey changed; reload');
     if (response.status === 429) throw new Error('Rate limited; retry later');
     if (response.status === 400) throw new Error(code ?? 'Submission rejected');

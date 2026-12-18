@@ -24,7 +24,7 @@ test('toJsonLines maps D1 rows to export JSON Lines', () => {
     duration_seconds: 12,
     answers: '{"role":"developer"}',
     hidden: '{"src":"newsletter"}',
-    meta: '{"outcome":"complete","prefilled":{},"client":{}}',
+    meta: '{"outcome":"stale","prefilled":{},"client":{}}',
   };
   expect(responseRecord(row)).toEqual({
     id: 'response-1',
