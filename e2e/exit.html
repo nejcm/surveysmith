@@ -34,6 +34,23 @@
       const unstyled = params.get('unstyled') === '1';
       const log = [];
       globalThis.exitLog = log;
+      const nativeSetTimeout = globalThis.setTimeout.bind(globalThis);
+      const nativeClearTimeout = globalThis.clearTimeout.bind(globalThis);
+      const pendingTimeouts = new Set();
+      globalThis.setTimeout = (handler, timeout, ...args) => {
+        let id;
+        id = nativeSetTimeout(() => {
+          pendingTimeouts.delete(id);
+          if (typeof handler === 'function') handler(...args);
+        }, timeout);
+        pendingTimeouts.add(id);
+        return id;
+      };
+      globalThis.clearTimeout = (id) => {
+        if (typeof id === 'number') pendingTimeouts.delete(id);
+        nativeClearTimeout(id);
+      };
+      globalThis.exitPendingTimeouts = () => pendingTimeouts.size;
       globalThis.setExitMode = (value) => {
         activeMode = value;
       };
@@ -61,6 +78,14 @@
               questionId: el.querySelector('[data-sv-id]')?.getAttribute('data-sv-id') ?? null,
               time: performance.now(),
             });
+            if (activeMode === 'sync-destroy') {
+              globalThis.mounted?.destroy();
+              return new Promise(() => {});
+            }
+            if (activeMode === 'sync-back') {
+              globalThis.survey?.back();
+              return new Promise(() => {});
+            }
             if (activeMode === 'never') return new Promise(() => {});
             if (activeMode === 'reject') return Promise.reject(new Error('exit failed'));
             if (activeMode === 'full') {

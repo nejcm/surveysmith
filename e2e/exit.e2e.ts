@@ -31,6 +31,7 @@ type ExitLogEntry = {
 type PageGlobals = {
   exitLog?: ExitLogEntry[];
   fadeEvents?: string[];
+  exitPendingTimeouts?: () => number;
   survey?: {
     getState(): {
       page: { sections: string[]; questions: string[] };
@@ -305,14 +306,95 @@ test.describe('exit hook', () => {
     expect((await exitLog(page)).filter((entry) => entry.type === 'onExit')).toHaveLength(2);
   });
 
-  test('sample survey keyboard-only paths pass with an onExit that takes almost the full timeout', async ({ page }) => {
+  test('Back during the final Submit exit still submits the response', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await loadExit(page, 'mode=quick&timeout=5000');
+    await choose(page, 'q1', 'a');
+    await page.locator('button[data-sv-action="next"]').click();
+    await expectPageHeadingFocused(page, 'Two');
+    await choose(page, 'q2', 'b');
+    await page.locator('button[data-sv-action="next"]').click();
+    await expectPageHeadingFocused(page, 'Three');
+    await choose(page, 'q3', 'a');
+    await page.evaluate(() => {
+      const globals = globalThis as unknown as { setExitMode?: (mode: string) => void };
+      globals.setExitMode?.('never');
+    });
+    await page.locator('button[data-sv-action="submit"]').click();
+    await expect.poll(async () => (await exitLog(page)).filter((entry) => entry.type === 'onExit').length).toBe(3);
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expectPageHeadingFocused(page, 'Thank you');
+    const submission = (await waitForSubmission(page)) as {
+      answers: Record<string, unknown>;
+      meta: { outcome: string };
+    };
+    expect(submission.answers).toEqual({ q1: 'a', q2: 'b', q3: 'a' });
+    expect(submission.meta.outcome).toBe('complete');
+    await checkA11y(page, 'after Back during final Submit exit');
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('synchronous destroy or survey.back inside onExit cancels the timer and suppresses stale reveals', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await loadExit(page, 'mode=quick&timeout=1000');
+    await choose(page, 'q1', 'a');
+    await page.evaluate(() => {
+      const globals = globalThis as unknown as { setExitMode?: (mode: string) => void };
+      globals.setExitMode?.('sync-destroy');
+    });
+    await page.locator('button[data-sv-action="next"]').click();
+    await expect(page.locator('.sv-root')).toHaveCount(0);
+    const pendingAfterDestroy = await page.evaluate(() =>
+      (globalThis as unknown as PageGlobals).exitPendingTimeouts?.(),
+    );
+    expect(pendingAfterDestroy).toBe(0);
+
+    await loadExit(page, 'mode=quick&timeout=200');
+    await choose(page, 'q1', 'a');
+    await page.evaluate(() => {
+      const globals = globalThis as unknown as { setExitMode?: (mode: string) => void };
+      globals.setExitMode?.('sync-back');
+    });
+    await page.locator('button[data-sv-action="next"]').click();
+    await expectPageHeadingFocused(page, 'One');
+    const optionB = await optionInputId(page, 'q1', 'b');
+    await page.locator(`#${optionB}`).check();
+    await expect(page.locator(`#${optionB}`)).toBeFocused();
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    await expect(page.locator(`#${optionB}`)).toBeFocused();
+    const pendingAfterBack = await page.evaluate(() => (globalThis as unknown as PageGlobals).exitPendingTimeouts?.());
+    expect(pendingAfterBack).toBe(0);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Enter on the focused skip animations checkbox during an exit skips it', async ({ page }) => {
+    await loadExit(page, 'mode=quick&timeout=5000');
+    await choose(page, 'q1', 'a');
+    await page.evaluate(() => {
+      const globals = globalThis as unknown as { setExitMode?: (mode: string) => void };
+      globals.setExitMode?.('never');
+    });
+    await page.locator('button[data-sv-action="next"]').click();
+    await expect.poll(async () => (await exitLog(page)).filter((entry) => entry.type === 'onExit').length).toBe(1);
+    const toggle = page.getByRole('checkbox', { name: 'Skip animations' });
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expectPageHeadingFocused(page, 'Two');
+    await expect(toggle).not.toBeChecked();
+  });
+
+  test('sample survey keyboard-only paths pass with an onExit timed out on every step', async ({ page }) => {
     const prefix = 'sv-sample-survey';
     const fieldId = (suffix: string): string => `${prefix}-${suffix}`;
     const chooseOption = async (questionId: string, value: string): Promise<void> => {
       await chooseRadioKey(page, await optionInputId(page, questionId, value));
     };
     const loadSample = async (): Promise<void> => {
-      await page.goto('/e2e/exit.html?def=examples/sample-survey/survey.yaml&mode=full&timeout=160');
+      await page.goto('/e2e/exit.html?def=examples/sample-survey/survey.yaml&mode=never&timeout=120');
       await expect(page.locator('.sv-root')).toBeVisible();
     };
 

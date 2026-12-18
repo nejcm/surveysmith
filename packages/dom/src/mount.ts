@@ -14,6 +14,7 @@ import { SV_ATTR, SV_CLASS } from './contract';
 import {
   beginTransition,
   createMotionController,
+  exitBackAction,
   type ExitContext,
   type RevealMode,
   type TransitionHandle,
@@ -53,8 +54,7 @@ export type MountedSurvey = {
 type ActiveExit = {
   context: ExitContext;
   leaving: HTMLElement | null;
-  handle: TransitionHandle | null;
-  skipRequested: boolean;
+  handle: TransitionHandle;
   cleanup: () => void;
 };
 
@@ -305,13 +305,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   }
 
   function skipActiveExit(): void {
-    const exit = activeExit;
-    if (!exit) return;
-    if (exit.handle) exit.handle.skip();
-    else exit.skipRequested = true;
+    activeExit?.handle.skip();
   }
 
-  function startExitUi(context: ExitContext): void {
+  function startExitUi(context: ExitContext, handle: TransitionHandle): void {
     const leaving = leavingScreen();
     if (leaving) {
       const active = doc.activeElement;
@@ -322,14 +319,13 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     const exit: ActiveExit = {
       context,
       leaving,
-      handle: null,
-      skipRequested: false,
+      handle,
       cleanup: () => {},
     };
     const onClickExit = (event: MouseEvent): void => {
       if (activeExit !== exit) return;
       const eventTarget = event.target;
-      if (eventTarget instanceof Element) {
+      if (eventTarget instanceof Element && root.contains(eventTarget)) {
         if (eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
         const actionEl = eventTarget.closest(`[${SV_ATTR.action}]`);
         const action = actionEl?.getAttribute(SV_ATTR.action) ?? null;
@@ -342,9 +338,9 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       if (activeExit !== exit) return;
       if (event.key === 'Enter' || event.key === ' ') {
         const eventTarget = event.target;
-        if (eventTarget instanceof Element) {
+        if (eventTarget instanceof Element && root.contains(eventTarget)) {
           if (eventTarget.closest(`[${SV_ATTR.action}]`) !== null) return;
-          if (eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
+          if (event.key === ' ' && eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
         }
       }
       skipActiveExit();
@@ -360,7 +356,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   }
 
   function beginStep(commitCore: () => void, onMode: (mode: RevealMode) => void): TransitionHandle | null {
-    const handle = beginTransition({
+    return beginTransition({
       onExit:
         options.onExit === undefined
           ? undefined
@@ -385,19 +381,13 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         const changed: StepChangedEvent = step;
         return { from: changed.from, to: changed.to, direction: changed.direction };
       },
-      onExitStart: (context) => startExitUi(context),
+      onExitStart: (context, handle) => startExitUi(context, handle),
       onReveal: (mode) => {
         cleanupActiveExit();
         if (destroyed) return;
         onMode(mode);
       },
     });
-    if (handle !== null && activeExit !== null) {
-      const exit = activeExit;
-      exit.handle = handle;
-      if (exit.skipRequested) handle.skip();
-    }
-    return handle;
   }
 
   const unsubscribe = survey.subscribe((next) => {
@@ -406,7 +396,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     state = next;
     if (acting) return;
     if (activeExit) {
-      if (activeExit.handle) activeExit.handle.cancel();
+      activeExit.handle.cancel();
       cleanupActiveExit();
       paint();
       focusIntentTarget(focusIntent(previous, state) ?? 'page-heading');
@@ -453,8 +443,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (destroyed) return;
     const exit = activeExit;
     if (exit) {
-      if (exit.context.direction === 'next') {
-        if (exit.handle) exit.handle.cancel();
+      if (exitBackAction(exit.context, state.status) === 'back') {
+        exit.handle.cancel();
         cleanupActiveExit();
         withActing(() => survey.back());
         state = survey.getState();
@@ -462,7 +452,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         focusIntentTarget('page-heading');
         return;
       }
-      if (exit.handle) exit.handle.skip();
+      exit.handle.skip();
       return;
     }
     if (!state.canGoBack || submitting || state.status !== 'in-progress') return;
@@ -645,7 +635,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     destroy() {
       destroyed = true;
       if (activeExit) {
-        if (activeExit.handle) activeExit.handle.cancel();
+        activeExit.handle.cancel();
         cleanupActiveExit();
       }
       unsubscribe();

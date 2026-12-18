@@ -5,10 +5,12 @@ import {
   DEFAULT_EXIT_TIMEOUT_MS,
   beginTransition,
   createMotionController,
+  exitBackAction,
   normalizeExitTimeout,
   startExitRun,
   type ExitContext,
   type ExitTimer,
+  type TransitionHandle,
 } from '../src/exit';
 
 type Deferred<T> = {
@@ -385,5 +387,98 @@ describe('exit sequencing', () => {
     await flushMicrotasks();
     timer.advance(500);
     expect(finishes).toEqual([]);
+  });
+
+  test('exitBackAction cancels only in-progress next exits and skips terminal or back exits', () => {
+    expect(exitBackAction({ from: 0, to: 1, direction: 'next' }, 'in-progress')).toBe('back');
+    expect(exitBackAction({ from: 1, to: 2, direction: 'next' }, 'complete')).toBe('skip');
+    expect(exitBackAction({ from: 1, to: 2, direction: 'next' }, 'screen-out')).toBe('skip');
+    expect(exitBackAction({ from: 1, to: 0, direction: 'back' }, 'in-progress')).toBe('skip');
+  });
+
+  test('Back during a terminal submit exit skips the exit so the submission can proceed', async () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'exit-submit',
+      title: 'Exit submit',
+      sections: [
+        {
+          id: 'only',
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options: [
+                { value: 'yes', label: 'Yes' },
+                { value: 'no', label: 'No' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const survey = createSurvey(def);
+    survey.setAnswer('q1', 'yes');
+    let state = survey.getState();
+    const log: string[] = [];
+    const pending = deferred<void>();
+    let exitHandle: TransitionHandle | undefined;
+    const handle = beginTransition({
+      motionEnabled: true,
+      timeoutMs: 100,
+      timer: createFakeTimer().timer,
+      commit: () => {
+        let step: { from: number; to: number; direction: 'next' | 'back' } | null = null;
+        const off = survey.on('step-changed', (event) => {
+          if (step === null) step = event;
+        });
+        survey.next();
+        off();
+        state = survey.getState();
+        return step;
+      },
+      onExitStart: (_context, prepared) => {
+        exitHandle = prepared;
+      },
+      onExit: () => pending.promise,
+      onReveal: (mode) => log.push(mode),
+    });
+    expect(state.status).toBe('complete');
+    expect(exitBackAction({ from: 0, to: 1, direction: 'next' }, state.status)).toBe('skip');
+    exitHandle?.skip();
+    expect(log).toEqual(['skipped']);
+    expect(handle?.exiting).toBe(false);
+    expect(survey.getState().answers).toEqual({ q1: 'yes' });
+    pending.resolve();
+    await flushMicrotasks();
+  });
+
+  test('synchronous cancel inside onExit clears the timer and suppresses the reveal', async () => {
+    const log: string[] = [];
+    const timer = createFakeTimer();
+    let captured: TransitionHandle | null = null;
+    const handle = beginTransition({
+      motionEnabled: true,
+      timeoutMs: 100,
+      timer: timer.timer,
+      commit: () => context(),
+      onExitStart: (_context, prepared) => {
+        captured = prepared;
+        log.push('exit-start');
+      },
+      onExit: () => {
+        log.push('onExit');
+        captured?.cancel();
+      },
+      onReveal: (mode) => log.push(`reveal:${mode}`),
+    });
+    expect(log).toEqual(['exit-start', 'onExit']);
+    expect(timer.pending()).toBe(0);
+    expect(handle?.exiting).toBe(false);
+    timer.advance(1000);
+    await flushMicrotasks();
+    expect(log).toEqual(['exit-start', 'onExit']);
   });
 });

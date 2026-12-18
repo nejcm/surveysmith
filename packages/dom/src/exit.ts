@@ -1,3 +1,5 @@
+import type { SurveyStatus } from '@surveysmith/core';
+
 export const DEFAULT_EXIT_TIMEOUT_MS = 1500;
 
 export type ExitDirection = 'next' | 'back';
@@ -113,6 +115,13 @@ export type TransitionHandle = {
   cancel(): boolean;
 };
 
+export type ExitBackAction = 'back' | 'skip';
+
+export function exitBackAction(context: ExitContext, status: SurveyStatus): ExitBackAction {
+  if (context.direction === 'next' && status === 'in-progress') return 'back';
+  return 'skip';
+}
+
 const INACTIVE_HANDLE: TransitionHandle = {
   exiting: false,
   skip: () => false,
@@ -125,7 +134,7 @@ export type BeginTransitionOptions = {
   timer?: ExitTimer;
   motionEnabled: boolean;
   commit: () => ExitContext | null;
-  onExitStart?: (context: ExitContext) => void;
+  onExitStart?: (context: ExitContext, handle: TransitionHandle) => void;
   onReveal: (mode: RevealMode, context: ExitContext) => void;
 };
 
@@ -140,7 +149,6 @@ export function beginTransition(options: BeginTransitionOptions): TransitionHand
     options.onReveal('fade', context);
     return INACTIVE_HANDLE;
   }
-  options.onExitStart?.(context);
   const onExit = options.onExit;
   let run: ExitRun | null = null;
   const handle: TransitionHandle = {
@@ -150,6 +158,7 @@ export function beginTransition(options: BeginTransitionOptions): TransitionHand
     skip: () => run?.skip() ?? false,
     cancel: () => run?.cancel() ?? false,
   };
+  options.onExitStart?.(context, handle);
   run = startExitRun({
     timeoutMs: normalizeExitTimeout(options.timeoutMs),
     timer: options.timer,
