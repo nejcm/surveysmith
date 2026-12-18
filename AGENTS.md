@@ -1,0 +1,40 @@
+# Agent instructions
+
+`surveysmith` is a TypeScript monorepo for accessible, schema-validated surveys. It contains a headless `core` state machine, `dom` and `react` adapters, a Fetch-standard `server` submit handler, a `cli`, and `examples/sample-survey` as the first consumer. Packages are ESM-only and run on Bun 1.4.5 with Node 22+ targets.
+
+## Start here
+
+- Read [docs/library-plan.md](docs/library-plan.md) before changing behavior; it is the design plan and phase map.
+- Read [docs/decisions.md](docs/decisions.md) for the fixed decisions the plan is built on.
+
+## Constraints
+
+- Keep runtime dependencies small. `core`, `dom` and `server` must keep an empty `dependencies` field; `react` has one peer dependency (`react`) and `cli` may depend on `yaml` and a JSON Schema validator.
+- Never commit secrets, local environment files (`.dev.vars`, `.env`), generated credentials, or real user data. Never read or print `.env` or `.dev.vars`.
+- Never bypass checks (`--no-verify`, skip flags); fix the cause.
+- Always ask before anything irreversible or outward-facing: publish, release, force-push, deleting data.
+- Unless the request names the change, ask before editing CI workflows, adding, removing, or upgrading dependencies (including lockfile changes), or editing shared config files (`tsconfig.base.json`, `oxlint.json`, `oxlint.react.json`, `.oxfmtrc.json`).
+- `.research/` is local scratch; never commit it.
+- Approved dev dependencies: `typescript`, `@types/bun`, `oxlint`, `oxfmt`, `ajv`, `json-schema-to-typescript`, `@playwright/test`, `@axe-core/playwright`, `wrangler`, `react`, `react-dom`, `@types/react`, `knip`, `publint`, `@arethetypeswrong/cli`. Approved runtime dependencies for `cli` only: `yaml` and a JSON Schema validator. Ask before adding anything else.
+
+## Commands
+
+| Purpose          | Command                         |
+| ---------------- | ------------------------------- |
+| Install          | `bun install --frozen-lockfile` |
+| Build            | `bun run build`                 |
+| Format           | `bun run format`                |
+| Format check     | `bun run format:check`          |
+| Lint             | `bun run lint`                  |
+| Typecheck        | `bun run typecheck`             |
+| Test             | `bun run test`                  |
+| Size             | `bun run size`                  |
+| Dependency check | `bun run deps:check`            |
+| Verify           | `bun run check`                 |
+
+## Change workflow
+
+- Trace the relevant code path and callers before editing shared behavior.
+- Add or update tests for behavior changes and keep docs accurate.
+- Run the narrowest relevant checks while working, then `bun run check` before reporting done.
+- Do not weaken checks to make a change pass; explain intentional exceptions beside the config and here.

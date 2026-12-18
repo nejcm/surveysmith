@@ -1,0 +1,29 @@
+{
+  "name": "surveysmith",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "examples/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "bun run scripts/build.ts && tsc -b",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run size && bun run deps:check",
+    "deps:check": "bun scripts/check-deps.ts",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint -c oxlint.json . && oxlint -c oxlint.react.json packages/react",
+    "size": "bun scripts/size.ts",
+    "test": "bun test",
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.0.2"
+  },
+  "packageManager": "bun@1.4.5"
+}

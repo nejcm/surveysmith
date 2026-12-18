@@ -1,0 +1,25 @@
+{
+  "name": "@surveysmith/cli",
+  "version": "0.0.0",
+  "license": "MIT",
+  "bin": {
+    "surveysmith": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

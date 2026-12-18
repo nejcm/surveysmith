@@ -1,0 +1,46 @@
+import { join } from 'node:path';
+
+const root = join(import.meta.dir, '..');
+
+const builds = [
+  { package: 'core', entrypoints: ['src/index.ts'], target: 'browser' as const, external: [] },
+  {
+    package: 'dom',
+    entrypoints: ['src/index.ts'],
+    target: 'browser' as const,
+    external: ['@surveysmith/core', '@surveysmith/core/*'],
+  },
+  {
+    package: 'react',
+    entrypoints: ['src/index.ts'],
+    target: 'browser' as const,
+    external: ['@surveysmith/core', '@surveysmith/core/*', 'react'],
+  },
+  {
+    package: 'server',
+    entrypoints: ['src/index.ts'],
+    target: 'node' as const,
+    external: ['@surveysmith/core', '@surveysmith/core/*'],
+  },
+  {
+    package: 'cli',
+    entrypoints: ['src/index.ts', 'src/cli.ts'],
+    target: 'node' as const,
+    external: ['@surveysmith/core', '@surveysmith/core/*'],
+  },
+];
+
+for (const build of builds) {
+  const dir = join(root, 'packages', build.package);
+  const result = await Bun.build({
+    entrypoints: build.entrypoints.map((entry) => join(dir, entry)),
+    outdir: join(dir, 'dist'),
+    format: 'esm',
+    target: build.target,
+    external: build.external,
+  });
+  if (!result.success) {
+    for (const log of result.logs) console.error(log.message);
+    process.exit(1);
+  }
+}

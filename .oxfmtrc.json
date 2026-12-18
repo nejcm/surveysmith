@@ -1,0 +1,10 @@
+{
+  "semi": true,
+  "singleQuote": true,
+  "tabWidth": 2,
+  "endOfLine": "lf",
+  "printWidth": 120,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "ignorePatterns": ["dist", "build", "coverage", "bun.lock", "docs/library-plan.md", "docs/decisions.md"]
+}
