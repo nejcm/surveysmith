@@ -20,7 +20,7 @@
     "lint": "oxlint -c oxlint.json . && oxlint -c oxlint.react.json packages/react",
     "size": "bun scripts/size.ts",
     "test": "bun test",
-    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json"
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.e2e.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

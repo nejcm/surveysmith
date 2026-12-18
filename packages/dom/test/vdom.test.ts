@@ -2,12 +2,23 @@ import { describe, expect, test } from 'bun:test';
 import type { VNode, VNodeChild } from '../src/vdom';
 import { childrenMatchDom, matchChildren, shouldSkipValuePatch } from '../src/vdom';
 
-function el(key?: string, tag = 'div'): VNode {
-  return key === undefined ? { tag } : { tag, key };
+function el(key?: string, tag = 'div', attrs?: Record<string, string>): VNode {
+  return {
+    tag,
+    ...(key === undefined ? {} : { key }),
+    ...(attrs === undefined ? {} : { attrs }),
+  };
 }
 
-function shapeElement(tag: string): { nodeType: number; tagName: string } {
-  return { nodeType: 1, tagName: tag.toUpperCase() };
+function shapeElement(
+  tag: string,
+  attrs: Record<string, string> = {},
+): { nodeType: number; tagName: string; getAttribute: (name: string) => string | null } {
+  return {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    getAttribute: (name: string) => attrs[name] ?? null,
+  };
 }
 
 describe('matchChildren keyed patch decisions', () => {
@@ -52,17 +63,50 @@ describe('childrenMatchDom', () => {
   const text = { nodeType: 3 };
 
   test('matches rendered element and text shapes including uppercase DOM tag names', () => {
-    const children: VNodeChild[] = [el('a', 'div'), 'label'];
-    expect(childrenMatchDom([shapeElement('div'), text], children)).toBe(true);
+    const children: VNodeChild[] = [el('a', 'div', { 'data-sv-id': 'role', class: 'sv-question' }), 'label'];
+    expect(
+      childrenMatchDom([shapeElement('div', { 'data-sv-id': 'role', class: 'sv-question' }), text], children),
+    ).toBe(true);
     expect(childrenMatchDom([], [])).toBe(true);
   });
 
-  test('rejects injected, missing, reordered and wrong-type DOM children', () => {
-    const children: VNodeChild[] = [el('a', 'div'), 'label'];
-    expect(childrenMatchDom([shapeElement('span'), shapeElement('div'), text], children)).toBe(false);
-    expect(childrenMatchDom([shapeElement('div')], children)).toBe(false);
-    expect(childrenMatchDom([shapeElement('div'), shapeElement('label')], children)).toBe(false);
-    expect(childrenMatchDom([text, shapeElement('div')], children)).toBe(false);
-    expect(childrenMatchDom([shapeElement('div'), text], [el('a', 'span'), 'label'])).toBe(false);
+  test('rejects injected, missing, wrong-tag, text/element and same-tag identity swaps', () => {
+    const children: VNodeChild[] = [el('a', 'div', { 'data-sv-id': 'a' }), el('b', 'div', { 'data-sv-id': 'b' })];
+    expect(
+      childrenMatchDom(
+        [shapeElement('span'), shapeElement('div', { 'data-sv-id': 'a' }), shapeElement('div', { 'data-sv-id': 'b' })],
+        children,
+      ),
+    ).toBe(false);
+    expect(childrenMatchDom([shapeElement('div', { 'data-sv-id': 'a' })], children)).toBe(false);
+    expect(
+      childrenMatchDom(
+        [shapeElement('div', { 'data-sv-id': 'a' }), shapeElement('label', { 'data-sv-id': 'b' })],
+        children,
+      ),
+    ).toBe(false);
+    expect(childrenMatchDom([text, shapeElement('div', { 'data-sv-id': 'b' })], children)).toBe(false);
+    expect(
+      childrenMatchDom(
+        [shapeElement('div', { 'data-sv-id': 'b' }), shapeElement('div', { 'data-sv-id': 'a' })],
+        children,
+      ),
+    ).toBe(false);
+    expect(
+      childrenMatchDom(
+        [shapeElement('div', { 'data-sv-id': 'other' }), shapeElement('div', { 'data-sv-id': 'b' })],
+        children,
+      ),
+    ).toBe(false);
+  });
+
+  test('ignores live value attribute drift on a focused control with stable identity', () => {
+    const children: VNodeChild[] = [el('input', 'input', { id: 'sv-x-input', type: 'text', value: 'old' })];
+    expect(
+      childrenMatchDom([shapeElement('input', { id: 'sv-x-input', type: 'text', value: 'typed' })], children),
+    ).toBe(true);
+    expect(childrenMatchDom([shapeElement('input', { id: 'host-input', type: 'text', value: 'old' })], children)).toBe(
+      false,
+    );
   });
 });

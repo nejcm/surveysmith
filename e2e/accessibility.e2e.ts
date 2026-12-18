@@ -10,7 +10,7 @@ import {
 
 test.describe('accessibility checks', () => {
   test('320px reflow keeps the sample survey inside the viewport', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chromium-320', '320px profile only');
+    test.skip(!testInfo.project.name.endsWith('-320'), '320px profile only');
     await page.goto('/packages/dom/demo/?src=newsletter');
     await expectInitialScreen(page, 'About you');
     await checkA11y(page, '320px reflow initial');

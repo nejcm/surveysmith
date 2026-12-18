@@ -1,0 +1,70 @@
+- banner:
+  - heading "Developer tooling feedback" [level=1]
+  - paragraph: Tell us how you pick, configure and review the tools you use to write code.
+- status: /Page 2 of 4 · 2 of \d+ answered/
+- heading "Your team workflow" [level=2]
+- group "Which parts of your workflow are automated?":
+  - text: ""
+  - checkbox "None"
+  - text: None
+  - checkbox "Formatting"
+  - text: Formatting
+  - checkbox "Release notes"
+  - text: Release notes
+  - checkbox "Testing"
+  - text: Testing
+  - checkbox "Code review"
+  - text: Code review
+  - checkbox "Other"
+  - text: Other
+- heading "Rate your current tooling (required)" [level=3]
+- paragraph: One column per row.
+- group "Rate your current tooling (required)":
+  - group "Speed":
+    - text: ""
+    - radio "Poor"
+    - text: Poor
+    - radio "Okay"
+    - text: Okay
+    - radio "Good"
+    - text: Good
+    - radio "Great"
+    - text: Great
+  - group "Clarity":
+    - text: ""
+    - radio "Poor"
+    - text: Poor
+    - radio "Okay"
+    - text: Okay
+    - radio "Good"
+    - text: Good
+    - radio "Great"
+    - text: Great
+  - group "Reliability":
+    - text: ""
+    - radio "Poor"
+    - text: Poor
+    - radio "Okay"
+    - text: Okay
+    - radio "Good"
+    - text: Good
+    - radio "Great"
+    - text: Great
+- group "I can explain how any code my tools wrote works. (required)":
+  - text: ""
+  - radio "Strongly disagree"
+  - text: Strongly disagree
+  - radio "Disagree"
+  - text: Disagree
+  - radio "Neutral"
+  - text: Neutral
+  - radio "Agree"
+  - text: Agree
+  - radio "Strongly agree"
+  - text: Strongly agree
+  - radio "Not sure"
+  - text: Not sure
+- text: What is one thing about your workflow you would change?
+- textbox "What is one thing about your workflow you would change?"
+- button "Back"
+- button "Next"

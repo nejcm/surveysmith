@@ -12,7 +12,10 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   timeout: 45_000,
-  expect: { timeout: 5_000 },
+  expect: {
+    timeout: 5_000,
+    toMatchAriaSnapshot: { pathTemplate: '{testDir}/__snapshots__/{arg}{ext}' },
+  },
   use: {
     baseURL,
     trace: 'retain-on-failure',
@@ -50,6 +53,30 @@ export default defineConfig({
         viewport: { width: 160, height: 320 },
         deviceScaleFactor: 2,
       },
+    },
+    {
+      name: 'firefox-320',
+      use: { browserName: 'firefox', viewport: { width: 320, height: 640 } },
+    },
+    {
+      name: 'firefox-375',
+      use: { browserName: 'firefox', viewport: { width: 375, height: 812 } },
+    },
+    {
+      name: 'firefox-desktop',
+      use: { browserName: 'firefox', viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: 'webkit-320',
+      use: { browserName: 'webkit', viewport: { width: 320, height: 640 } },
+    },
+    {
+      name: 'webkit-375',
+      use: { browserName: 'webkit', viewport: { width: 375, height: 812 } },
+    },
+    {
+      name: 'webkit-desktop',
+      use: { browserName: 'webkit', viewport: { width: 1280, height: 800 } },
     },
   ],
 });

@@ -1,0 +1,9 @@
+- banner:
+  - heading "Developer tooling feedback" [level=1]
+  - paragraph: Tell us how you pick, configure and review the tools you use to write code.
+- status: Page 3 of 3 · 5 of 6 answered
+- heading "Before you go" [level=2]
+- text: Share a link to a tool you recommend
+- textbox "Share a link to a tool you recommend"
+- button "Back"
+- button "Submit"

@@ -2,8 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["bun"]
   },
-  "include": ["scripts/**/*.ts", "packages/*/test/**/*.ts", "fixtures/**/*.ts", "e2e/**/*.ts", "playwright.config.ts"]
+  "include": ["scripts/**/*.ts", "packages/*/test/**/*.ts", "fixtures/**/*.ts"]
 }

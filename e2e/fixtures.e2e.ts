@@ -32,7 +32,7 @@ test.describe('valid fixtures render', () => {
   }
 
   test('long 7x7 grid stacks at 375px without horizontal scroll', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chromium-375', '375px profile only');
+    test.skip(!testInfo.project.name.endsWith('-375'), '375px profile only');
     await loadHarness(page, 'e2e/fixtures/grid-7x7.json');
     const grid = page.locator('[data-sv-id="workflow_grid"]');
     await expect(grid).toBeVisible();

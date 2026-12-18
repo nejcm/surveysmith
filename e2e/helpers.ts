@@ -4,7 +4,10 @@ import { expect, type Page } from '@playwright/test';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 export async function checkA11y(page: Page, context = 'page'): Promise<void> {
-  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  const results = await new AxeBuilder({ page })
+    .options({ rules: { 'target-size': { enabled: true } } })
+    .withTags(WCAG_TAGS)
+    .analyze();
   const violations = results.violations.map((violation) => ({
     id: violation.id,
     impact: violation.impact,
@@ -88,19 +91,38 @@ export async function focused(page: Page): Promise<FocusInfo> {
   });
 }
 
-export async function tabUntil(
+async function cycleFocus(
+  page: Page,
+  key: 'Tab' | 'Shift+Tab',
+  match: (info: FocusInfo) => boolean,
+  description: string,
+  maxPresses: number,
+): Promise<FocusInfo> {
+  let info = await focused(page);
+  for (let presses = 0; presses <= maxPresses; presses += 1) {
+    if (match(info)) return info;
+    await page.keyboard.press(key);
+    info = await focused(page);
+  }
+  throw new Error(`keyboard focus never reached ${description}; last focus: ${JSON.stringify(info)}`);
+}
+
+export function tabUntil(
   page: Page,
   match: (info: FocusInfo) => boolean,
   description: string,
   maxPresses = 400,
 ): Promise<FocusInfo> {
-  let info = await focused(page);
-  for (let presses = 0; presses <= maxPresses; presses += 1) {
-    if (match(info)) return info;
-    await page.keyboard.press('Tab');
-    info = await focused(page);
-  }
-  throw new Error(`keyboard focus never reached ${description}; last focus: ${JSON.stringify(info)}`);
+  return cycleFocus(page, 'Tab', match, description, maxPresses);
+}
+
+export function shiftTabUntil(
+  page: Page,
+  match: (info: FocusInfo) => boolean,
+  description: string,
+  maxPresses = 400,
+): Promise<FocusInfo> {
+  return cycleFocus(page, 'Shift+Tab', match, description, maxPresses);
 }
 
 export async function optionInputId(page: Page, questionId: string, value: string): Promise<string> {
@@ -133,13 +155,18 @@ export async function chooseRadioKey(page: Page, radioId: string): Promise<void>
   }, radioId);
   if (group === null) throw new Error(`missing radio ${radioId}`);
   await tabUntil(page, (info) => info.type === 'radio' && info.name === group, `radio group ${group}`);
+  let direction: 'ArrowRight' | 'ArrowLeft' = 'ArrowRight';
   for (let presses = 0; presses < 20; presses += 1) {
     const current = await focused(page);
     if (current.id === radioId) {
       await page.keyboard.press('Space');
       return;
     }
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press(direction);
+    const next = await focused(page);
+    if (next.id === current.id) {
+      direction = direction === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
+    }
   }
   throw new Error(`radio ${radioId} not reachable in group ${group}`);
 }
@@ -180,19 +207,23 @@ export async function expectPageHeadingFocused(page: Page, text: string): Promis
   await expect(heading).toHaveText(text);
 }
 
-export async function expectScreen(page: Page, heading: string, leavingText?: string): Promise<void> {
+export async function expectScreen(page: Page, heading: string, snapshot: string, leavingText?: string): Promise<void> {
   await expectPageHeadingFocused(page, heading);
-  await expect(page.locator('[data-sv-page-heading]')).toMatchAriaSnapshot(`- heading "${heading}" [level=2]`);
+  await expect(page.locator('.sv-root')).toMatchAriaSnapshot({ name: snapshot });
   if (leavingText !== undefined) {
     await expect(page.locator('.sv-root')).not.toContainText(leavingText);
   }
   await expectNoHorizontalScroll(page, `screen "${heading}"`);
 }
 
-export async function expectInitialScreen(page: Page, heading: string): Promise<void> {
+export async function expectInitialScreen(
+  page: Page,
+  heading: string,
+  snapshot = 'sample-about-aria.txt',
+): Promise<void> {
   const headingLocator = page.locator('[data-sv-page-heading]');
   await expect(headingLocator).toHaveText(heading);
-  await expect(headingLocator).toMatchAriaSnapshot(`- heading "${heading}" [level=2]`);
+  await expect(page.locator('.sv-root')).toMatchAriaSnapshot({ name: snapshot });
   await expectNoHorizontalScroll(page, `initial screen "${heading}"`);
 }
 

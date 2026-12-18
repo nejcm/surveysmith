@@ -9,6 +9,7 @@ import {
   optionInputId,
   pressActionKey,
   pressSummaryLinkKey,
+  shiftTabUntil,
   toggleCheckboxKey,
   typeIntoKey,
   waitForSubmission,
@@ -18,6 +19,10 @@ const prefix = 'sv-sample-survey';
 const fieldId = (suffix: string): string => `${prefix}-${suffix}`;
 
 async function loadDemo(page: Page, query = ''): Promise<void> {
+  // Pin the core shuffle seed so full-tree aria snapshots are deterministic.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
   await page.goto(`/packages/dom/demo/${query}`);
   await expect(page.locator('.sv-root')).toBeVisible();
 }
@@ -37,7 +42,7 @@ test.describe('sample survey keyboard paths', () => {
     await typeIntoKey(page, fieldId('email-input'), 'never@example.com');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Decision making', 'Which role fits you best?');
+    await expectScreen(page, 'Decision making', 'sample-tools-path-a-aria.txt', 'Which role fits you best?');
     await checkA11y(page, 'tools page');
     await expectNoHorizontalScroll(page, 'tools page');
 
@@ -45,12 +50,17 @@ test.describe('sample survey keyboard paths', () => {
     await typeIntoKey(page, fieldId('final_note-input'), 'team section was skipped');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Before you go', 'What slows tool adoption down most?');
+    await expectScreen(page, 'Before you go', 'sample-closing-path-a-aria.txt', 'What slows tool adoption down most?');
     await checkA11y(page, 'closing page');
     await typeIntoKey(page, fieldId('note-input'), 'path A closing note');
     await pressActionKey(page, 'submit');
 
-    await expectScreen(page, 'Thanks for the feedback', 'Share a link to a tool you recommend');
+    await expectScreen(
+      page,
+      'Thanks for the feedback',
+      'sample-ending-aria.txt',
+      'Share a link to a tool you recommend',
+    );
     await checkA11y(page, 'ending screen');
     await expectNoHorizontalScroll(page, 'ending screen');
     const submission = (await waitForSubmission(page)) as {
@@ -85,12 +95,17 @@ test.describe('sample survey keyboard paths', () => {
     await chooseOption(page, 'usage', 'rarely');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Before you go', 'Which role fits you best?');
+    await expectScreen(page, 'Before you go', 'sample-closing-path-b-aria.txt', 'Which role fits you best?');
     await checkA11y(page, 'closing page');
     await typeIntoKey(page, fieldId('note-input'), 'path B closing note');
     await pressActionKey(page, 'submit');
 
-    await expectScreen(page, 'Thanks for the feedback', 'Share a link to a tool you recommend');
+    await expectScreen(
+      page,
+      'Thanks for the feedback',
+      'sample-ending-aria.txt',
+      'Share a link to a tool you recommend',
+    );
     await checkA11y(page, 'ending screen');
     const submission = (await waitForSubmission(page)) as {
       answers: Record<string, unknown>;
@@ -114,7 +129,7 @@ test.describe('sample survey keyboard paths', () => {
     await chooseOption(page, 'usage', 'daily');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Your team workflow', 'Which role fits you best?');
+    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt', 'Which role fits you best?');
     await checkA11y(page, 'team page');
     await expectNoHorizontalScroll(page, 'team page');
 
@@ -132,7 +147,7 @@ test.describe('sample survey keyboard paths', () => {
     await typeIntoKey(page, fieldId('team_note-input'), 'More automation');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Decision making', 'Your team workflow');
+    await expectScreen(page, 'Decision making', 'sample-tools-path-c-aria.txt', 'Your team workflow');
     await checkA11y(page, 'tools page');
     await chooseOption(page, 'friction', 'trust');
     await expect(page.locator(`[data-sv-id="followup"]`)).toBeVisible();
@@ -140,11 +155,16 @@ test.describe('sample survey keyboard paths', () => {
     await typeIntoKey(page, fieldId('final_note-input'), 'path C closing note');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Before you go', 'What slows tool adoption down most?');
+    await expectScreen(page, 'Before you go', 'sample-closing-path-c-aria.txt', 'What slows tool adoption down most?');
     await checkA11y(page, 'closing page');
     await pressActionKey(page, 'submit');
 
-    await expectScreen(page, 'Thanks for the feedback', 'Share a link to a tool you recommend');
+    await expectScreen(
+      page,
+      'Thanks for the feedback',
+      'sample-ending-aria.txt',
+      'Share a link to a tool you recommend',
+    );
     await checkA11y(page, 'ending screen');
     const submission = (await waitForSubmission(page)) as {
       answers: Record<string, unknown>;
@@ -168,15 +188,15 @@ test.describe('sample survey keyboard paths', () => {
     await chooseOption(page, 'role', 'developer');
     await chooseOption(page, 'usage', 'daily');
     await pressActionKey(page, 'next');
-    await expectScreen(page, 'Your team workflow');
+    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt');
 
     await pressActionKey(page, 'back');
-    await expectScreen(page, 'About you', 'Your team workflow');
+    await expectScreen(page, 'About you', 'sample-about-back-aria.txt', 'Your team workflow');
     await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
     await expect(page.locator(`#${await optionInputId(page, 'usage', 'daily')}`)).toBeChecked();
 
     await pressActionKey(page, 'next');
-    await expectScreen(page, 'Your team workflow');
+    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt');
     await expect(page.locator(`[data-sv-id="workflow"]`)).toBeVisible();
   });
   test('host-injected node inside the root is rebuilt away on the next state change', async ({ page }) => {
@@ -196,6 +216,29 @@ test.describe('sample survey keyboard paths', () => {
     await chooseOption(page, 'role', 'developer');
 
     await expect(page.locator('#foreign')).toHaveCount(0);
+    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('host same-tag replacement is rebuilt away through identity attributes', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await loadDemo(page);
+    await page.evaluate(() => {
+      const root = document.querySelector('.sv-root');
+      const header = root?.querySelector('header.sv-header');
+      if (!root || !header) throw new Error('missing survey header');
+      const fake = document.createElement('header');
+      fake.id = 'fake-header';
+      fake.textContent = 'host header';
+      header.replaceWith(fake);
+    });
+    await expect(page.locator('#fake-header')).toBeVisible();
+
+    await chooseOption(page, 'role', 'developer');
+
+    await expect(page.locator('#fake-header')).toHaveCount(0);
+    await expect(page.locator('.sv-root > header.sv-header')).toBeVisible();
     await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
     expect(pageErrors).toEqual([]);
   });
@@ -227,6 +270,7 @@ test.describe('errors and prefill', () => {
       'aria-describedby',
       fieldId('role-error'),
     );
+    await expect(page.locator('.sv-root')).toMatchAriaSnapshot({ name: 'sample-errors-aria.txt' });
     await checkA11y(page, 'error summary state');
     await expectNoHorizontalScroll(page, 'error summary state');
 
@@ -235,11 +279,12 @@ test.describe('errors and prefill', () => {
     await expect(usageFirst).toBeFocused();
     await expect(page).toHaveURL(/\/packages\/dom\/demo\/$/);
 
-    await chooseOption(page, 'role', 'developer');
     await chooseOption(page, 'usage', 'weekly');
+    await shiftTabUntil(page, (info) => info.type === 'radio' && info.name === `${prefix}-role`, 'radio group role');
+    await chooseOption(page, 'role', 'developer');
     await expect(summary).toHaveCount(0);
     await pressActionKey(page, 'next');
-    await expectScreen(page, 'Your team workflow');
+    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt');
     await checkA11y(page, 'team page after error recovery');
   });
 

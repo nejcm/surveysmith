@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { chooseRadioKey, optionInputId, pressActionKey } from './helpers';
 
 test.beforeEach(async ({ page: _page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium-desktop', 'shared aria snapshots run once');
+  test.skip(!testInfo.project.name.endsWith('-desktop'), 'shared aria snapshots run once per engine');
 });
 
 test('sample survey about page markup contract', async ({ page }) => {

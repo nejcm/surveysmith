@@ -54,6 +54,7 @@ export function shouldSkipValuePatch(tag: string, active: boolean): boolean {
 export type DomChildNode = {
   nodeType: number;
   tagName?: string | null;
+  getAttribute?: (name: string) => string | null;
 };
 
 export function childrenMatchDom(nodes: ArrayLike<DomChildNode>, children: readonly VNodeChild[]): boolean {
@@ -64,8 +65,15 @@ export function childrenMatchDom(nodes: ArrayLike<DomChildNode>, children: reado
     if (child === undefined || node === undefined) return false;
     if (typeof child === 'string') {
       if (node.nodeType !== 3) return false;
-    } else if (node.nodeType !== 1 || node.tagName?.toLowerCase() !== child.tag) {
-      return false;
+      continue;
+    }
+    if (node.nodeType !== 1 || node.tagName?.toLowerCase() !== child.tag) return false;
+    if (child.attrs !== undefined) {
+      if (typeof node.getAttribute !== 'function') return false;
+      for (const [name, value] of Object.entries(child.attrs)) {
+        if (name === 'value') continue;
+        if (node.getAttribute(name) !== value) return false;
+      }
     }
   }
   return true;
