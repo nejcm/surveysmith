@@ -11,6 +11,7 @@ const fixtureExtensions = ['.yaml', '.yml', '.json'];
 type ExpectedFailure = {
   path: string;
   keyword: string;
+  params?: Record<string, unknown>;
 };
 
 function fixtureNames(directory: string): string[] {
@@ -37,10 +38,38 @@ function describeErrors(errors: ErrorObject[] | null | undefined): string {
     .join('\n');
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function paramsMatch(actual: Record<string, unknown>, expected: Record<string, unknown>): boolean {
+  return Object.entries(expected).every(([key, expectedValue]) => {
+    if (!Object.hasOwn(actual, key)) return false;
+    const actualValue = actual[key];
+    if (isRecord(expectedValue)) {
+      return isRecord(actualValue) && paramsMatch(actualValue, expectedValue);
+    }
+    if (Array.isArray(expectedValue)) {
+      return Array.isArray(actualValue) && JSON.stringify(actualValue) === JSON.stringify(expectedValue);
+    }
+    return actualValue === expectedValue;
+  });
+}
+
 test('fixture directories are populated', () => {
   expect(fixtureNames('valid').length).toBeGreaterThan(0);
   expect(fixtureNames('schema-only').length).toBeGreaterThan(0);
   expect(fixtureNames('invalid/schema').length).toBeGreaterThan(0);
+});
+
+test('every invalid fixture sidecar has a fixture', () => {
+  const directory = join(rootDir, 'fixtures/invalid/schema');
+  const stems = new Set(fixtureNames('invalid/schema').map((name) => name.slice(0, name.lastIndexOf('.'))));
+  const orphans = readdirSync(directory)
+    .filter((name) => name.endsWith('.expect.json'))
+    .map((name) => name.slice(0, -'.expect.json'.length))
+    .filter((stem) => !stems.has(stem));
+  expect(orphans).toEqual([]);
 });
 
 for (const directory of ['valid', 'schema-only']) {
@@ -67,13 +96,25 @@ for (const name of fixtureNames('invalid/schema')) {
     if (typeof expected.path !== 'string' || typeof expected.keyword !== 'string') {
       throw new Error(`fixtures/invalid/schema/${stem}.expect.json must declare string path and keyword`);
     }
+    if (expected.params !== undefined && !isRecord(expected.params)) {
+      throw new Error(`fixtures/invalid/schema/${stem}.expect.json params must be an object`);
+    }
+    if (
+      (expected.keyword === 'required' || expected.keyword === 'additionalProperties') &&
+      !isRecord(expected.params)
+    ) {
+      throw new Error(`fixtures/invalid/schema/${stem}.expect.json must declare params for ${expected.keyword}`);
+    }
 
     const fixture = loadFixture(join(rootDir, 'fixtures/invalid/schema', name));
     if (validate(fixture)) {
       throw new Error(`fixtures/invalid/schema/${name} unexpectedly passed the schema`);
     }
     const matched = (validate.errors ?? []).some(
-      (error) => error.instancePath === expected.path && error.keyword === expected.keyword,
+      (error) =>
+        error.instancePath === expected.path &&
+        error.keyword === expected.keyword &&
+        (expected.params === undefined || paramsMatch(error.params, expected.params)),
     );
     if (!matched) {
       throw new Error(

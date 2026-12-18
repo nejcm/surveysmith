@@ -1,0 +1,18 @@
+{
+  "$schema": "https://nejcm.github.io/surveysmith/schema/v1.json",
+  "schemaVersion": 1,
+  "id": "schema-reference",
+  "title": "JSON config with $schema",
+  "sections": [
+    {
+      "id": "main",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "text",
+          "title": "First"
+        }
+      ]
+    }
+  ]
+}

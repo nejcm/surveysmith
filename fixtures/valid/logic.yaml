@@ -35,6 +35,9 @@ sections:
           - { value: row_one, label: 'Row one' }
         columns:
           - { value: 'yes', label: 'Yes' }
+      - id: agreement
+        type: agree
+        title: 'The tooling matches our process.'
     next:
       - if:
           all:
@@ -53,10 +56,10 @@ sections:
         - { q: score, ne: low }
         - { q: hidden.src, eq: hn }
         - { q: tools, answered: true }
-        - { q: score, gt: 1 }
-        - { q: score, gte: 2 }
-        - { q: score, lt: 3 }
-        - { q: score, lte: 2 }
+        - { q: agreement, gt: 1 }
+        - { q: agreement, gte: 2 }
+        - { q: agreement, lt: 3 }
+        - { q: agreement, lte: 2 }
         - { q: matrix.row_one, eq: 'yes' }
     questions:
       - id: final_note

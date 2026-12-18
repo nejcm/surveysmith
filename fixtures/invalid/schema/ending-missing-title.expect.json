@@ -1,0 +1,7 @@
+{
+  "path": "/endings/complete",
+  "keyword": "required",
+  "params": {
+    "missingProperty": "title"
+  }
+}

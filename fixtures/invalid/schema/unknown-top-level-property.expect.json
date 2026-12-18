@@ -1,4 +1,7 @@
 {
   "path": "",
-  "keyword": "additionalProperties"
+  "keyword": "additionalProperties",
+  "params": {
+    "additionalProperty": "author"
+  }
 }

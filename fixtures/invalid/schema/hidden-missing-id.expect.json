@@ -1,4 +1,7 @@
 {
   "path": "/hidden/0",
-  "keyword": "required"
+  "keyword": "required",
+  "params": {
+    "missingProperty": "id"
+  }
 }

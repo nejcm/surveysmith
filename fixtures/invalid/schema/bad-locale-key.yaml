@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: invalid-locale-key
+title: 'Invalid'
+sections:
+  - id: main
+    title:
+      EN: 'Hello'
+    questions:
+      - id: q1
+        type: text
+        title: 'First'

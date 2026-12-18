@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: invalid-ending-title
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: text
+        title: 'First'
+endings:
+  complete:
+    description: 'Done.'

@@ -1,0 +1,7 @@
+{
+  "path": "/sections/0/questions/0/rows/0/value",
+  "keyword": "pattern",
+  "params": {
+    "pattern": "^[a-z][a-z0-9_]*$"
+  }
+}

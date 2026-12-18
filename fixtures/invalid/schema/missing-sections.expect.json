@@ -1,4 +1,7 @@
 {
   "path": "",
-  "keyword": "required"
+  "keyword": "required",
+  "params": {
+    "missingProperty": "sections"
+  }
 }

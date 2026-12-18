@@ -26,6 +26,8 @@
 | Format           | `bun run format`                |
 | Format check     | `bun run format:check`          |
 | Lint             | `bun run lint`                  |
+| Generate types   | `bun run gen:types`             |
+| Types check      | `bun run gen:check`             |
 | Typecheck        | `bun run typecheck`             |
 | Test             | `bun run test`                  |
 | Size             | `bun run size`                  |
@@ -34,6 +36,7 @@
 
 ## Change workflow
 
+- `packages/core/src/types.generated.ts` is generated from `schema/v1.json`; never hand-edit it.
 - Trace the relevant code path and callers before editing shared behavior.
 - Add or update tests for behavior changes and keep docs accurate.
 - Run the narrowest relevant checks while working, then `bun run check` before reporting done.

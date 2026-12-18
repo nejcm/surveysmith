@@ -27,8 +27,10 @@ export type Question =
   | QuestionSlider
   | QuestionRanking;
 export type Options = Option[];
+export type NextRule = NextGoto | NextEnd;
 
 export interface SurveyDefinition {
+  $schema?: string;
   schemaVersion: 1;
   id: SurveyId;
   title: LocalizedText;
@@ -110,10 +112,14 @@ export interface QuestionGrid {
   visibleIf?: Condition;
   agent?: 'ask' | 'infer';
   mode: 'single' | 'multi';
-  rows: GridItem[];
-  columns: GridItem[];
+  rows: GridRow[];
+  columns: GridColumn[];
 }
-export interface GridItem {
+export interface GridRow {
+  value: Id;
+  label: LocalizedText;
+}
+export interface GridColumn {
   value: string;
   label: LocalizedText;
 }
@@ -138,7 +144,7 @@ export interface QuestionText {
   required?: boolean;
   visibleIf?: Condition;
   agent?: 'ask' | 'infer';
-  format?: 'email' | 'url' | 'tel';
+  format?: 'email';
   minLength?: number;
   maxLength?: number;
 }
@@ -171,7 +177,6 @@ export interface QuestionDropdown {
   visibleIf?: Condition;
   agent?: 'ask' | 'infer';
   options: Options;
-  other?: boolean;
 }
 export interface QuestionNumber {
   id: Id;
@@ -245,12 +250,17 @@ export interface QuestionRanking {
   required?: boolean;
   visibleIf?: Condition;
   agent?: 'ask' | 'infer';
-  options: Options;
+  options: Option[];
 }
-export interface NextRule {
+export interface NextGoto {
   if?: Condition;
-  goto?: Id;
-  end?: 'complete' | 'screen-out';
+  goto: Id;
+  end?: never;
+}
+export interface NextEnd {
+  if?: Condition;
+  end: 'complete' | 'screen-out';
+  goto?: never;
 }
 export interface Endings {
   complete?: EndingScreen;

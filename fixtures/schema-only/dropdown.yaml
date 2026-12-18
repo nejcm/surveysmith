@@ -7,7 +7,6 @@ sections:
       - id: country
         type: dropdown
         title: 'Country'
-        other: true
         options:
           - { value: si, label: 'Slovenia' }
           - { value: de, label: 'Germany' }

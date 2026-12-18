@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: invalid-section-extra
+title: 'Invalid'
+sections:
+  - id: main
+    number: 1
+    questions:
+      - id: q1
+        type: text
+        title: 'First'

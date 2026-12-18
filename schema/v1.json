@@ -6,6 +6,9 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "id", "title", "sections"],
   "properties": {
+    "$schema": {
+      "type": "string"
+    },
     "schemaVersion": {
       "const": 1
     },
@@ -41,7 +44,7 @@
   "definitions": {
     "surveyId": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$"
+      "pattern": "^[a-z][a-z0-9_-]*$"
     },
     "id": {
       "type": "string",
@@ -220,7 +223,20 @@
         "$ref": "#/definitions/option"
       }
     },
-    "gridItem": {
+    "gridRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "$ref": "#/definitions/localizedText"
+        }
+      }
+    },
+    "gridColumn": {
       "type": "object",
       "additionalProperties": false,
       "required": ["value", "label"],
@@ -257,14 +273,26 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }
     },
     "nextRule": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/nextGoto"
+        },
+        {
+          "$ref": "#/definitions/nextEnd"
+        }
+      ]
+    },
+    "nextGoto": {
       "type": "object",
       "additionalProperties": false,
+      "required": ["goto"],
       "properties": {
         "if": {
           "$ref": "#/definitions/condition"
@@ -272,18 +300,22 @@
         "goto": {
           "$ref": "#/definitions/id"
         },
+        "end": false
+      }
+    },
+    "nextEnd": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["end"],
+      "properties": {
+        "if": {
+          "$ref": "#/definitions/condition"
+        },
         "end": {
           "enum": ["complete", "screen-out"]
-        }
-      },
-      "oneOf": [
-        {
-          "required": ["goto"]
         },
-        {
-          "required": ["end"]
-        }
-      ]
+        "goto": false
+      }
     },
     "question": {
       "type": "object",
@@ -559,6 +591,7 @@
     "endings": {
       "type": "object",
       "additionalProperties": false,
+      "minProperties": 1,
       "properties": {
         "complete": {
           "$ref": "#/definitions/endingScreen"
@@ -672,14 +705,14 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/definitions/gridItem"
+            "$ref": "#/definitions/gridRow"
           }
         },
         "columns": {
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/definitions/gridItem"
+            "$ref": "#/definitions/gridColumn"
           }
         }
       }
@@ -742,7 +775,7 @@
           "enum": ["ask", "infer"]
         },
         "format": {
-          "enum": ["email", "url", "tel"]
+          "enum": ["email"]
         },
         "minLength": {
           "type": "integer",
@@ -846,9 +879,6 @@
         },
         "options": {
           "$ref": "#/definitions/options"
-        },
-        "other": {
-          "type": "boolean"
         }
       }
     },
@@ -974,7 +1004,7 @@
         },
         "max": {
           "type": "integer",
-          "minimum": 1,
+          "minimum": 2,
           "description": "Number of rating levels; defaults to 5."
         }
       }
@@ -1072,7 +1102,11 @@
           "enum": ["ask", "infer"]
         },
         "options": {
-          "$ref": "#/definitions/options"
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/option"
+          }
         }
       }
     }
