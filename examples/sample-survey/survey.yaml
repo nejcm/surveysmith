@@ -39,6 +39,8 @@ sections:
         format: email
         maxLength: 254
     next:
+      - if: { q: hidden.src, eq: 'referral' }
+        end: screen-out
       - if: { q: usage, eq: 'rarely' }
         goto: closing
   - id: team

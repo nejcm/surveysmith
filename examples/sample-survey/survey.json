@@ -1,0 +1,263 @@
+{
+  "description": "Tell us how you pick, configure and review the tools you use to write code.",
+  "endings": {
+    "complete": {
+      "description": "Your answers were recorded.",
+      "title": "Thanks for the feedback"
+    },
+    "screen-out": {
+      "title": "Thanks for stopping by"
+    }
+  },
+  "hidden": [
+    {
+      "id": "src",
+      "values": ["website", "newsletter", "referral"]
+    }
+  ],
+  "id": "sample-survey",
+  "pagination": "section",
+  "schemaVersion": 1,
+  "sections": [
+    {
+      "id": "about",
+      "next": [
+        {
+          "end": "screen-out",
+          "if": {
+            "eq": "referral",
+            "q": "hidden.src"
+          }
+        },
+        {
+          "goto": "closing",
+          "if": {
+            "eq": "rarely",
+            "q": "usage"
+          }
+        }
+      ],
+      "questions": [
+        {
+          "description": "This sample has three paths depending on your answers.",
+          "id": "intro",
+          "title": "A few questions about your coding setup",
+          "type": "info"
+        },
+        {
+          "id": "role",
+          "options": [
+            {
+              "label": "Developer",
+              "value": "developer"
+            },
+            {
+              "label": "Team lead",
+              "value": "lead"
+            },
+            {
+              "label": "Engineering manager",
+              "value": "manager"
+            }
+          ],
+          "other": true,
+          "required": true,
+          "title": "Which role fits you best?",
+          "type": "single"
+        },
+        {
+          "id": "usage",
+          "options": [
+            {
+              "label": "Daily",
+              "value": "daily"
+            },
+            {
+              "label": "Weekly",
+              "value": "weekly"
+            },
+            {
+              "label": "Rarely",
+              "value": "rarely"
+            },
+            {
+              "label": "Never",
+              "value": "never"
+            }
+          ],
+          "required": true,
+          "title": "How often do you evaluate new developer tools?",
+          "type": "single"
+        },
+        {
+          "format": "email",
+          "id": "email",
+          "maxLength": 254,
+          "title": "Email for the follow-up study (optional)",
+          "type": "text"
+        }
+      ],
+      "title": "About you"
+    },
+    {
+      "id": "team",
+      "questions": [
+        {
+          "id": "workflow",
+          "options": [
+            {
+              "label": "Formatting",
+              "value": "formatting"
+            },
+            {
+              "label": "Testing",
+              "value": "testing"
+            },
+            {
+              "label": "Code review",
+              "value": "review"
+            },
+            {
+              "label": "Release notes",
+              "value": "release"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "Which parts of your workflow are automated?",
+          "type": "multi"
+        },
+        {
+          "columns": [
+            {
+              "label": "Poor",
+              "value": "bad"
+            },
+            {
+              "label": "Okay",
+              "value": "ok"
+            },
+            {
+              "label": "Good",
+              "value": "good"
+            },
+            {
+              "label": "Great",
+              "value": "great"
+            }
+          ],
+          "description": "One column per row.",
+          "id": "review",
+          "mode": "single",
+          "required": true,
+          "rows": [
+            {
+              "label": "Speed",
+              "value": "speed"
+            },
+            {
+              "label": "Clarity",
+              "value": "clarity"
+            },
+            {
+              "label": "Reliability",
+              "value": "reliability"
+            }
+          ],
+          "title": "Rate your current tooling",
+          "type": "grid"
+        },
+        {
+          "id": "explainable",
+          "naOption": {
+            "label": "Not sure"
+          },
+          "required": true,
+          "title": "I can explain how any code my tools wrote works.",
+          "type": "agree"
+        },
+        {
+          "id": "team_note",
+          "maxLength": 1000,
+          "title": "What is one thing about your workflow you would change?",
+          "type": "longtext"
+        }
+      ],
+      "title": "Your team workflow",
+      "visibleIf": {
+        "not": {
+          "eq": "never",
+          "q": "usage"
+        }
+      }
+    },
+    {
+      "id": "tools",
+      "questions": [
+        {
+          "description": "These answers help us understand how teams adopt tools.",
+          "id": "tools_intro",
+          "title": "How choices get made",
+          "type": "info"
+        },
+        {
+          "id": "friction",
+          "options": [
+            {
+              "label": "Setup effort",
+              "value": "setup"
+            },
+            {
+              "label": "Learning curve",
+              "value": "training"
+            },
+            {
+              "label": "Cost",
+              "value": "cost"
+            },
+            {
+              "label": "Trust in results",
+              "value": "trust"
+            }
+          ],
+          "required": true,
+          "title": "What slows tool adoption down most?",
+          "type": "single"
+        },
+        {
+          "id": "followup",
+          "title": "What would make the biggest difference?",
+          "type": "text",
+          "visibleIf": {
+            "lt": 4,
+            "q": "explainable"
+          }
+        },
+        {
+          "id": "final_note",
+          "title": "Anything else we should know?",
+          "type": "longtext"
+        }
+      ],
+      "title": "Decision making"
+    },
+    {
+      "id": "closing",
+      "questions": [
+        {
+          "id": "note",
+          "maxLength": 500,
+          "title": "Share a link to a tool you recommend",
+          "type": "longtext"
+        }
+      ],
+      "title": "Before you go"
+    }
+  ],
+  "title": "Developer tooling feedback"
+}

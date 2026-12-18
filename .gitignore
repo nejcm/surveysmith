@@ -12,6 +12,8 @@ playwright-report/
 .wrangler/
 .dev.vars
 .dev.vars.*
+!.dev.vars.example
+examples/sample-survey/public/
 
 .env
 .env.*

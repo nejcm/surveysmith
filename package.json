@@ -12,7 +12,8 @@
     "build": "bun run scripts/build.ts && tsc -b",
     "check": "bun run gen:check && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run size && bun run deps:check",
     "deps:check": "bun scripts/check-deps.ts",
-    "e2e": "bun run build && bunx playwright test",
+    "e2e": "bun run build && bunx playwright test && bunx playwright test --config e2e/playwright.example.config.ts",
+    "e2e:example": "bunx playwright test --config e2e/playwright.example.config.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "gen:types": "bun scripts/gen-types.ts",
@@ -20,7 +21,7 @@
     "lint": "oxlint -c oxlint.json . && oxlint -c oxlint.react.json packages/react",
     "size": "bun scripts/size.ts",
     "test": "bun test",
-    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.e2e.json"
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p examples/sample-survey/tsconfig.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

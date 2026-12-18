@@ -133,6 +133,8 @@ Because guards run after validation, invalid or hash-mismatched requests do not 
 
 ## Cloudflare Workers example (not deployed)
 
+A complete, runnable version of this Worker with D1 migrations, an unlinked `contacts` table, the Turnstile test keys, local dump/export/analyze scripts and the Playwright e2e test lives in [examples/sample-survey](../examples/sample-survey/README.md). The snippet below shows the minimal handler shape; the example adds the D1 `responses`/`contacts` split, scrubs the optional contact answer and guard fields before storage, and wires the Workers rate-limit binding as `SUBMIT_RATE_LIMITER`. Public deployment and real Turnstile/Worker secrets are open human gates.
+
 ```toml
 # wrangler.toml
 name = "survey-worker"
@@ -254,7 +256,7 @@ mount(document.getElementById('survey'), definition, {
 
 `mount` treats a resolved `onSubmit` as success and renders the ending screen, so the example must `await fetch` and throw on every non-2xx; returning the `Response` directly would silently accept 400/409/429/500. `mount` catches the rejection and shows its generic error summary with a `Try again` button; the thrown message is not displayed. Status handling: `400` is a validation or guard rejection (read `issues[0].code` from the JSON body; for `submission/min-time`/`submission/turnstile-failed` reload so the page gets a fresh token/widget token); `409` `submission/hash-mismatch` means the definition changed and the respondent must reload the page; `429` `submission/rate-limited` includes `Retry-After` seconds to wait before retrying; `5xx` is retryable. For custom messages or automatic reload on 409, inspect the status in your own submit wrapper or add a page-level UI around `mount`. The example caches the handler per `env` object in a `WeakMap` so `definitionHash` is reused across requests, and `inlineJson` escapes `<` to `\u003c` so survey text containing `</script>` cannot break out of the inline module script.
 
-The example assumes the survey definition JSON and `@surveysmith/dom` bundle are served as static assets and that a D1 `responses` table exists; phase 6 builds the full example app. Secrets come from Worker secrets, never client code; only the Turnstile site key is public. Keep siteverify and start-token secrets server-side, and never log them. The worker uses Fetch/WebCrypto globals only and needs no Node compatibility flags beyond a recent compatibility date.
+The snippet assumes the survey definition JSON and `@surveysmith/dom` bundle are served as static assets and that a D1 `responses` table exists; the full example app is [examples/sample-survey](../examples/sample-survey/README.md). Secrets come from Worker secrets, never client code; only the Turnstile site key is public. Keep siteverify and start-token secrets server-side, and never log them. The worker uses Fetch/WebCrypto globals only and needs no Node compatibility flags beyond a recent compatibility date.
 
 ## Testing and Node smoke
 

@@ -77,6 +77,13 @@
       "next": [
         {
           "if": {
+            "q": "hidden.src",
+            "eq": "referral"
+          },
+          "end": "screen-out"
+        },
+        {
+          "if": {
             "q": "usage",
             "eq": "rarely"
           },

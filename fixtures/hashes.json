@@ -1,5 +1,5 @@
 {
-  "examples/sample-survey/survey.yaml": "sha256:c55701779e49c71949daac4e4f1c8f6f54ca7e35f058cb9eed9dc98146005e44",
+  "examples/sample-survey/survey.yaml": "sha256:d5be351e076eaf119d763040d4832bbdf6f41f91685b64a3805a8598a2fe23b0",
   "fixtures/invalid/logic/id-duplicate-value.yaml": "sha256:07b06eb70b214d03d317da1d0366fc7998085b0daeefe42a2cf321db30b9fefe",
   "fixtures/invalid/logic/id-duplicate.yaml": "sha256:52aec2fe29cf8ad88ea1413308b53031d2d8750b837834622af47ab6107bb1cd",
   "fixtures/invalid/logic/id-other-value-reserved.yaml": "sha256:2b696f002e54ea9502c87341fd1fa461a5b726157a88f41b1f732d98012fdf39",
