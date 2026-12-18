@@ -1,0 +1,293 @@
+import { describe, expect, test } from 'bun:test';
+import type { Condition, Question, SurveyDefinition } from '../src/types.generated';
+import type { Issue } from '../src/types';
+import { validateDefinition } from '../src/validate';
+
+function conditionIssues(target: Question, condition: Condition, hidden?: SurveyDefinition['hidden']): Issue[] {
+  const targetQuestion = { ...target, required: true } as Question;
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'rules',
+    title: 'Rules',
+    sections: [
+      {
+        id: 's',
+        questions: [targetQuestion, { id: 'q2', type: 'text', title: 'Q2', visibleIf: condition }],
+      },
+    ],
+  };
+  if (hidden) def.hidden = hidden;
+  return validateDefinition(def).filter((issue) => issue.path.startsWith('/sections/0/questions/1/visibleIf'));
+}
+
+function summary(issues: Issue[]): [string, string][] {
+  return issues.map((issue) => [issue.code, issue.path]);
+}
+
+const single: Question = {
+  id: 'target',
+  type: 'single',
+  title: 'Single',
+  other: true,
+  options: [
+    { value: 'a', label: 'A' },
+    { value: 'b', label: 'B' },
+  ],
+};
+
+const multi: Question = {
+  id: 'target',
+  type: 'multi',
+  title: 'Multi',
+  other: true,
+  options: [
+    { value: 'a', label: 'A' },
+    { value: 'b', label: 'B' },
+  ],
+};
+
+const grid: Question = {
+  id: 'target',
+  type: 'grid',
+  title: 'Grid',
+  mode: 'single',
+  rows: [{ value: 'r1', label: 'R1' }],
+  columns: [{ value: 'c1', label: 'C1' }],
+};
+
+describe('validateDefinition literal and operator rules', () => {
+  test('number and slider bounds and step apply to equality literals only', () => {
+    const number: Question = { id: 'target', type: 'number', title: 'Number', min: 0, max: 10, step: 2 };
+    expect(conditionIssues(number, { q: 'target', eq: 4 })).toEqual([]);
+    expect(summary(conditionIssues(number, { q: 'target', eq: 3 }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+    expect(conditionIssues(number, { q: 'target', gt: 3 })).toEqual([]);
+    expect(conditionIssues(number, { q: 'target', gte: 3.5 })).toEqual([]);
+    expect(summary(conditionIssues(number, { q: 'target', gt: '3' }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/gt'],
+    ]);
+    expect(summary(conditionIssues(number, { q: 'target', eq: 11 }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+
+    const slider: Question = { id: 'target', type: 'slider', title: 'Slider', min: 0, max: 10, step: 5 };
+    expect(conditionIssues(slider, { q: 'target', eq: 5 })).toEqual([]);
+    expect(summary(conditionIssues(slider, { q: 'target', eq: 3 }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+    expect(conditionIssues(slider, { q: 'target', lt: 3 })).toEqual([]);
+  });
+
+  test('scale, boolean and date literal domains', () => {
+    const nps: Question = { id: 'target', type: 'nps', title: 'NPS' };
+    expect(conditionIssues(nps, { q: 'target', eq: 10 })).toEqual([]);
+    expect(summary(conditionIssues(nps, { q: 'target', eq: 11 }))[0]?.[0]).toBe('type/unknown-option');
+    expect(summary(conditionIssues(nps, { q: 'target', eq: 3.5 }))[0]?.[0]).toBe('type/unknown-option');
+    expect(conditionIssues(nps, { q: 'target', gte: 6.5 })).toEqual([]);
+
+    const rating: Question = { id: 'target', type: 'rating', title: 'Rating', max: 10 };
+    expect(conditionIssues(rating, { q: 'target', eq: 10 })).toEqual([]);
+    expect(summary(conditionIssues(rating, { q: 'target', eq: 0 }))[0]?.[0]).toBe('type/unknown-option');
+    expect(conditionIssues(rating, { q: 'target', lte: 3.5 })).toEqual([]);
+
+    const booleanQuestion: Question = { id: 'target', type: 'boolean', title: 'Boolean' };
+    expect(conditionIssues(booleanQuestion, { q: 'target', eq: false })).toEqual([]);
+    expect(summary(conditionIssues(booleanQuestion, { q: 'target', eq: 1 }))[0]?.[0]).toBe('type/unknown-option');
+
+    const date: Question = { id: 'target', type: 'date', title: 'Date' };
+    expect(conditionIssues(date, { q: 'target', eq: '2024-02-29' })).toEqual([]);
+    expect(summary(conditionIssues(date, { q: 'target', eq: '1900-02-29' }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+    expect(summary(conditionIssues(date, { q: 'target', eq: '2024-2-3' }))[0]?.[0]).toBe('type/unknown-option');
+
+    const agree: Question = { id: 'target', type: 'agree', title: 'Agree', naOption: { label: 'N/A' } };
+    expect(conditionIssues(agree, { q: 'target', eq: 'na' })).toEqual([]);
+    expect(conditionIssues(agree, { q: 'target', gt: 3 })).toEqual([]);
+    expect(summary(conditionIssues(agree, { q: 'target', gt: 3.5 }))[0]?.[0]).toBe('type/unknown-option');
+    expect(summary(conditionIssues(agree, { q: 'target', gt: 'na' }))[0]?.[0]).toBe('type/unknown-option');
+    const agreeNoNa: Question = { id: 'target', type: 'agree', title: 'Agree' };
+    expect(summary(conditionIssues(agreeNoNa, { q: 'target', eq: 'na' }))[0]?.[0]).toBe('type/unknown-option');
+  });
+
+  test('choice, text, grid, hidden and other targets', () => {
+    expect(conditionIssues(single, { q: 'target', eq: 'other' })).toEqual([]);
+    expect(summary(conditionIssues(single, { q: 'target', eq: 'c' }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+    expect(summary(conditionIssues(single, { q: 'target', contains: 'a' }))).toEqual([
+      ['type/contains-incompatible', '/sections/0/questions/1/visibleIf/contains'],
+    ]);
+    expect(summary(conditionIssues(single, { q: 'target', gt: 1 }))).toEqual([
+      ['type/operator-incompatible', '/sections/0/questions/1/visibleIf/gt'],
+    ]);
+    expect(summary(conditionIssues(single, { q: 'target', in: ['a', 'c'] }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/in/1'],
+    ]);
+    expect(conditionIssues(single, { q: 'target.other', eq: 'hello' })).toEqual([]);
+    expect(summary(conditionIssues(single, { q: 'target.other', eq: 5 }))[0]?.[0]).toBe('type/unknown-option');
+
+    expect(conditionIssues(multi, { q: 'target', contains: 'a' })).toEqual([]);
+    expect(summary(conditionIssues(multi, { q: 'target', contains: 'z' }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/contains'],
+    ]);
+    expect(summary(conditionIssues(multi, { q: 'target', notIn: ['a', 'z'] }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/notIn/1'],
+    ]);
+
+    const ranking: Question = {
+      id: 'target',
+      type: 'ranking',
+      title: 'Ranking',
+      options: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+      ],
+    };
+    expect(summary(conditionIssues(ranking, { q: 'target', contains: 'a' }))[0]?.[0]).toBe(
+      'type/contains-incompatible',
+    );
+    expect(conditionIssues(ranking, { q: 'target', eq: 'a' })).toEqual([]);
+
+    const text: Question = { id: 'target', type: 'text', title: 'Text' };
+    expect(conditionIssues(text, { q: 'target', contains: 'x' })).toEqual([]);
+    expect(summary(conditionIssues(text, { q: 'target', contains: 1 }))[0]?.[0]).toBe('type/unknown-option');
+    expect(summary(conditionIssues(text, { q: 'target', eq: 'x' }))[0]?.[0]).toBe('type/operator-incompatible');
+
+    const gridRowIssues = validateDefinition({
+      schemaVersion: 1,
+      id: 'grid-rule',
+      title: 'Grid',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            { ...grid, required: true },
+            { id: 'q2', type: 'text', title: 'Q2', visibleIf: { q: 'target.r1', eq: 'c1' } },
+            { id: 'q3', type: 'text', title: 'Q3', visibleIf: { q: 'target.r1', eq: 'bad' } },
+            { id: 'q4', type: 'text', title: 'Q4', visibleIf: { q: 'target', contains: 'c1' } },
+          ],
+        },
+      ],
+    });
+    expect(gridRowIssues.map((issue) => [issue.code, issue.path])).toEqual([
+      ['type/unknown-option', '/sections/0/questions/2/visibleIf/eq'],
+      ['type/contains-incompatible', '/sections/0/questions/3/visibleIf/contains'],
+    ]);
+
+    expect(conditionIssues(single, { q: 'hidden.src', eq: 'x' }, [{ id: 'src', values: ['x', 'y'] }])).toEqual([]);
+    expect(summary(conditionIssues(single, { q: 'hidden.src', eq: 'z' }, [{ id: 'src', values: ['x', 'y'] }]))).toEqual(
+      [['type/unknown-hidden-value', '/sections/0/questions/1/visibleIf/eq']],
+    );
+    expect(summary(conditionIssues(single, { q: 'hidden.src', eq: '' }, [{ id: 'src' }]))).toEqual([
+      ['type/unknown-hidden-value', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+    expect(summary(conditionIssues(single, { q: 'hidden.src', contains: 'x' }, [{ id: 'src' }]))).toEqual([
+      ['type/contains-incompatible', '/sections/0/questions/1/visibleIf/contains'],
+    ]);
+
+    const info: Question = { id: 'target', type: 'info', title: 'Info' };
+    expect(summary(conditionIssues(info, { q: 'target', eq: 'x' }))).toEqual([
+      ['type/operator-incompatible', '/sections/0/questions/1/visibleIf/eq'],
+    ]);
+  });
+
+  test('forward references, section ownership, rule never fires and depth', () => {
+    const selfRef: Condition = { q: 'q1', eq: 'a' };
+    const selfDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'self',
+      title: 'Self',
+      sections: [
+        {
+          id: 's',
+          visibleIf: selfRef,
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options: [{ value: 'a', label: 'A' }],
+              visibleIf: { q: 'q1', eq: 'a' },
+            },
+          ],
+        },
+      ],
+    };
+    expect(summary(validateDefinition(selfDef))).toEqual([
+      ['logic/forward-reference', '/sections/0/visibleIf/q'],
+      ['logic/forward-reference', '/sections/0/questions/0/visibleIf/q'],
+    ]);
+
+    const nextRefDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'next-ref',
+      title: 'Next',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options: [{ value: 'a', label: 'A' }],
+            },
+          ],
+          next: [{ if: { q: 'q1', eq: 'a' }, end: 'complete' }],
+        },
+      ],
+    };
+    expect(validateDefinition(nextRefDef)).toEqual([]);
+
+    const shadowedDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'shadowed',
+      title: 'Shadowed',
+      sections: [
+        {
+          id: 's0',
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options: [{ value: 'a', label: 'A' }],
+            },
+          ],
+          next: [{ goto: 's1' }, { if: { q: 'q1', eq: 'a' }, goto: 's1' }],
+        },
+        { id: 's1', questions: [{ id: 'q2', type: 'text', title: 'Q2' }] },
+      ],
+    };
+    expect(summary(validateDefinition(shadowedDef))).toEqual([['logic/rule-never-fires', '/sections/0/next/1']]);
+
+    let tooDeep: Condition = { q: 'q1', eq: 'missing' };
+    for (let i = 0; i < 32; i += 1) tooDeep = { not: tooDeep };
+    const deepDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'deep',
+      title: 'Deep',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options: [{ value: 'a', label: 'A' }],
+            },
+            { id: 'q2', type: 'text', title: 'Q2', visibleIf: tooDeep },
+          ],
+        },
+      ],
+    };
+    expect(summary(validateDefinition(deepDef))).toEqual([['logic/too-deep', '/sections/0/questions/1/visibleIf']]);
+  });
+});

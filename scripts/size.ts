@@ -73,7 +73,10 @@ if (import.meta.main) {
   for (const result of results) {
     const size = (result.bytes / 1024).toFixed(2);
     const budget = (result.budgetBytes / 1024).toFixed(0);
-    console.log(`${result.ok ? 'ok' : 'over'}: ${result.name} ${size} KB gzipped (budget ${budget} KB)`);
+    const headroom = ((result.budgetBytes - result.bytes) / 1024).toFixed(2);
+    console.log(
+      `${result.ok ? 'ok' : 'over'}: ${result.name} ${size} KB gzipped (budget ${budget} KB, headroom ${headroom} KB)`,
+    );
   }
   if (!ok) process.exit(1);
 }

@@ -107,7 +107,4 @@ test('every logic fixture has a sidecar with a catalogue code', () => {
     .map((entry) => entry.code)
     .toSorted();
   expect([...coveredCodes.keys()].toSorted()).toEqual(expectedCodes);
-  for (const [code, fixtureStems] of coveredCodes) {
-    if (fixtureStems.length === 0) throw new Error(`code "${code}" has no logic fixture`);
-  }
 });

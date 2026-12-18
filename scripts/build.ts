@@ -3,7 +3,12 @@ import { join } from 'node:path';
 const root = join(import.meta.dir, '..');
 
 const builds = [
-  { package: 'core', entrypoints: ['src/index.ts'], target: 'browser' as const, external: [] },
+  {
+    package: 'core',
+    entrypoints: ['src/index.ts', 'src/validate.ts'],
+    target: 'browser' as const,
+    external: [],
+  },
   {
     package: 'dom',
     entrypoints: ['src/index.ts'],
