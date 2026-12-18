@@ -7,6 +7,13 @@ const rootDir = join(import.meta.dir, '..');
 const fixtureExtensions = ['.yaml', '.yml', '.json'];
 const firstTypes = ['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info'] as const;
 
+const runtimeOnlyRows = [
+  { row: 'Completion time per response', specMarkers: ['meta.startToken', 'submission/min-time'] },
+  { row: 'Hidden field set by the page, not the URL', specMarkers: ['createSurvey', 'State.hidden'] },
+  { row: 'Exit transition between screens', specMarkers: ['onExit', 'step-changed'] },
+  { row: 'Per-screen times sent with the response', specMarkers: ['meta.client', '4096'] },
+];
+
 function loadFixture(path: string): SurveyDefinition {
   const contents = readFileSync(path, 'utf8');
   return (path.endsWith('.json') ? JSON.parse(contents) : Bun.YAML.parse(contents)) as SurveyDefinition;
@@ -84,15 +91,15 @@ function hasForwardGoto(def: SurveyDefinition): boolean {
 
 const features: [string, (def: SurveyDefinition) => boolean][] = [
   [
-    'first-seven-types',
+    'Extra: first seven types',
     (def) => firstTypes.every((type) => allQuestions(def).some((question) => question.type === type)),
   ],
   [
-    'single-with-other',
+    'LP §3 Single choice with "Other" text',
     (def) => allQuestions(def).some((question) => question.type === 'single' && question.other === true),
   ],
   [
-    'required-and-optional',
+    'LP §3 Required questions, rest optional',
     (def) => {
       const answerable = allQuestions(def).filter((question) => question.type !== 'info');
       return (
@@ -101,22 +108,28 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
       );
     },
   ],
-  ['section-visible-if', (def) => def.sections.some((section) => section.visibleIf !== undefined)],
-  ['next-goto-jump', hasForwardGoto],
   [
-    'next-end-rule',
+    'LP §3 Skip a section based on an earlier answer',
+    (def) => def.sections.some((section) => section.visibleIf !== undefined),
+  ],
+  ['LP §3 Jump ahead', hasForwardGoto],
+  [
+    'Extra: next end rule',
     (def) =>
       def.sections.some((section) =>
         (section.next ?? []).some((rule) => 'end' in rule && (rule.end === 'complete' || rule.end === 'screen-out')),
       ),
   ],
-  ['question-visible-if', (def) => allQuestions(def).some((question) => question.visibleIf !== undefined)],
   [
-    'multi-with-other',
+    'LP §3 Hide a question inside a section that stays visible',
+    (def) => allQuestions(def).some((question) => question.visibleIf !== undefined),
+  ],
+  [
+    'LP §3 Multi choice with "Other"',
     (def) => allQuestions(def).some((question) => question.type === 'multi' && question.other === true),
   ],
   [
-    'multi-with-other-and-exclusive',
+    'Extra: multi with Other and exclusive',
     (def) =>
       allQuestions(def).some(
         (question) =>
@@ -126,23 +139,26 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
       ),
   ],
   [
-    'exclusive-option',
+    'LP §3 An option that unselects the others',
     (def) =>
       allQuestions(def).some(
         (question) => question.type === 'multi' && optionsOf(question).some((option) => option.exclusive === true),
       ),
   ],
   [
-    'shuffled-multi',
+    'Extra: shuffled multi',
     (def) => allQuestions(def).some((question) => question.type === 'multi' && question.shuffle === true),
   ],
   [
-    'grid-single',
+    'LP §3 Grid, one answer per row',
     (def) => allQuestions(def).some((question) => question.type === 'grid' && question.mode === 'single'),
   ],
-  ['grid-multi', (def) => allQuestions(def).some((question) => question.type === 'grid' && question.mode === 'multi')],
   [
-    'grid-6x5',
+    'Extra: grid multi mode',
+    (def) => allQuestions(def).some((question) => question.type === 'grid' && question.mode === 'multi'),
+  ],
+  [
+    'Extra: grid 6x5',
     (def) =>
       allQuestions(def).some(
         (question) =>
@@ -153,7 +169,7 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
       ),
   ],
   [
-    'grid-7x7',
+    'Extra: grid 7x7',
     (def) =>
       allQuestions(def).some(
         (question) =>
@@ -164,12 +180,16 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
       ),
   ],
   [
-    'agree-with-na-option',
+    'LP §3 Optional follow-up text',
+    (def) => allQuestions(def).some((question) => question.type === 'longtext' && question.visibleIf !== undefined),
+  ],
+  [
+    'LP §3 Agree scale plus "Don\'t know"',
     (def) => allQuestions(def).some((question) => question.type === 'agree' && question.naOption !== undefined),
   ],
-  ['longtext-question', (def) => allQuestions(def).some((question) => question.type === 'longtext')],
+  ['LP §3 Long text', (def) => allQuestions(def).some((question) => question.type === 'longtext')],
   [
-    'yes-no-consent-single',
+    'LP §3 Yes/No consent',
     (def) =>
       allQuestions(def).some((question) => {
         if (question.type !== 'single') return false;
@@ -178,35 +198,68 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
       }),
   ],
   [
-    'optional-email-text',
+    'LP §3 Optional email',
     (def) =>
       allQuestions(def).some(
         (question) => question.type === 'text' && question.format === 'email' && question.required !== true,
       ),
   ],
   [
-    'hidden-field-with-values',
-    (def) => (def.hidden ?? []).some((field) => Array.isArray(field.values) && field.values.length > 0),
+    'LP §3 Hidden `src` value from the URL',
+    (def) =>
+      (def.hidden ?? []).some((field) => field.id === 'src' && Array.isArray(field.values) && field.values.length > 0),
   ],
-  ['hidden-field-open-ended', (def) => (def.hidden ?? []).some((field) => field.values === undefined)],
-  ['info-block', (def) => allQuestions(def).some((question) => question.type === 'info')],
+  ['Extra: hidden field open-ended', (def) => (def.hidden ?? []).some((field) => field.values === undefined)],
+  ['LP §3 Intro text', (def) => allQuestions(def).some((question) => question.type === 'info')],
   [
-    'six-shuffled-multi-under-one-info',
+    'LP §3 Six option groups, shuffled, each with "Other"',
     (def) => def.sections.some((section) => sectionHasInfoBeforeSixShuffledMultis(section)),
   ],
-  ['pagination-question', (def) => def.pagination === 'question'],
-  ['section-pagination-override', (def) => def.sections.some((section) => section.pagination !== undefined)],
   [
-    'endings',
+    'LP §3 One question per screen, a grid alone on its screen',
+    (def) => def.pagination === 'question' && def.sections.some((section) => section.pagination !== undefined),
+  ],
+  [
+    'Extra: endings',
     (def) =>
       def.endings !== undefined && (def.endings.complete !== undefined || def.endings['screen-out'] !== undefined),
   ],
-  ['locale-map', hasLocaleMap],
+  ['Extra: locale map', hasLocaleMap],
 ];
 
 test('coverage feature list and fixture sources are populated', () => {
   expect(features.length).toBeGreaterThan(0);
   expect(validFixturePaths().length).toBeGreaterThan(0);
+});
+
+test('runtime-only LP §3 rows are recorded with spec markers', () => {
+  expect(runtimeOnlyRows).toHaveLength(4);
+  const spec = readFileSync(join(rootDir, 'docs/spec.md'), 'utf8');
+  for (const entry of runtimeOnlyRows) {
+    if (!entry.row || entry.specMarkers.length === 0) {
+      throw new Error('runtime-only LP §3 row entry must name the row and spec markers');
+    }
+    for (const marker of entry.specMarkers) {
+      if (!spec.includes(marker)) {
+        throw new Error(`spec does not mention "${marker}" for runtime-only LP §3 row "${entry.row}"`);
+      }
+    }
+  }
+});
+
+test('no valid fixture or sample puts exclusive on a non-multi option', () => {
+  const paths = [...validFixturePaths(), join(rootDir, 'examples/sample-survey/survey.yaml')];
+  for (const path of paths) {
+    const def = loadFixture(path);
+    for (const question of allQuestions(def)) {
+      if (question.type === 'multi') continue;
+      for (const option of optionsOf(question)) {
+        if (option.exclusive === true) {
+          throw new Error(`${path}: non-multi question "${question.id}" option "${option.value}" has exclusive: true`);
+        }
+      }
+    }
+  }
 });
 
 for (const [name, predicate] of features) {

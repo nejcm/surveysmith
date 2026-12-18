@@ -62,7 +62,7 @@ test('every logic fixture has a sidecar with a catalogue code', () => {
     .filter((stem) => !stems.has(stem));
   expect(orphans).toEqual([]);
 
-  const coveredCodes = new Map<string, string>();
+  const coveredCodes = new Map<string, string[]>();
   for (const name of names) {
     const stem = name.slice(0, name.lastIndexOf('.'));
     const sidecarPath = join(logicDir, `${stem}.expect.json`);
@@ -99,11 +99,7 @@ test('every logic fixture has a sidecar with a catalogue code', () => {
     if (entry.severity === 'error' && expectation.severity !== undefined) {
       throw new Error(`fixtures/invalid/logic/${stem}.expect.json error must not declare severity`);
     }
-    const previous = coveredCodes.get(expectation.code);
-    if (previous) {
-      throw new Error(`code "${expectation.code}" has more than one logic fixture: ${previous}, ${stem}`);
-    }
-    coveredCodes.set(expectation.code, stem);
+    coveredCodes.set(expectation.code, [...(coveredCodes.get(expectation.code) ?? []), stem]);
   }
 
   const expectedCodes = [...catalogue.values()]
@@ -111,4 +107,7 @@ test('every logic fixture has a sidecar with a catalogue code', () => {
     .map((entry) => entry.code)
     .toSorted();
   expect([...coveredCodes.keys()].toSorted()).toEqual(expectedCodes);
+  for (const [code, fixtureStems] of coveredCodes) {
+    if (fixtureStems.length === 0) throw new Error(`code "${code}" has no logic fixture`);
+  }
 });

@@ -16,7 +16,7 @@ sections:
         options:
           - { value: '0', label: 'Zero' }
           - { value: alpha, label: 'Alpha' }
-          - { value: none, label: { en: 'None of these', de: 'Keine davon' }, exclusive: true }
+          - { value: none, label: { en: 'None of these', de: 'Keine davon' } }
       - id: pick_many
         type: multi
         title: 'Pick any'
