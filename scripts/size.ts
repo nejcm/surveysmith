@@ -15,6 +15,7 @@ export type SizeResult = {
 };
 
 const coreBudget = 10 * 1024;
+const coreAgentBudget = 10 * 1024;
 const domBudget = 20 * 1024;
 
 export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry[] {
@@ -31,6 +32,14 @@ export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry
       external: ['@surveysmith/core', '@surveysmith/core/*'],
     },
   ];
+}
+
+export function coreAgentEntry(rootDir = join(import.meta.dir, '..')): SizeEntry {
+  return {
+    name: 'core/agent',
+    entry: join(rootDir, 'packages/core/src/agent.ts'),
+    budgetBytes: coreAgentBudget,
+  };
 }
 
 export async function measure(entry: SizeEntry): Promise<SizeResult> {
@@ -69,7 +78,7 @@ export async function checkSize(entries: SizeEntry[]): Promise<{ ok: boolean; re
 }
 
 if (import.meta.main) {
-  const { ok, results } = await checkSize(defaultEntries());
+  const { ok, results } = await checkSize([...defaultEntries(), coreAgentEntry()]);
   for (const result of results) {
     const size = (result.bytes / 1024).toFixed(2);
     const budget = (result.budgetBytes / 1024).toFixed(0);

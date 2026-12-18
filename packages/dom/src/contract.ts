@@ -63,7 +63,6 @@ export const SV_CLASS = {
   error: 'sv-error',
   errorMessage: 'sv-error-message',
   prefilledNote: 'sv-prefilled-note',
-  badge: 'sv-badge',
   actions: 'sv-actions',
   button: 'sv-button',
   buttonNext: 'sv-button-next',

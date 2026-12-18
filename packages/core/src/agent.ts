@@ -15,10 +15,13 @@ import { indexDefinition } from './references';
 import { resolvePath } from './path';
 
 export const PREFILL_WARNING_LENGTH = 2000;
+export const PREFILL_ISSUE_LIMIT = 100;
 
 export type ParsePrefillResult = {
   answers: Answers;
   rejected: Issue[];
+  rejectedCount: number;
+  truncated?: true;
 };
 
 export type BuildPrefillUrlOptions = {
@@ -33,6 +36,12 @@ function prefillIssue(code: string, path: string, hint?: string): Issue {
 
 function keyPath(key: string): string {
   return `/prefill/${escapePointerSegment(key)}`;
+}
+
+function keyForPath(path: string): string {
+  const rest = path.startsWith('/prefill/') ? path.slice('/prefill/'.length) : path;
+  const slash = rest.indexOf('/');
+  return slash === -1 ? rest : rest.slice(0, slash);
 }
 
 function selectsOther(question: Question, value: unknown): boolean {
@@ -142,6 +151,7 @@ function invalidPrefill(): ParsePrefillResult {
   return {
     answers: {},
     rejected: [prefillIssue('submission/prefill-invalid', '/prefill', 'Rebuild the link with buildPrefillUrl')],
+    rejectedCount: 1,
   };
 }
 
@@ -161,10 +171,12 @@ export function buildPrefillUrl(
 }
 
 export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParsePrefillResult {
-  if (typeof urlFragment !== 'string') return { answers: {}, rejected: [] };
+  if (typeof urlFragment !== 'string') return { answers: {}, rejected: [], rejectedCount: 0 };
   let fragment = urlFragment;
   if (fragment.startsWith('#')) fragment = fragment.slice(1);
-  if (fragment === '' || !fragment.startsWith('prefill=')) return { answers: {}, rejected: [] };
+  if (fragment === '' || !fragment.startsWith('prefill=')) {
+    return { answers: {}, rejected: [], rejectedCount: 0 };
+  }
 
   let parsed: unknown;
   try {
@@ -178,15 +190,26 @@ export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParseP
   const accepted: Answers = {};
   const rejected: Issue[] = [];
   const seen = new Set<string>();
+  const rejectedKnownKeys = new Set<string>();
+  let rejectedUnknownKeys = 0;
+  let truncated = false;
   const consumed = new Set<string>();
   const record = (entry: Issue): void => {
     const marker = `${entry.code}\u0000${entry.path}`;
     if (seen.has(marker)) return;
     seen.add(marker);
+    if (rejected.length >= PREFILL_ISSUE_LIMIT) {
+      truncated = true;
+      return;
+    }
     rejected.push(entry);
   };
-  const recordAll = (issues: Issue[]): void => {
-    for (const entry of issues) record(entry);
+  const recordKnown = (entry: Issue): void => {
+    rejectedKnownKeys.add(keyForPath(entry.path));
+    record(entry);
+  };
+  const recordKnownAll = (issues: Issue[]): void => {
+    for (const entry of issues) recordKnown(entry);
   };
 
   for (const entry of index.questionsById.values()) {
@@ -197,13 +220,13 @@ export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParseP
       const path = keyPath(question.id);
       const raw = ownProp(parsed, question.id);
       if (!isVisible(def, accepted, question.id)) {
-        record(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
+        recordKnown(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
       } else {
         const otherKey = `${question.id}.other`;
         const hasOther = isOtherEnabled(question) && Object.hasOwn(parsed, otherKey);
         const issues = validateBase(def, question, raw, hasOther, hasOther ? ownProp(parsed, otherKey) : undefined);
         if (issues.length > 0) {
-          recordAll(issues);
+          recordKnownAll(issues);
         } else {
           const normalized = normalizeBase(question, raw);
           if (normalized !== undefined) setOwn(accepted, question.id, normalized);
@@ -218,7 +241,7 @@ export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParseP
     const path = keyPath(otherKey);
     const rawOther = ownProp(parsed, otherKey);
     if (!isVisible(def, accepted, question.id)) {
-      record(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
+      recordKnown(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
       continue;
     }
     const acceptedSelectsOther = selectsOther(question, ownProp(accepted, question.id));
@@ -226,24 +249,35 @@ export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParseP
       Object.hasOwn(parsed, question.id) && selectsOther(question, ownProp(parsed, question.id));
     if (acceptedSelectsOther) {
       const issues = otherTextIssues(question.id, rawOther, path);
-      if (issues.length > 0) recordAll(issues);
+      if (issues.length > 0) recordKnownAll(issues);
       else setOwn(accepted, otherKey, (rawOther as string).trim());
       continue;
     }
     if (rawBaseSelectsOther) {
       const issues = otherTextIssues(question.id, rawOther, path);
-      if (issues.length > 0) recordAll(issues);
-      else record(prefillIssue('submission/other-not-selected', path, `Select Other for ${question.id}`));
+      if (issues.length > 0) recordKnownAll(issues);
+      else recordKnown(prefillIssue('submission/other-not-selected', path, `Select Other for ${question.id}`));
       continue;
     }
     if (typeof rawOther === 'string' && rawOther.trim() === '') continue;
-    record(prefillIssue('submission/other-not-selected', path, `Select Other for ${question.id}`));
+    recordKnown(prefillIssue('submission/other-not-selected', path, `Select Other for ${question.id}`));
   }
 
   for (const key of Object.keys(parsed)) {
     if (consumed.has(key)) continue;
+    rejectedUnknownKeys += 1;
+    if (rejected.length >= PREFILL_ISSUE_LIMIT) {
+      truncated = true;
+      continue;
+    }
     record(prefillIssue('submission/unknown-id', keyPath(key), 'Use a question id from the definition'));
   }
 
-  return { answers: accepted, rejected };
+  const result: ParsePrefillResult = {
+    answers: accepted,
+    rejected,
+    rejectedCount: rejectedKnownKeys.size + rejectedUnknownKeys,
+  };
+  if (truncated) result.truncated = true;
+  return result;
 }

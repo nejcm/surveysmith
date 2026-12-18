@@ -133,14 +133,18 @@ describe('buildPrefillUrl', () => {
 describe('parsePrefill fragment handling', () => {
   test('ignores empty or unrelated fragments', () => {
     for (const fragment of ['', '#', '#other=1', 'prefill', 'prefillx=abc']) {
-      expect(parsePrefill(sampleDef, fragment)).toEqual({ answers: {}, rejected: [] });
+      expect(parsePrefill(sampleDef, fragment)).toEqual({ answers: {}, rejected: [], rejectedCount: 0 });
     }
-    expect(parsePrefill(sampleDef, undefined as unknown as string)).toEqual({ answers: {}, rejected: [] });
+    expect(parsePrefill(sampleDef, undefined as unknown as string)).toEqual({
+      answers: {},
+      rejected: [],
+      rejectedCount: 0,
+    });
   });
 
   test('accepts prefill= with or without the leading hash', () => {
     const payload = encodeURIComponent(JSON.stringify({ role: 'developer', usage: 'weekly' }));
-    const expected = { answers: { role: 'developer', usage: 'weekly' }, rejected: [] };
+    const expected = { answers: { role: 'developer', usage: 'weekly' }, rejected: [], rejectedCount: 0 };
     expect(parsePrefill(sampleDef, `#prefill=${payload}`)).toEqual(expected);
     expect(parsePrefill(sampleDef, `prefill=${payload}`)).toEqual(expected);
   });
@@ -158,6 +162,7 @@ describe('parsePrefill fragment handling', () => {
       const result = parsePrefill(sampleDef, fragment);
       expect(result.answers).toEqual({});
       expect(result.rejected).toHaveLength(1);
+      expect(result.rejectedCount).toBe(1);
       expect(result.rejected[0]).toEqual({
         code: 'submission/prefill-invalid',
         severity: 'error',
@@ -202,9 +207,13 @@ describe('parsePrefill answer validation and normalization', () => {
       final_note: 'None',
       note: 'https://example.com/tool',
     };
-    expect(result).toEqual({ answers: expected, rejected: [] });
+    expect(result).toEqual({ answers: expected, rejected: [], rejectedCount: 0 });
     const link = buildPrefillUrl(sampleDef, input, 'https://example.test/survey');
-    expect(parsePrefill(sampleDef, link.slice(link.indexOf('#')))).toEqual({ answers: expected, rejected: [] });
+    expect(parsePrefill(sampleDef, link.slice(link.indexOf('#')))).toEqual({
+      answers: expected,
+      rejected: [],
+      rejectedCount: 0,
+    });
   });
 
   test('keeps valid answers and reports each rejected key with nested pointers', () => {
@@ -220,6 +229,7 @@ describe('parsePrefill answer validation and normalization', () => {
       }),
     );
     expect(result.answers).toEqual({ usage: 'weekly' });
+    expect(result.rejectedCount).toBe(5);
     expect(summary(result.rejected)).toEqual([
       ['submission/option-not-in-list', '/prefill/role'],
       ['submission/invalid-format', '/prefill/email'],
@@ -233,6 +243,7 @@ describe('parsePrefill answer validation and normalization', () => {
     const raw = '{"workflow":["formatting"],"usage":"never","role":"developer"}';
     const result = parsePrefill(sampleDef, `#prefill=${encodeURIComponent(raw)}`);
     expect(result.answers).toEqual({ role: 'developer', usage: 'never' });
+    expect(result.rejectedCount).toBe(1);
     expect(summary(result.rejected)).toEqual([['submission/hidden-answer', '/prefill/workflow']]);
   });
 
@@ -275,13 +286,17 @@ describe('parsePrefill answer validation and normalization', () => {
     expect(summary(orphan.rejected)).toEqual([['submission/other-not-selected', '/prefill/role.other']]);
 
     const emptyOrphan = parsePrefill(sampleDef, encode({ role: 'developer', 'role.other': '   ' }));
-    expect(emptyOrphan).toEqual({ answers: { role: 'developer' }, rejected: [] });
+    expect(emptyOrphan).toEqual({ answers: { role: 'developer' }, rejected: [], rejectedCount: 0 });
 
     const reversed = parsePrefill(
       sampleDef,
       `#prefill=${encodeURIComponent('{"role.other":" Designer ","role":"other"}')}`,
     );
-    expect(reversed).toEqual({ answers: { role: 'other', 'role.other': 'Designer' }, rejected: [] });
+    expect(reversed).toEqual({
+      answers: { role: 'other', 'role.other': 'Designer' },
+      rejected: [],
+      rejectedCount: 0,
+    });
   });
 
   test('multi rules, exclusivity and Other text', () => {
@@ -294,6 +309,7 @@ describe('parsePrefill answer validation and normalization', () => {
       'workflow.other': 'Custom',
     });
     expect(accepted.rejected).toEqual([]);
+    expect(accepted.rejectedCount).toBe(0);
 
     const missingOther = parsePrefill(sampleDef, encode({ workflow: ['formatting', 'other'] }));
     expect(missingOther.answers).toEqual({});
@@ -314,7 +330,11 @@ describe('parsePrefill answer validation and normalization', () => {
 
   test('grid, agree and text prefill rules', () => {
     const grid = parsePrefill(sampleDef, encode({ review: { reliability: 'bad' } }));
-    expect(grid).toEqual({ answers: { review: { reliability: 'bad' } }, rejected: [] });
+    expect(grid).toEqual({
+      answers: { review: { reliability: 'bad' } },
+      rejected: [],
+      rejectedCount: 0,
+    });
     const rowOrder = parsePrefill(smallDef(), encode({ matrix: { r2: ['c3', 'c1'], r1: ['c2'] } }));
     expect(rowOrder.answers).toEqual({ matrix: { r1: ['c2'], r2: ['c1', 'c3'] } });
     const badRow = parsePrefill(smallDef(), encode({ matrix: { bogus: 'c1' } }));
@@ -322,10 +342,10 @@ describe('parsePrefill answer validation and normalization', () => {
     const badColumn = parsePrefill(smallDef(), encode({ matrix: { r1: ['c1', 'zzz'] } }));
     expect(summary(badColumn.rejected)).toEqual([['submission/option-not-in-list', '/prefill/matrix/r1/1']]);
     const emptyGrid = parsePrefill(smallDef(), encode({ matrix: {} }));
-    expect(emptyGrid).toEqual({ answers: {}, rejected: [] });
+    expect(emptyGrid).toEqual({ answers: {}, rejected: [], rejectedCount: 0 });
 
     const agree = parsePrefill(smallDef(), encode({ scale: 'na' }));
-    expect(agree).toEqual({ answers: { scale: 'na' }, rejected: [] });
+    expect(agree).toEqual({ answers: { scale: 'na' }, rejected: [], rejectedCount: 0 });
     for (const [value, code] of [
       [6, 'submission/out-of-range'],
       [3.5, 'submission/out-of-range'],
@@ -360,8 +380,16 @@ describe('parsePrefill answer validation and normalization', () => {
     expect(summary(parsePrefill(smallDef(), encode({ short: 'a'.repeat(21) })).rejected)).toEqual([
       ['submission/too-long', '/prefill/short'],
     ]);
-    expect(parsePrefill(smallDef(), encode({ short: '   ' }))).toEqual({ answers: {}, rejected: [] });
-    expect(parsePrefill(smallDef(), encode({ short: '' }))).toEqual({ answers: {}, rejected: [] });
+    expect(parsePrefill(smallDef(), encode({ short: '   ' }))).toEqual({
+      answers: {},
+      rejected: [],
+      rejectedCount: 0,
+    });
+    expect(parsePrefill(smallDef(), encode({ short: '' }))).toEqual({
+      answers: {},
+      rejected: [],
+      rejectedCount: 0,
+    });
     expect(summary(parsePrefill(smallDef(), encode({ short: 42 })).rejected)).toEqual([
       ['submission/wrong-shape', '/prefill/short'],
     ]);
@@ -387,12 +415,15 @@ describe('parsePrefill answer validation and normalization', () => {
     const hugeResult = parsePrefill(sampleDef, `#prefill=${encodeURIComponent(huge)}`);
     expect(hugeResult.answers).toEqual({});
     expect(hugeResult.rejected.length).toBeGreaterThan(0);
-    expect(hugeResult.rejected.length).toBeLessThanOrEqual(101);
+    expect(hugeResult.rejected.length).toBeLessThanOrEqual(100);
+    expect(hugeResult.rejectedCount).toBe(1);
+    expect(hugeResult.truncated).toBe(true);
     expect(hugeResult.rejected[0]?.code).toBe('submission/option-not-in-list');
 
     const proto = '{"__proto__":"polluted","constructor":"c","prototype":"p"}';
     const protoResult = parsePrefill(sampleDef, `#prefill=${encodeURIComponent(proto)}`);
     expect(protoResult.answers).toEqual({});
+    expect(protoResult.rejectedCount).toBe(3);
     expect(protoResult.rejected.map((issue) => issue.path)).toEqual([
       '/prefill/__proto__',
       '/prefill/constructor',
@@ -407,5 +438,55 @@ describe('parsePrefill answer validation and normalization', () => {
     );
     expect(nulls.answers).toEqual({});
     expect(nulls.rejected.length).toBeGreaterThanOrEqual(4);
+  });
+  test('warns only above exactly 2000 characters', () => {
+    const base = 'https://example.test/';
+    const overhead = encodeURIComponent(JSON.stringify({ note: '' })).length;
+    const baseLength = base.length + '#prefill='.length + overhead;
+    const warnings: string[] = [];
+    const exact = buildPrefillUrl(sampleDef, { note: 'a'.repeat(2000 - baseLength) }, base, {
+      onWarning: (message) => warnings.push(message),
+    });
+    expect(exact.length).toBe(2000);
+    expect(warnings).toEqual([]);
+    const over = buildPrefillUrl(sampleDef, { note: 'a'.repeat(2001 - baseLength) }, base, {
+      onWarning: (message) => warnings.push(message),
+    });
+    expect(over.length).toBe(2001);
+    expect(warnings).toHaveLength(1);
+  });
+
+  test('rejects Other text when an invalid multi base selected other', () => {
+    const result = parsePrefill(
+      sampleDef,
+      encode({ workflow: ['formatting', 'bogus', 'other'], 'workflow.other': 'Custom' }),
+    );
+    expect(result.answers).toEqual({});
+    expect(summary(result.rejected)).toEqual([
+      ['submission/option-not-in-list', '/prefill/workflow/1'],
+      ['submission/other-not-selected', '/prefill/workflow.other'],
+    ]);
+    expect(result.rejectedCount).toBe(2);
+  });
+
+  test('caps rejected issues while counting all rejected keys', () => {
+    const payload: Record<string, string> = {};
+    for (let index = 0; index < 150; index += 1) payload[`ghost_${index}`] = 'x';
+    const result = parsePrefill(sampleDef, encode(payload));
+    expect(result.answers).toEqual({});
+    expect(result.rejected).toHaveLength(100);
+    expect(result.rejectedCount).toBe(150);
+    expect(result.truncated).toBe(true);
+  });
+
+  test('deeply nested hostile JSON does not throw', () => {
+    const raw = `{"workflow":${'['.repeat(50_000)}${']'.repeat(50_000)}}`;
+    let result: ReturnType<typeof parsePrefill> | undefined;
+    expect(() => {
+      result = parsePrefill(sampleDef, `#prefill=${encodeURIComponent(raw)}`);
+    }).not.toThrow();
+    expect(result?.answers).toEqual({});
+    expect(result?.rejected.length).toBeGreaterThan(0);
+    expect(result?.rejectedCount).toBe(1);
   });
 });

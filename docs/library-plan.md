@@ -311,7 +311,7 @@ parsePrefill(def, urlFragment): { answers, rejected: Issue[] }
 buildRespondentPrompt(def, { url }): string
 
 // dom
-mountSurvey(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, beforeSubmit?, onExit?, exitTimeoutMs? })
+mount(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, beforeSubmit?, onExit?, exitTimeoutMs? })
 //   onExit(el, { from, to, direction }) => Promise<void>; the next screen waits for it, up to exitTimeoutMs
 //   returns { survey, destroy() }
 //   Renderer = (ctx) => { el, update(ctx), focus() }

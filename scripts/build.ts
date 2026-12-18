@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const root = join(import.meta.dir, '..');
@@ -9,6 +9,7 @@ const builds = [
     entrypoints: ['src/index.ts', 'src/validate.ts', 'src/agent.ts'],
     target: 'browser' as const,
     external: [],
+    splitting: true,
   },
   {
     package: 'dom',
@@ -39,12 +40,14 @@ const builds = [
 
 for (const build of builds) {
   const dir = join(root, 'packages', build.package);
+  await rm(join(dir, 'dist'), { recursive: true, force: true });
   const result = await Bun.build({
     entrypoints: build.entrypoints.map((entry) => join(dir, entry)),
     outdir: join(dir, 'dist'),
     format: 'esm',
     target: build.target,
     external: build.external,
+    splitting: 'splitting' in build ? build.splitting : false,
   });
   if (!result.success) {
     for (const log of result.logs) console.error(log.message);

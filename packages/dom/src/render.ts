@@ -13,6 +13,7 @@ import type {
   SurveyDefinition,
 } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from './contract';
+import type { VNode, VNodeChild, VNodeProps } from './vdom';
 
 export type RenderInput = {
   def: SurveyDefinition;
@@ -20,10 +21,19 @@ export type RenderInput = {
   locale?: string;
   unstyled?: boolean;
   prefilled?: Answers;
-  rejected?: Issue[];
+  rejectedCount?: number;
   optionOrder?: (questionId: string) => string[];
   submitting?: boolean;
   submitError?: string | null;
+};
+
+type HeadingTag = 'h3' | 'h4';
+
+type HOptions = {
+  key?: string;
+  attrs?: Record<string, string | undefined>;
+  props?: VNodeProps;
+  children?: VNodeChild[];
 };
 
 const AGREE_LABELS = ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'];
@@ -42,25 +52,46 @@ const ERROR_MESSAGES: Record<string, string> = {
   'submission/invalid-value': 'Enter a valid answer.',
 };
 
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"'\r\n]/g, (character) => {
-    switch (character) {
-      case '&':
-        return '&amp;';
-      case '<':
-        return '&lt;';
-      case '>':
-        return '&gt;';
-      case '"':
-        return '&quot;';
-      case "'":
-        return '&#39;';
-      case '\r':
-        return '&#13;';
-      default:
-        return '&#10;';
+export const RENDERABLE_TYPES: ReadonlySet<string> = new Set([
+  'single',
+  'multi',
+  'grid',
+  'agree',
+  'text',
+  'longtext',
+  'info',
+]);
+
+export function assertRenderable(def: SurveyDefinition): void {
+  for (const section of def.sections) {
+    for (const question of section.questions) {
+      if (!RENDERABLE_TYPES.has(question.type)) {
+        throw new Error(`surveysmith: unsupported question type "${question.type}" for question "${question.id}"`);
+      }
     }
-  });
+  }
+}
+
+function h(tag: string, options: HOptions = {}): VNode {
+  const attrs: Record<string, string> = {};
+  if (options.attrs) {
+    for (const [name, value] of Object.entries(options.attrs)) {
+      if (value !== undefined) attrs[name] = value;
+    }
+  }
+  const result: VNode = { tag };
+  if (options.key !== undefined) result.key = options.key;
+  if (Object.keys(attrs).length > 0) result.attrs = attrs;
+  if (options.props) {
+    const props: VNodeProps = {};
+    if (options.props.value !== undefined) props.value = options.props.value;
+    if (options.props.checked !== undefined) props.checked = options.props.checked;
+    if (options.props.disabled !== undefined) props.disabled = options.props.disabled;
+    if (options.props.hidden !== undefined) props.hidden = options.props.hidden;
+    if (Object.keys(props).length > 0) result.props = props;
+  }
+  if (options.children && options.children.length > 0) result.children = options.children;
+  return result;
 }
 
 export function resolveLocalizedText(value: LocalizedText | undefined, locale?: string): string {
@@ -130,10 +161,64 @@ function arrayContains(value: unknown, item: string): boolean {
   return false;
 }
 
+function arrayValues(value: unknown): unknown[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: unknown[] = [];
+  for (let position = 0; position < value.length; position += 1) {
+    out.push(Object.hasOwn(value, position) ? value[position] : undefined);
+  }
+  return out;
+}
+
+function sameStringArray(left: unknown, right: unknown): boolean {
+  const values = arrayValues(left);
+  const expected = arrayValues(right);
+  if (!values || !expected || values.length !== expected.length) return false;
+  if (!values.every((value): value is string => typeof value === 'string')) return false;
+  if (!expected.every((value): value is string => typeof value === 'string')) return false;
+  const sortedValues = values.toSorted();
+  const sortedExpected = expected.toSorted();
+  return sortedValues.every((value, index) => value === sortedExpected[index]);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sameGridAnswer(question: QuestionGrid, current: unknown, prefilled: unknown): boolean {
+  if (!isRecord(current) || !isRecord(prefilled)) return false;
+  const currentKeys = Object.keys(current).toSorted();
+  const prefilledKeys = Object.keys(prefilled).toSorted();
+  if (currentKeys.length !== prefilledKeys.length) return false;
+  if (!currentKeys.every((key, index) => key === prefilledKeys[index])) return false;
+  for (const row of question.rows) {
+    if (!Object.hasOwn(current, row.value) && !Object.hasOwn(prefilled, row.value)) continue;
+    if (!Object.hasOwn(current, row.value) || !Object.hasOwn(prefilled, row.value)) return false;
+    const left = current[row.value];
+    const right = prefilled[row.value];
+    if (question.mode === 'single') {
+      if (left !== right) return false;
+    } else if (!sameStringArray(left, right)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function selectsOther(question: Question, value: unknown): boolean {
+  if (question.type === 'single') return value === 'other';
+  if (question.type === 'multi') return arrayContains(value, 'other');
+  return false;
+}
+
+function isOtherEnabled(question: Question): boolean {
+  return (question.type === 'single' || question.type === 'multi') && question.other === true;
+}
+
 function gridRowAnswer(answers: Answers, questionId: string, rowValue: string): unknown {
   const grid = answerAt(answers, questionId);
-  if (typeof grid !== 'object' || grid === null || !Object.hasOwn(grid, rowValue)) return undefined;
-  return (grid as Record<string, unknown>)[rowValue];
+  if (!isRecord(grid) || !Object.hasOwn(grid, rowValue)) return undefined;
+  return grid[rowValue];
 }
 
 function orderedOptions(
@@ -159,124 +244,158 @@ function orderedOptions(
   return ordered;
 }
 
+function prefilledKeyMatches(input: RenderInput, question: Question, key: string): boolean {
+  if (input.prefilled === undefined || !Object.hasOwn(input.prefilled, key)) return false;
+  const prefilled = input.prefilled[key];
+  const current = answerAt(input.state.answers, key);
+  if (key === `${question.id}.other`) {
+    return typeof current === 'string' && typeof prefilled === 'string' && current === prefilled;
+  }
+  switch (question.type) {
+    case 'single':
+    case 'agree':
+    case 'text':
+    case 'longtext':
+      return current === prefilled;
+    case 'multi':
+      return sameStringArray(current, prefilled);
+    case 'grid':
+      return sameGridAnswer(question, current, prefilled);
+    default:
+      return false;
+  }
+}
+
+function questionPrefilled(input: RenderInput, question: Question): boolean {
+  if (prefilledKeyMatches(input, question, question.id)) return true;
+  return isOtherEnabled(question) && prefilledKeyMatches(input, question, `${question.id}.other`);
+}
+
+function prefilledAttr(mark: boolean): string | undefined {
+  return mark ? 'true' : undefined;
+}
+
+function invalidAttr(mark: boolean): string | undefined {
+  return mark ? 'true' : undefined;
+}
+
+function baseErrorKeys(questionId: string, issues: Issue[]): { base: boolean; other: boolean } {
+  let base = false;
+  let other = false;
+  for (const issue of issues) {
+    if (issue.path === `/answers/${questionId}.other`) other = true;
+    else base = true;
+  }
+  return { base, other };
+}
+
+function gridRowInvalid(questionId: string, rowValue: string, issues: Issue[]): boolean {
+  const base = `/answers/${questionId}`;
+  const row = `${base}/${rowValue}`;
+  return issues.some((issue) => issue.path === base || issue.path === row || issue.path.startsWith(`${row}/`));
+}
+
+function sameDescribedBy(ids: Array<string | null>): string | undefined {
+  const unique: string[] = [];
+  for (const id of ids) {
+    if (id !== null && !unique.includes(id)) unique.push(id);
+  }
+  return unique.length > 0 ? unique.join(' ') : undefined;
+}
+
 type QuestionChrome = {
   id: string;
   prefix: string;
   errors: Issue[];
   prefilled: boolean;
-  descriptionHtml: string;
-  prefilledHtml: string;
-  errorHtml: string;
-  titleHtml: string;
-  describedBy: string;
-  invalidAttr: string;
-  requiredAttr: string;
-  questionState: string;
-  questionPrefillAttr: string;
+  titleChildren: VNodeChild[];
+  descriptionNode: VNode | null;
+  prefilledNode: VNode | null;
+  errorNode: VNode | null;
+  describedBy: string | undefined;
+  required: boolean;
 };
 
 function questionChrome(input: RenderInput, question: Question): QuestionChrome {
   const prefix = surveyPrefix(input.def);
   const id = question.id;
   const errors = input.state.errors[id] ?? [];
-  const prefilled =
-    input.prefilled !== undefined &&
-    (Object.hasOwn(input.prefilled, id) || Object.hasOwn(input.prefilled, `${id}.other`));
+  const prefilled = questionPrefilled(input, question);
   const descriptionText =
     question.description === undefined ? '' : resolveLocalizedText(question.description, input.locale);
   const descriptionId = `${prefix}-${id}-description`;
   const prefilledId = `${prefix}-${id}-prefilled`;
   const errorId = `${prefix}-${id}-error`;
-  const describedIds: string[] = [];
-  if (descriptionText !== '') describedIds.push(descriptionId);
-  if (prefilled) describedIds.push(prefilledId);
-  if (errors.length > 0) describedIds.push(errorId);
   const messages = [...new Set(errors.map(errorMessage))];
   const required = question.required === true && question.type !== 'info';
-  const requiredMarker = required
-    ? `<span class="${SV_CLASS.required}" aria-hidden="true"> *</span><span class="${SV_CLASS.visuallyHidden}"> (required)</span>`
-    : '';
+  const titleText = resolveLocalizedText(question.title, input.locale);
+  const titleChildren: VNodeChild[] = [titleText];
+  if (required) {
+    titleChildren.push(
+      h('span', {
+        key: 'required-mark',
+        attrs: { class: SV_CLASS.required, 'aria-hidden': 'true' },
+        children: [' *'],
+      }),
+      h('span', {
+        key: 'required-sr',
+        attrs: { class: SV_CLASS.visuallyHidden },
+        children: [' (required)'],
+      }),
+    );
+  }
+  const descriptionNode =
+    descriptionText === ''
+      ? null
+      : h('p', {
+          key: 'description',
+          attrs: { class: SV_CLASS.questionDescription, id: descriptionId },
+          children: [descriptionText],
+        });
+  const prefilledNode = prefilled
+    ? h('p', {
+        key: 'prefilled-note',
+        attrs: { class: SV_CLASS.prefilledNote, id: prefilledId },
+        children: ['Prefilled — please review'],
+      })
+    : null;
+  const errorNode =
+    messages.length === 0
+      ? null
+      : h('p', {
+          key: 'error',
+          attrs: { class: SV_CLASS.error, id: errorId },
+          children: [messages.join(' ')],
+        });
   return {
     id,
     prefix,
     errors,
     prefilled,
-    descriptionHtml:
-      descriptionText === ''
-        ? ''
-        : `<p class="${SV_CLASS.questionDescription}" id="${descriptionId}">${escapeHtml(descriptionText)}</p>`,
-    prefilledHtml: prefilled
-      ? `<p class="${SV_CLASS.prefilledNote}" id="${prefilledId}">Prefilled — please review</p>`
-      : '',
-    errorHtml:
-      messages.length === 0 ? '' : `<p class="${SV_CLASS.error}" id="${errorId}">${escapeHtml(messages.join(' '))}</p>`,
-    titleHtml: `${escapeHtml(resolveLocalizedText(question.title, input.locale))}${requiredMarker}`,
-    describedBy: describedIds.length > 0 ? ` aria-describedby="${describedIds.join(' ')}"` : '',
-    invalidAttr: errors.length > 0 ? ' aria-invalid="true"' : '',
-    requiredAttr: required ? ' aria-required="true"' : '',
-    questionState: errors.length > 0 ? 'error' : 'normal',
-    questionPrefillAttr: prefilled ? ` ${SV_ATTR.prefilled}="true"` : '',
+    titleChildren,
+    descriptionNode,
+    prefilledNode,
+    errorNode,
+    describedBy: sameDescribedBy([
+      descriptionText === '' ? null : descriptionId,
+      prefilled ? prefilledId : null,
+      errors.length === 0 ? null : errorId,
+    ]),
+    required,
   };
 }
 
-function prefilledAttr(mark: boolean): string {
-  return mark ? ` ${SV_ATTR.prefilled}="true"` : '';
+function questionAttrs(question: Question, chrome: QuestionChrome): Record<string, string | undefined> {
+  return {
+    [SV_ATTR.id]: chrome.id,
+    [SV_ATTR.type]: question.type,
+    [SV_ATTR.state]: chrome.errors.length > 0 ? 'error' : 'normal',
+    [SV_ATTR.prefilled]: prefilledAttr(chrome.prefilled),
+  };
 }
 
-function prefilledHas(input: RenderInput, key: string): boolean {
-  return input.prefilled !== undefined && Object.hasOwn(input.prefilled, key);
-}
-
-function prefilledValue(input: RenderInput, key: string): unknown {
-  if (input.prefilled === undefined || !Object.hasOwn(input.prefilled, key)) return undefined;
-  return input.prefilled[key];
-}
-
-function questionOpen(question: Question, chrome: QuestionChrome, extraClass = ''): string {
-  const className = extraClass === '' ? SV_CLASS.question : `${SV_CLASS.question} ${extraClass}`;
-  return `<div class="${className}" ${SV_ATTR.id}="${chrome.id}" ${SV_ATTR.type}="${question.type}" ${SV_ATTR.state}="${chrome.questionState}"${chrome.questionPrefillAttr}>`;
-}
-
-function renderSingle(input: RenderInput, question: QuestionSingle): string {
-  const chrome = questionChrome(input, question);
-  const selected = answerAt(input.state.answers, question.id);
-  const selectedOther = selected === 'other';
-  const prefilledBase = prefilledValue(input, question.id);
-  const optionsHtml = orderedOptions(question, input.optionOrder)
-    .map((option) => {
-      const optionIndex = authoredOptionIndex(question, option.value);
-      const inputId = optionInputId(input.def, question.id, optionIndex);
-      const checked = selected === option.value;
-      return `<label class="${SV_CLASS.option}" ${SV_ATTR.value}="${escapeHtml(option.value)}"><input class="${SV_CLASS.optionInput}" type="radio" id="${inputId}" name="${chrome.prefix}-${question.id}" value="${escapeHtml(option.value)}"${checked ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledBase === option.value)}${chrome.describedBy}><span class="${SV_CLASS.optionLabel}">${escapeHtml(resolveLocalizedText(option.label, input.locale))}</span></label>`;
-    })
-    .join('');
-  const otherOption =
-    question.other === true
-      ? `<label class="${SV_CLASS.option}" ${SV_ATTR.value}="other"><input class="${SV_CLASS.optionInput}" type="radio" id="${otherOptionId(input.def, question.id)}" name="${chrome.prefix}-${question.id}" value="other"${selectedOther ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledBase === 'other')}${chrome.describedBy}><span class="${SV_CLASS.optionLabel}">Other</span></label>`
-      : '';
-  const otherField = question.other === true ? renderOtherField(input, question, chrome, selectedOther) : '';
-  return `${questionOpen(question, chrome)}<fieldset class="${SV_CLASS.fieldset}"${chrome.describedBy}><legend class="${SV_CLASS.questionTitle} ${SV_CLASS.label}">${chrome.titleHtml}</legend>${chrome.descriptionHtml}${chrome.prefilledHtml}${chrome.errorHtml}<div class="${SV_CLASS.options}">${optionsHtml}${otherOption}${otherField}</div></fieldset></div>`;
-}
-
-function renderMulti(input: RenderInput, question: QuestionMulti): string {
-  const chrome = questionChrome(input, question);
-  const selected = answerAt(input.state.answers, question.id);
-  const selectedOther = arrayContains(selected, 'other');
-  const prefilledBase = prefilledValue(input, question.id);
-  const optionsHtml = orderedOptions(question, input.optionOrder)
-    .map((option) => {
-      const optionIndex = authoredOptionIndex(question, option.value);
-      const inputId = optionInputId(input.def, question.id, optionIndex);
-      const checked = arrayContains(selected, option.value);
-      return `<label class="${SV_CLASS.option}" ${SV_ATTR.value}="${escapeHtml(option.value)}"><input class="${SV_CLASS.optionInput}" type="checkbox" id="${inputId}" name="${chrome.prefix}-${question.id}" value="${escapeHtml(option.value)}"${checked ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(arrayContains(prefilledBase, option.value))}${chrome.describedBy}><span class="${SV_CLASS.optionLabel}">${escapeHtml(resolveLocalizedText(option.label, input.locale))}</span></label>`;
-    })
-    .join('');
-  const otherOption =
-    question.other === true
-      ? `<label class="${SV_CLASS.option}" ${SV_ATTR.value}="other"><input class="${SV_CLASS.optionInput}" type="checkbox" id="${otherOptionId(input.def, question.id)}" name="${chrome.prefix}-${question.id}" value="other"${selectedOther ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(arrayContains(prefilledBase, 'other'))}${chrome.describedBy}><span class="${SV_CLASS.optionLabel}">Other</span></label>`
-      : '';
-  const otherField = question.other === true ? renderOtherField(input, question, chrome, selectedOther) : '';
-  return `${questionOpen(question, chrome)}<fieldset class="${SV_CLASS.fieldset}"${chrome.describedBy}><legend class="${SV_CLASS.questionTitle} ${SV_CLASS.label}">${chrome.titleHtml}</legend>${chrome.descriptionHtml}${chrome.prefilledHtml}${chrome.errorHtml}<div class="${SV_CLASS.options}">${optionsHtml}${otherOption}${otherField}</div></fieldset></div>`;
+function nonNullChildren(children: Array<VNode | null>): VNode[] {
+  return children.filter((child): child is VNode => child !== null);
 }
 
 function renderOtherField(
@@ -284,86 +403,522 @@ function renderOtherField(
   question: QuestionSingle | QuestionMulti,
   chrome: QuestionChrome,
   selectedOther: boolean,
-): string {
+  otherInvalid: boolean,
+): VNode {
   const otherId = otherInputId(input.def, question.id);
   const raw = answerAt(input.state.answers, `${question.id}.other`);
   const text = typeof raw === 'string' ? raw : '';
-  return `<div class="${SV_CLASS.other}" ${SV_ATTR.otherFor}="${question.id}"${selectedOther ? '' : ' hidden'}><label class="${SV_CLASS.label}" for="${otherId}">Other (please specify)</label><input class="${SV_CLASS.textInput} ${SV_CLASS.otherInput}" type="text" id="${otherId}" ${SV_ATTR.otherInput}="${question.id}" value="${escapeHtml(text)}"${selectedOther ? '' : ' disabled'}${chrome.invalidAttr}${prefilledAttr(prefilledHas(input, `${question.id}.other`))}${chrome.describedBy}></div>`;
+  const prefilledOther = prefilledKeyMatches(input, question, `${question.id}.other`);
+  return h('div', {
+    key: 'other-field',
+    attrs: {
+      class: SV_CLASS.other,
+      [SV_ATTR.otherFor]: question.id,
+    },
+    props: { hidden: !selectedOther },
+    children: [
+      h('label', {
+        key: 'other-label',
+        attrs: { class: SV_CLASS.label, for: otherId },
+        children: ['Other (please specify)'],
+      }),
+      h('input', {
+        key: 'other-input',
+        attrs: {
+          class: `${SV_CLASS.textInput} ${SV_CLASS.otherInput}`,
+          type: 'text',
+          id: otherId,
+          [SV_ATTR.otherInput]: question.id,
+          value: text,
+          'aria-invalid': invalidAttr(otherInvalid),
+          [SV_ATTR.prefilled]: prefilledAttr(prefilledOther),
+          'aria-describedby': chrome.describedBy,
+        },
+        props: { disabled: !selectedOther },
+      }),
+    ],
+  });
 }
 
-function renderAgree(input: RenderInput, question: QuestionAgree): string {
+function optionControl(attrs: Record<string, string | undefined>, checked: boolean): VNode {
+  return h('input', {
+    key: 'input',
+    attrs,
+    props: { checked },
+  });
+}
+
+function renderSingle(input: RenderInput, question: QuestionSingle): VNode {
   const chrome = questionChrome(input, question);
   const selected = answerAt(input.state.answers, question.id);
-  const prefilledScale = prefilledValue(input, question.id);
-  const scaleHtml = AGREE_LABELS.map((label, index) => {
+  const selectedOther = selected === 'other';
+  const prefilledBase = prefilledKeyMatches(input, question, question.id);
+  const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
+  const errors = baseErrorKeys(question.id, chrome.errors);
+  const optionsNodes: VNode[] = orderedOptions(question, input.optionOrder).map((option) => {
+    const optionIndex = authoredOptionIndex(question, option.value);
+    const inputId = optionInputId(input.def, question.id, optionIndex);
+    return h('label', {
+      key: `option-${optionIndex}`,
+      attrs: { class: SV_CLASS.option, [SV_ATTR.value]: option.value },
+      children: [
+        optionControl(
+          {
+            class: SV_CLASS.optionInput,
+            type: 'radio',
+            id: inputId,
+            name: `${chrome.prefix}-${question.id}`,
+            value: option.value,
+            required: chrome.required ? '' : undefined,
+            'aria-invalid': invalidAttr(errors.base),
+            [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === option.value),
+            'aria-describedby': chrome.describedBy,
+          },
+          selected === option.value,
+        ),
+        h('span', {
+          key: 'label',
+          attrs: { class: SV_CLASS.optionLabel },
+          children: [resolveLocalizedText(option.label, input.locale)],
+        }),
+      ],
+    });
+  });
+  if (question.other === true) {
+    const optionId = otherOptionId(input.def, question.id);
+    optionsNodes.push(
+      h('label', {
+        key: 'option-other',
+        attrs: { class: SV_CLASS.option, [SV_ATTR.value]: 'other' },
+        children: [
+          optionControl(
+            {
+              class: SV_CLASS.optionInput,
+              type: 'radio',
+              id: optionId,
+              name: `${chrome.prefix}-${question.id}`,
+              value: 'other',
+              required: chrome.required ? '' : undefined,
+              'aria-invalid': invalidAttr(errors.base),
+              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === 'other'),
+              'aria-describedby': chrome.describedBy,
+            },
+            selectedOther,
+          ),
+          h('span', {
+            key: 'label',
+            attrs: { class: SV_CLASS.optionLabel },
+            children: ['Other'],
+          }),
+        ],
+      }),
+      renderOtherField(input, question, chrome, selectedOther, errors.other),
+    );
+  }
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: [
+      h('fieldset', {
+        key: 'fieldset',
+        attrs: { class: SV_CLASS.fieldset },
+        children: nonNullChildren([
+          h('legend', {
+            key: 'legend',
+            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
+            children: chrome.titleChildren,
+          }),
+          chrome.descriptionNode,
+          chrome.prefilledNode,
+          chrome.errorNode,
+          h('div', {
+            key: 'options',
+            attrs: { class: SV_CLASS.options },
+            children: optionsNodes,
+          }),
+        ]),
+      }),
+    ],
+  });
+}
+
+function renderMulti(input: RenderInput, question: QuestionMulti): VNode {
+  const chrome = questionChrome(input, question);
+  const selected = answerAt(input.state.answers, question.id);
+  const selectedOther = arrayContains(selected, 'other');
+  const prefilledBase = prefilledKeyMatches(input, question, question.id);
+  const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
+  const errors = baseErrorKeys(question.id, chrome.errors);
+  const optionsNodes: VNode[] = orderedOptions(question, input.optionOrder).map((option) => {
+    const optionIndex = authoredOptionIndex(question, option.value);
+    const inputId = optionInputId(input.def, question.id, optionIndex);
+    return h('label', {
+      key: `option-${optionIndex}`,
+      attrs: { class: SV_CLASS.option, [SV_ATTR.value]: option.value },
+      children: [
+        optionControl(
+          {
+            class: SV_CLASS.optionInput,
+            type: 'checkbox',
+            id: inputId,
+            name: `${chrome.prefix}-${question.id}`,
+            value: option.value,
+            'aria-invalid': invalidAttr(errors.base),
+            [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && arrayContains(prefilledValue, option.value)),
+            'aria-describedby': chrome.describedBy,
+          },
+          arrayContains(selected, option.value),
+        ),
+        h('span', {
+          key: 'label',
+          attrs: { class: SV_CLASS.optionLabel },
+          children: [resolveLocalizedText(option.label, input.locale)],
+        }),
+      ],
+    });
+  });
+  if (question.other === true) {
+    const optionId = otherOptionId(input.def, question.id);
+    optionsNodes.push(
+      h('label', {
+        key: 'option-other',
+        attrs: { class: SV_CLASS.option, [SV_ATTR.value]: 'other' },
+        children: [
+          optionControl(
+            {
+              class: SV_CLASS.optionInput,
+              type: 'checkbox',
+              id: optionId,
+              name: `${chrome.prefix}-${question.id}`,
+              value: 'other',
+              'aria-invalid': invalidAttr(errors.base),
+              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && arrayContains(prefilledValue, 'other')),
+              'aria-describedby': chrome.describedBy,
+            },
+            selectedOther,
+          ),
+          h('span', {
+            key: 'label',
+            attrs: { class: SV_CLASS.optionLabel },
+            children: ['Other'],
+          }),
+        ],
+      }),
+      renderOtherField(input, question, chrome, selectedOther, errors.other),
+    );
+  }
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: [
+      h('fieldset', {
+        key: 'fieldset',
+        attrs: { class: SV_CLASS.fieldset },
+        children: nonNullChildren([
+          h('legend', {
+            key: 'legend',
+            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
+            children: chrome.titleChildren,
+          }),
+          chrome.descriptionNode,
+          chrome.prefilledNode,
+          chrome.errorNode,
+          h('div', {
+            key: 'options',
+            attrs: { class: SV_CLASS.options },
+            children: optionsNodes,
+          }),
+        ]),
+      }),
+    ],
+  });
+}
+
+function renderAgree(input: RenderInput, question: QuestionAgree): VNode {
+  const chrome = questionChrome(input, question);
+  const selected = answerAt(input.state.answers, question.id);
+  const prefilledBase = prefilledKeyMatches(input, question, question.id);
+  const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
+  const invalid = chrome.errors.length > 0;
+  const optionNodes: VNode[] = AGREE_LABELS.map((label, index) => {
     const value = index + 1;
     const inputId = agreeInputId(input.def, question.id, value);
-    const checked = selected === value;
-    return `<label class="${SV_CLASS.option}" ${SV_ATTR.value}="${value}"><input class="${SV_CLASS.optionInput}" type="radio" id="${inputId}" name="${chrome.prefix}-${question.id}" value="${value}"${checked ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledScale === value)}${chrome.describedBy}><span class="${SV_CLASS.agreeValue}" aria-hidden="true">${value}</span><span class="${SV_CLASS.optionLabel}">${label}</span></label>`;
-  }).join('');
-  const naHtml =
-    question.naOption === undefined
-      ? ''
-      : `<label class="${SV_CLASS.option}" ${SV_ATTR.value}="na"><input class="${SV_CLASS.optionInput}" type="radio" id="${agreeInputId(input.def, question.id, 'na')}" name="${chrome.prefix}-${question.id}" value="na"${selected === 'na' ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledScale === 'na')}${chrome.describedBy}><span class="${SV_CLASS.optionLabel}">${escapeHtml(resolveLocalizedText(question.naOption.label, input.locale))}</span></label>`;
-  return `${questionOpen(question, chrome)}<fieldset class="${SV_CLASS.fieldset}"${chrome.describedBy}><legend class="${SV_CLASS.questionTitle} ${SV_CLASS.label}">${chrome.titleHtml}</legend>${chrome.descriptionHtml}${chrome.prefilledHtml}${chrome.errorHtml}<div class="${SV_CLASS.options} ${SV_CLASS.agree}">${scaleHtml}${naHtml}</div></fieldset></div>`;
+    return h('label', {
+      key: `option-${value}`,
+      attrs: { class: SV_CLASS.option, [SV_ATTR.value]: String(value) },
+      children: [
+        optionControl(
+          {
+            class: SV_CLASS.optionInput,
+            type: 'radio',
+            id: inputId,
+            name: `${chrome.prefix}-${question.id}`,
+            value: String(value),
+            required: chrome.required ? '' : undefined,
+            'aria-invalid': invalidAttr(invalid),
+            [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === value),
+            'aria-describedby': chrome.describedBy,
+          },
+          selected === value,
+        ),
+        h('span', {
+          key: 'value',
+          attrs: { class: SV_CLASS.agreeValue, 'aria-hidden': 'true' },
+          children: [String(value)],
+        }),
+        h('span', {
+          key: 'label',
+          attrs: { class: SV_CLASS.optionLabel },
+          children: [label],
+        }),
+      ],
+    });
+  });
+  if (question.naOption !== undefined) {
+    const naLabel = resolveLocalizedText(question.naOption.label, input.locale);
+    optionNodes.push(
+      h('label', {
+        key: 'option-na',
+        attrs: { class: SV_CLASS.option, [SV_ATTR.value]: 'na' },
+        children: [
+          optionControl(
+            {
+              class: SV_CLASS.optionInput,
+              type: 'radio',
+              id: agreeInputId(input.def, question.id, 'na'),
+              name: `${chrome.prefix}-${question.id}`,
+              value: 'na',
+              required: chrome.required ? '' : undefined,
+              'aria-invalid': invalidAttr(invalid),
+              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledValue === 'na'),
+              'aria-describedby': chrome.describedBy,
+            },
+            selected === 'na',
+          ),
+          h('span', {
+            key: 'label',
+            attrs: { class: SV_CLASS.optionLabel },
+            children: [naLabel],
+          }),
+        ],
+      }),
+    );
+  }
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: [
+      h('fieldset', {
+        key: 'fieldset',
+        attrs: { class: SV_CLASS.fieldset },
+        children: nonNullChildren([
+          h('legend', {
+            key: 'legend',
+            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
+            children: chrome.titleChildren,
+          }),
+          chrome.descriptionNode,
+          chrome.prefilledNode,
+          chrome.errorNode,
+          h('div', {
+            key: 'options',
+            attrs: { class: `${SV_CLASS.options} ${SV_CLASS.agree}` },
+            children: optionNodes,
+          }),
+        ]),
+      }),
+    ],
+  });
 }
 
-function renderText(input: RenderInput, question: Extract<Question, { type: 'text' }>): string {
+function renderText(input: RenderInput, question: Extract<Question, { type: 'text' }>): VNode {
   const chrome = questionChrome(input, question);
   const raw = answerAt(input.state.answers, question.id);
   const value = typeof raw === 'string' ? raw : '';
   const inputId = textInputId(input.def, question.id);
-  const inputType = question.format === 'email' ? 'email' : 'text';
-  const control = `<input class="${SV_CLASS.textInput}" type="${inputType}" id="${inputId}" name="${chrome.prefix}-${question.id}" value="${escapeHtml(value)}"${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledHas(input, question.id))}${chrome.describedBy}>`;
-  return `${questionOpen(question, chrome)}<label class="${SV_CLASS.questionTitle} ${SV_CLASS.label}" for="${inputId}">${chrome.titleHtml}</label>${chrome.descriptionHtml}${chrome.prefilledHtml}${chrome.errorHtml}${control}</div>`;
+  const prefilled = prefilledKeyMatches(input, question, question.id);
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h('label', {
+        key: 'label',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('input', {
+        key: 'control',
+        attrs: {
+          class: SV_CLASS.textInput,
+          type: question.format === 'email' ? 'email' : 'text',
+          id: inputId,
+          name: `${chrome.prefix}-${question.id}`,
+          value,
+          'aria-required': chrome.required ? 'true' : undefined,
+          'aria-invalid': invalidAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: prefilledAttr(prefilled),
+          'aria-describedby': chrome.describedBy,
+        },
+      }),
+    ]),
+  });
 }
 
-function renderLongtext(input: RenderInput, question: Extract<Question, { type: 'longtext' }>): string {
+function renderLongtext(input: RenderInput, question: Extract<Question, { type: 'longtext' }>): VNode {
   const chrome = questionChrome(input, question);
   const raw = answerAt(input.state.answers, question.id);
   const value = typeof raw === 'string' ? raw : '';
   const inputId = textInputId(input.def, question.id);
-  const control = `<textarea class="${SV_CLASS.textarea}" id="${inputId}" name="${chrome.prefix}-${question.id}" rows="4"${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledHas(input, question.id))}${chrome.describedBy}>${escapeHtml(value)}</textarea>`;
-  return `${questionOpen(question, chrome)}<label class="${SV_CLASS.questionTitle} ${SV_CLASS.label}" for="${inputId}">${chrome.titleHtml}</label>${chrome.descriptionHtml}${chrome.prefilledHtml}${chrome.errorHtml}${control}</div>`;
+  const prefilled = prefilledKeyMatches(input, question, question.id);
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h('label', {
+        key: 'label',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('textarea', {
+        key: 'control',
+        attrs: {
+          class: SV_CLASS.textarea,
+          id: inputId,
+          name: `${chrome.prefix}-${question.id}`,
+          rows: '4',
+          'aria-required': chrome.required ? 'true' : undefined,
+          'aria-invalid': invalidAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: prefilledAttr(prefilled),
+          'aria-describedby': chrome.describedBy,
+        },
+        props: { value },
+      }),
+    ]),
+  });
 }
 
-function renderInfo(input: RenderInput, question: Extract<Question, { type: 'info' }>): string {
+function renderInfo(input: RenderInput, question: Extract<Question, { type: 'info' }>, headingTag: HeadingTag): VNode {
   const title = resolveLocalizedText(question.title, input.locale);
   const description =
     question.description === undefined ? '' : resolveLocalizedText(question.description, input.locale);
-  return `<div class="${SV_CLASS.question} ${SV_CLASS.info}" ${SV_ATTR.id}="${question.id}" ${SV_ATTR.type}="info" ${SV_ATTR.state}="normal"><h3 class="${SV_CLASS.infoTitle} ${SV_CLASS.questionTitle}">${escapeHtml(title)}</h3>${description === '' ? '' : `<p class="${SV_CLASS.questionDescription}">${escapeHtml(description)}</p>`}</div>`;
+  const descriptionNode =
+    description === ''
+      ? null
+      : h('p', {
+          key: 'description',
+          attrs: { class: SV_CLASS.questionDescription },
+          children: [description],
+        });
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: {
+      class: `${SV_CLASS.question} ${SV_CLASS.info}`,
+      [SV_ATTR.id]: question.id,
+      [SV_ATTR.type]: 'info',
+      [SV_ATTR.state]: 'normal',
+    },
+    children: nonNullChildren([
+      h(headingTag, {
+        key: 'title',
+        attrs: { class: `${SV_CLASS.infoTitle} ${SV_CLASS.questionTitle}` },
+        children: [title],
+      }),
+      descriptionNode,
+    ]),
+  });
 }
 
-function renderGrid(input: RenderInput, question: QuestionGrid): string {
+function renderGrid(input: RenderInput, question: QuestionGrid, headingTag: HeadingTag): VNode {
   const chrome = questionChrome(input, question);
-  const prefilledGrid = prefilledValue(input, question.id);
-  const prefilledRows =
-    typeof prefilledGrid === 'object' && prefilledGrid !== null && !Array.isArray(prefilledGrid)
-      ? (prefilledGrid as Record<string, unknown>)
-      : null;
   const titleId = `${chrome.prefix}-${question.id}-title`;
-  const rowsHtml = question.rows
-    .map((row) => {
-      const rowLabel = resolveLocalizedText(row.label, input.locale);
-      const rowAnswer = gridRowAnswer(input.state.answers, question.id, row.value);
-      const prefilledRow =
-        prefilledRows !== null && Object.hasOwn(prefilledRows, row.value) ? prefilledRows[row.value] : undefined;
-      const optionsHtml = question.columns
-        .map((column, columnIndex) => {
-          const inputId = gridInputId(input.def, question.id, row.value, columnIndex);
-          const checked =
-            question.mode === 'single' ? rowAnswer === column.value : arrayContains(rowAnswer, column.value);
-          const prefilledMark =
-            question.mode === 'single' ? prefilledRow === column.value : arrayContains(prefilledRow, column.value);
-          const inputType = question.mode === 'single' ? 'radio' : 'checkbox';
-          const name = `${chrome.prefix}-${question.id}-${row.value}`;
-          return `<label class="${SV_CLASS.option} ${SV_CLASS.gridOption}" ${SV_ATTR.value}="${escapeHtml(column.value)}"><input class="${SV_CLASS.optionInput}" type="${inputType}" id="${inputId}" name="${name}" value="${escapeHtml(column.value)}"${checked ? ' checked' : ''}${chrome.invalidAttr}${chrome.requiredAttr}${prefilledAttr(prefilledMark)}${chrome.describedBy}><span class="${SV_CLASS.optionLabel}">${escapeHtml(resolveLocalizedText(column.label, input.locale))}</span></label>`;
-        })
-        .join('');
-      return `<fieldset class="${SV_CLASS.gridRow}" ${SV_ATTR.row}="${row.value}"><legend class="${SV_CLASS.gridRowLabel}">${escapeHtml(rowLabel)}</legend><div class="${SV_CLASS.gridOptions}">${optionsHtml}</div></fieldset>`;
-    })
-    .join('');
-  return `${questionOpen(question, chrome, SV_CLASS.grid)}<h3 class="${SV_CLASS.questionTitle} ${SV_CLASS.gridTitle}" id="${titleId}">${chrome.titleHtml}</h3>${chrome.descriptionHtml}${chrome.prefilledHtml}${chrome.errorHtml}<div class="${SV_CLASS.grid}">${rowsHtml}</div></div>`;
+  const prefilledBase = prefilledKeyMatches(input, question, question.id);
+  const prefilledGrid = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
+  const prefilledRows = isRecord(prefilledGrid) ? prefilledGrid : null;
+  const rowNodes: VNode[] = question.rows.map((row, rowIndex) => {
+    const rowLabel = resolveLocalizedText(row.label, input.locale);
+    const rowAnswer = gridRowAnswer(input.state.answers, question.id, row.value);
+    const prefilledRow =
+      prefilledRows !== null && Object.hasOwn(prefilledRows, row.value) ? prefilledRows[row.value] : undefined;
+    const rowInvalid = gridRowInvalid(question.id, row.value, chrome.errors);
+    const optionNodes: VNode[] = question.columns.map((column, columnIndex) => {
+      const inputId = gridInputId(input.def, question.id, row.value, columnIndex);
+      const checked = question.mode === 'single' ? rowAnswer === column.value : arrayContains(rowAnswer, column.value);
+      const prefilledMark =
+        question.mode === 'single' ? prefilledRow === column.value : arrayContains(prefilledRow, column.value);
+      const inputType = question.mode === 'single' ? 'radio' : 'checkbox';
+      const name = `${chrome.prefix}-${question.id}-${row.value}`;
+      return h('label', {
+        key: `col-${columnIndex}`,
+        attrs: { class: `${SV_CLASS.option} ${SV_CLASS.gridOption}`, [SV_ATTR.value]: column.value },
+        children: [
+          optionControl(
+            {
+              class: SV_CLASS.optionInput,
+              type: inputType,
+              id: inputId,
+              name,
+              value: column.value,
+              required: question.mode === 'single' && chrome.required ? '' : undefined,
+              'aria-invalid': invalidAttr(rowInvalid),
+              [SV_ATTR.prefilled]: prefilledAttr(prefilledBase && prefilledMark),
+              'aria-describedby': chrome.describedBy,
+            },
+            checked,
+          ),
+          h('span', {
+            key: 'label',
+            attrs: { class: SV_CLASS.optionLabel },
+            children: [resolveLocalizedText(column.label, input.locale)],
+          }),
+        ],
+      });
+    });
+    return h('fieldset', {
+      key: `row-${rowIndex}-${row.value}`,
+      attrs: { class: SV_CLASS.gridRow, [SV_ATTR.row]: row.value },
+      children: [
+        h('legend', {
+          key: 'legend',
+          attrs: { class: SV_CLASS.gridRowLabel },
+          children: [rowLabel],
+        }),
+        h('div', {
+          key: 'row-options',
+          attrs: { class: SV_CLASS.gridOptions },
+          children: optionNodes,
+        }),
+      ],
+    });
+  });
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h(headingTag, {
+        key: 'title',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.gridTitle}`, id: titleId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('div', {
+        key: 'grid',
+        attrs: {
+          class: SV_CLASS.grid,
+          role: 'group',
+          'aria-labelledby': titleId,
+        },
+        children: rowNodes,
+      }),
+    ]),
+  });
 }
 
 function primaryControlId(
@@ -393,13 +948,14 @@ function primaryControlId(
   }
 }
 
-function errorTargetId(
-  def: SurveyDefinition,
-  question: Question,
-  issue: Issue,
-  optionOrder?: (questionId: string) => string[],
-): string | null {
-  if (issue.path.endsWith('.other')) return otherInputId(def, question.id);
+function errorTargetId(input: RenderInput, question: Question, issue: Issue): string | null {
+  if (issue.path.endsWith('.other')) {
+    const base = answerAt(input.state.answers, question.id);
+    if (isOtherEnabled(question) && selectsOther(question, base)) {
+      return otherInputId(input.def, question.id);
+    }
+    return primaryControlId(input.def, question, input.optionOrder);
+  }
   if (question.type === 'grid') {
     const prefix = `/answers/${question.id}/`;
     if (issue.path.startsWith(prefix)) {
@@ -407,11 +963,11 @@ function errorTargetId(
       const slash = remainder.indexOf('/');
       const rowKey = slash === -1 ? remainder : remainder.slice(0, slash);
       if (question.rows.some((row) => row.value === rowKey)) {
-        return gridInputId(def, question.id, rowKey, 0);
+        return gridInputId(input.def, question.id, rowKey, 0);
       }
     }
   }
-  return primaryControlId(def, question, optionOrder);
+  return primaryControlId(input.def, question, input.optionOrder);
 }
 
 type ErrorGroup = { targetId: string; title: string; messages: string[] };
@@ -424,7 +980,7 @@ function errorGroups(input: RenderInput, questionMap: Map<string, Question>): Er
     if (!question || !issues || issues.length === 0) continue;
     const title = resolveLocalizedText(question.title, input.locale);
     for (const issue of issues) {
-      const targetId = errorTargetId(input.def, question, issue, input.optionOrder);
+      const targetId = errorTargetId(input, question, issue);
       if (targetId === null) continue;
       const message = errorMessage(issue);
       const existing = groups.get(targetId);
@@ -438,20 +994,50 @@ function errorGroups(input: RenderInput, questionMap: Map<string, Question>): Er
   return [...groups.values()];
 }
 
-function renderErrorSummary(input: RenderInput, questionMap: Map<string, Question>): string {
+function renderErrorSummary(input: RenderInput, questionMap: Map<string, Question>): VNode | null {
   const groups = errorGroups(input, questionMap);
-  if (groups.length === 0) return '';
+  if (groups.length === 0) return null;
   const titleId = `${surveyPrefix(input.def)}-error-summary-title`;
-  const items = groups
-    .map(
-      (group) =>
-        `<li><a class="${SV_CLASS.errorSummaryLink}" href="#${group.targetId}">${escapeHtml(`${group.title}: ${group.messages.join(' ')}`)}</a></li>`,
-    )
-    .join('');
-  return `<div class="${SV_CLASS.errorSummary}" role="alert" tabindex="-1" ${SV_ATTR.errorSummary} aria-labelledby="${titleId}"><h2 class="${SV_CLASS.errorSummaryTitle}" id="${titleId}">There is a problem</h2><ul class="${SV_CLASS.errorSummaryList}">${items}</ul></div>`;
+  const items: VNode[] = groups.map((group) =>
+    h('li', {
+      key: `summary-${group.targetId}`,
+      children: [
+        h('a', {
+          key: 'link',
+          attrs: {
+            class: SV_CLASS.errorSummaryLink,
+            href: `#${group.targetId}`,
+          },
+          children: [`${group.title}: ${group.messages.join(' ')}`],
+        }),
+      ],
+    }),
+  );
+  return h('div', {
+    key: 'error-summary',
+    attrs: {
+      class: SV_CLASS.errorSummary,
+      role: 'alert',
+      tabindex: '-1',
+      [SV_ATTR.errorSummary]: '',
+      'aria-labelledby': titleId,
+    },
+    children: [
+      h('h2', {
+        key: 'title',
+        attrs: { class: SV_CLASS.errorSummaryTitle, id: titleId },
+        children: ['There is a problem'],
+      }),
+      h('ul', {
+        key: 'list',
+        attrs: { class: SV_CLASS.errorSummaryList },
+        children: items,
+      }),
+    ],
+  });
 }
 
-function renderQuestion(input: RenderInput, question: Question): string {
+function renderQuestion(input: RenderInput, question: Question, headingTag: HeadingTag): VNode {
   switch (question.type) {
     case 'single':
       return renderSingle(input, question);
@@ -464,11 +1050,13 @@ function renderQuestion(input: RenderInput, question: Question): string {
     case 'longtext':
       return renderLongtext(input, question);
     case 'info':
-      return renderInfo(input, question);
+      return renderInfo(input, question, headingTag);
     case 'grid':
-      return renderGrid(input, question);
-    default:
-      return renderInfo(input, question as unknown as Extract<Question, { type: 'info' }>);
+      return renderGrid(input, question, headingTag);
+    default: {
+      const unknown = question as { type: string; id: string };
+      throw new Error(`surveysmith: unsupported question type "${unknown.type}" for question "${unknown.id}"`);
+    }
   }
 }
 
@@ -477,38 +1065,109 @@ function renderPage(
   questionMap: Map<string, Question>,
   sectionMap: Map<string, Section>,
   sectionByQuestion: Map<string, string>,
-): string {
+): VNode {
   const state = input.state;
-  const titles = state.page.sections
-    .map((sectionId) => {
-      const section = sectionMap.get(sectionId);
-      return section?.title === undefined ? '' : resolveLocalizedText(section.title, input.locale);
-    })
-    .filter((title) => title !== '');
-  const headingText = titles.length > 0 ? titles.join(' — ') : resolveLocalizedText(input.def.title, input.locale);
+  const multipleSections = state.page.sections.length > 1;
+  const firstSection = state.page.sections[0] === undefined ? undefined : sectionMap.get(state.page.sections[0]);
+  const firstTitle =
+    !multipleSections && firstSection?.title !== undefined
+      ? resolveLocalizedText(firstSection.title, input.locale)
+      : '';
+  const headingText = firstTitle !== '' ? firstTitle : resolveLocalizedText(input.def.title, input.locale);
   const headingId = `${surveyPrefix(input.def)}-page-heading`;
-  const heading = `<h2 class="${SV_CLASS.pageHeading}" id="${headingId}" ${SV_ATTR.pageHeading} tabindex="-1">${escapeHtml(headingText)}</h2>`;
   const summary = renderErrorSummary(input, questionMap);
-  const sectionsHtml = state.page.sections
-    .map((sectionId) => {
-      const section = sectionMap.get(sectionId);
-      const description =
-        section?.description === undefined ? '' : resolveLocalizedText(section.description, input.locale);
-      const questionsHtml = state.page.questions
-        .filter((questionId) => sectionByQuestion.get(questionId) === sectionId)
-        .map((questionId) => {
-          const question = questionMap.get(questionId);
-          return question ? renderQuestion(input, question) : '';
-        })
-        .join('');
-      return `<section class="${SV_CLASS.section}" ${SV_ATTR.section}="${sectionId}">${description === '' ? '' : `<p class="${SV_CLASS.sectionDescription}">${escapeHtml(description)}</p>`}${questionsHtml}</section>`;
-    })
-    .join('');
-  const actions = `<div class="${SV_CLASS.actions}">${state.canGoBack ? `<button type="button" class="${SV_CLASS.button} ${SV_CLASS.buttonBack}" ${SV_ATTR.action}="back">Back</button>` : ''}<button type="submit" class="${SV_CLASS.button} ${state.isLastPage ? SV_CLASS.buttonSubmit : SV_CLASS.buttonNext}" ${SV_ATTR.action}="${state.isLastPage ? 'submit' : 'next'}">${state.isLastPage ? 'Submit' : 'Next'}</button></div>`;
-  return `<form class="${SV_CLASS.form}" novalidate><section class="${SV_CLASS.page}" ${SV_ATTR.page}="${state.progress.currentPage}">${summary}${heading}${sectionsHtml}${actions}</section></form>`;
+  const sectionNodes: VNode[] = state.page.sections.map((sectionId) => {
+    const section = sectionMap.get(sectionId);
+    const description =
+      section?.description === undefined ? '' : resolveLocalizedText(section.description, input.locale);
+    const sectionTitle =
+      multipleSections && section?.title !== undefined ? resolveLocalizedText(section.title, input.locale) : '';
+    const headingTag: HeadingTag = sectionTitle !== '' ? 'h4' : 'h3';
+    const questionNodes = state.page.questions
+      .filter((questionId) => sectionByQuestion.get(questionId) === sectionId)
+      .map((questionId) => {
+        const question = questionMap.get(questionId);
+        return question ? renderQuestion(input, question, headingTag) : null;
+      })
+      .filter((node): node is VNode => node !== null);
+    return h('section', {
+      key: `section-${sectionId}`,
+      attrs: { class: SV_CLASS.section, [SV_ATTR.section]: sectionId },
+      children: nonNullChildren([
+        description === ''
+          ? null
+          : h('p', {
+              key: 'description',
+              attrs: { class: SV_CLASS.sectionDescription },
+              children: [description],
+            }),
+        sectionTitle === ''
+          ? null
+          : h('h3', {
+              key: 'section-heading',
+              attrs: { class: SV_CLASS.sectionTitle },
+              children: [sectionTitle],
+            }),
+        ...questionNodes,
+      ]),
+    });
+  });
+  const actionChildren: VNode[] = [];
+  if (state.canGoBack) {
+    actionChildren.push(
+      h('button', {
+        key: 'back',
+        attrs: {
+          type: 'button',
+          class: `${SV_CLASS.button} ${SV_CLASS.buttonBack}`,
+          [SV_ATTR.action]: 'back',
+        },
+        children: ['Back'],
+      }),
+    );
+  }
+  actionChildren.push(
+    h('button', {
+      key: 'primary',
+      attrs: {
+        type: 'submit',
+        class: `${SV_CLASS.button} ${state.isLastPage ? SV_CLASS.buttonSubmit : SV_CLASS.buttonNext}`,
+        [SV_ATTR.action]: state.isLastPage ? 'submit' : 'next',
+      },
+      children: [state.isLastPage ? 'Submit' : 'Next'],
+    }),
+  );
+  const page = h('section', {
+    key: 'page',
+    attrs: { class: SV_CLASS.page, [SV_ATTR.page]: String(state.progress.currentPage) },
+    children: nonNullChildren([
+      summary,
+      h('h2', {
+        key: 'page-heading',
+        attrs: {
+          class: SV_CLASS.pageHeading,
+          id: headingId,
+          [SV_ATTR.pageHeading]: '',
+          tabindex: '-1',
+        },
+        children: [headingText],
+      }),
+      ...sectionNodes,
+      h('div', {
+        key: 'actions',
+        attrs: { class: SV_CLASS.actions },
+        children: actionChildren,
+      }),
+    ]),
+  });
+  return h('form', {
+    key: 'form',
+    attrs: { class: SV_CLASS.form, novalidate: '' },
+    children: [page],
+  });
 }
 
-function renderEnding(input: RenderInput): string {
+function renderEnding(input: RenderInput): VNode {
   const state = input.state;
   const outcome = state.status === 'screen-out' ? 'screen-out' : 'complete';
   const screen = input.def.endings?.[outcome];
@@ -519,26 +1178,76 @@ function renderEnding(input: RenderInput): string {
         : 'Thank you'
       : resolveLocalizedText(screen.title, input.locale);
   const description = screen?.description === undefined ? '' : resolveLocalizedText(screen.description, input.locale);
-  const errorHtml =
-    input.submitError === undefined || input.submitError === null || input.submitError === ''
-      ? ''
-      : `<div class="${SV_CLASS.errorSummary} ${SV_CLASS.submitError}" role="alert" tabindex="-1" ${SV_ATTR.errorSummary}><p class="${SV_CLASS.errorMessage}">${escapeHtml(input.submitError)}</p><button type="button" class="${SV_CLASS.button} ${SV_CLASS.buttonSubmit}" ${SV_ATTR.action}="retry">Try again</button></div>`;
-  const statusHtml = input.submitting === true ? `<p class="${SV_CLASS.status}" role="status">Submitting…</p>` : '';
-  return `<div class="${SV_CLASS.ending}"${input.submitting === true ? ' aria-busy="true"' : ''}><h2 class="${SV_CLASS.pageHeading} ${SV_CLASS.endingTitle}" ${SV_ATTR.pageHeading} tabindex="-1">${escapeHtml(title)}</h2>${description === '' ? '' : `<p class="${SV_CLASS.endingDescription}">${escapeHtml(description)}</p>`}${statusHtml}${errorHtml}</div>`;
-}
-
-function rejectedKeyCount(rejected: Issue[] | undefined): number {
-  if (!rejected || rejected.length === 0) return 0;
-  const keys = new Set<string>();
-  for (const issue of rejected) {
-    const rest = issue.path.startsWith('/prefill/') ? issue.path.slice('/prefill/'.length) : '';
-    const slash = rest.indexOf('/');
-    keys.add(slash === -1 ? rest : rest.slice(0, slash));
+  const children: VNode[] = [
+    h('h2', {
+      key: 'ending-heading',
+      attrs: {
+        class: `${SV_CLASS.pageHeading} ${SV_CLASS.endingTitle}`,
+        [SV_ATTR.pageHeading]: '',
+        tabindex: '-1',
+      },
+      children: [title],
+    }),
+  ];
+  if (description !== '') {
+    children.push(
+      h('p', {
+        key: 'ending-description',
+        attrs: { class: SV_CLASS.endingDescription },
+        children: [description],
+      }),
+    );
   }
-  return keys.size;
+  if (input.submitting === true) {
+    children.push(
+      h('p', {
+        key: 'status',
+        attrs: { class: SV_CLASS.status, role: 'status' },
+        children: ['Submitting…'],
+      }),
+    );
+  }
+  if (input.submitError !== undefined && input.submitError !== null && input.submitError !== '') {
+    children.push(
+      h('div', {
+        key: 'submit-error',
+        attrs: {
+          class: `${SV_CLASS.errorSummary} ${SV_CLASS.submitError}`,
+          role: 'alert',
+          tabindex: '-1',
+          [SV_ATTR.errorSummary]: '',
+        },
+        children: [
+          h('p', {
+            key: 'message',
+            attrs: { class: SV_CLASS.errorMessage },
+            children: [input.submitError],
+          }),
+          h('button', {
+            key: 'retry',
+            attrs: {
+              type: 'button',
+              class: `${SV_CLASS.button} ${SV_CLASS.buttonSubmit}`,
+              [SV_ATTR.action]: 'retry',
+            },
+            children: ['Try again'],
+          }),
+        ],
+      }),
+    );
+  }
+  return h('div', {
+    key: 'ending',
+    attrs: {
+      class: SV_CLASS.ending,
+      'aria-busy': input.submitting === true ? 'true' : undefined,
+    },
+    children,
+  });
 }
 
-export function renderSurvey(input: RenderInput): string {
+export function renderSurvey(input: RenderInput): VNode {
+  assertRenderable(input.def);
   const state = input.state;
   const questionMap = new Map<string, Question>();
   const sectionMap = new Map<string, Section>();
@@ -550,29 +1259,78 @@ export function renderSurvey(input: RenderInput): string {
       if (!sectionByQuestion.has(question.id)) sectionByQuestion.set(question.id, section.id);
     }
   }
-  const preserved = Object.keys(input.prefilled ?? {}).length;
-  const rejectedCount = rejectedKeyCount(input.rejected);
+  const prefilledCount = Object.keys(input.prefilled ?? {}).length;
+  const rejectedCount = input.rejectedCount ?? 0;
   const title = resolveLocalizedText(input.def.title, input.locale);
   const description =
     input.def.description === undefined ? '' : resolveLocalizedText(input.def.description, input.locale);
-  const notices = [
-    preserved > 0
-      ? `<p class="${SV_CLASS.notice} ${SV_CLASS.prefillNotice}" role="status" ${SV_ATTR.notice}="prefilled">${preserved} answers were prefilled, please review</p>`
-      : '',
-    rejectedCount > 0
-      ? `<p class="${SV_CLASS.notice} ${SV_CLASS.prefillRejected}" role="status" ${SV_ATTR.notice}="prefill-rejected">${rejectedCount} prefilled ${rejectedCount === 1 ? 'answer was' : 'answers were'} invalid and ignored.</p>`
-      : '',
-  ]
-    .filter((notice) => notice !== '')
-    .join('');
+  const header = h('header', {
+    key: 'header',
+    attrs: { class: SV_CLASS.header },
+    children: nonNullChildren([
+      h('h1', { key: 'title', attrs: { class: SV_CLASS.title }, children: [title] }),
+      description === ''
+        ? null
+        : h('p', {
+            key: 'description',
+            attrs: { class: SV_CLASS.description },
+            children: [description],
+          }),
+    ]),
+  });
+  const notices: VNode[] = [];
+  if (prefilledCount > 0) {
+    notices.push(
+      h('p', {
+        key: 'prefill-notice',
+        attrs: {
+          class: `${SV_CLASS.notice} ${SV_CLASS.prefillNotice}`,
+          role: 'status',
+          [SV_ATTR.notice]: 'prefilled',
+        },
+        children: [`${prefilledCount} answers were prefilled, please review`],
+      }),
+    );
+  }
+  if (rejectedCount > 0) {
+    notices.push(
+      h('p', {
+        key: 'prefill-rejected',
+        attrs: {
+          class: `${SV_CLASS.notice} ${SV_CLASS.prefillRejected}`,
+          role: 'status',
+          [SV_ATTR.notice]: 'prefill-rejected',
+        },
+        children: [
+          `${rejectedCount} prefilled ${rejectedCount === 1 ? 'answer was' : 'answers were'} invalid and ignored.`,
+        ],
+      }),
+    );
+  }
   const progress =
     state.status === 'in-progress' && state.progress.totalPages > 0
-      ? `<p class="${SV_CLASS.progress}" ${SV_ATTR.progress}>${escapeHtml(progressText(state.progress))}</p>`
-      : '';
+      ? h('p', {
+          key: 'progress',
+          attrs: {
+            class: SV_CLASS.progress,
+            role: 'status',
+            [SV_ATTR.progress]: '',
+          },
+          children: [progressText(state.progress)],
+        })
+      : null;
   const body =
     state.status === 'in-progress'
       ? renderPage(input, questionMap, sectionMap, sectionByQuestion)
       : renderEnding(input);
   const className = input.unstyled === true ? `${SV_CLASS.root} ${SV_CLASS.unstyled}` : SV_CLASS.root;
-  return `<div class="${className}" ${SV_ATTR.id}="${escapeHtml(input.def.id)}" ${SV_ATTR.state}="${state.status}"><header class="${SV_CLASS.header}"><h1 class="${SV_CLASS.title}">${escapeHtml(title)}</h1>${description === '' ? '' : `<p class="${SV_CLASS.description}">${escapeHtml(description)}</p>`}</header>${notices}${progress}${body}</div>`;
+  return h('div', {
+    key: 'root',
+    attrs: {
+      class: className,
+      [SV_ATTR.id]: input.def.id,
+      [SV_ATTR.state]: state.status,
+    },
+    children: nonNullChildren([header, ...notices, progress, body]),
+  });
 }

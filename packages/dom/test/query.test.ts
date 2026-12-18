@@ -22,6 +22,7 @@ describe('hidden fields from the query string', () => {
     expect(readHiddenFields(def, '')).toEqual({});
     expect(readHiddenFields(def, 'src=email')).toEqual({ src: 'email' });
     expect(readHiddenFields(def, '?src=bogus&src=email')).toEqual({ src: 'email' });
+    expect(readHiddenFields(def, '?src=web&src=email')).toEqual({ src: 'web' });
   });
 
   test('merges page-supplied hidden values over query values and sanitizes both', () => {

@@ -1,10 +1,26 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Issue, State, SurveyDefinition } from '@surveysmith/core';
+import type { State, SurveyDefinition } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../src/contract';
 import { focusIntent, pageSignature } from '../src/focus';
-import { errorMessage, progressText, renderSurvey, resolveLocalizedText } from '../src/render';
+import { assertRenderable, errorMessage, progressText, renderSurvey, resolveLocalizedText } from '../src/render';
+import { matchChildren } from '../src/vdom';
+import type { VNode } from '../src/vdom';
+import {
+  attr,
+  byClass,
+  byId,
+  byKey,
+  byTag,
+  elementChildren,
+  findAll,
+  find,
+  hasAttr,
+  hasClass,
+  props,
+  textOf,
+} from './tree';
 
 function fullDef(): SurveyDefinition {
   return {
@@ -101,7 +117,7 @@ const order = (id: string): string[] => {
   return [];
 };
 
-function render(overrides: Partial<Parameters<typeof renderSurvey>[0]> = {}): string {
+function render(overrides: Partial<Parameters<typeof renderSurvey>[0]> = {}): VNode {
   const def = overrides.def ?? fullDef();
   return renderSurvey({
     def,
@@ -109,6 +125,16 @@ function render(overrides: Partial<Parameters<typeof renderSurvey>[0]> = {}): st
     optionOrder: order,
     ...overrides,
   });
+}
+
+function questionNode(tree: VNode, id: string): VNode {
+  const node = find(tree, (candidate) => attr(candidate, SV_ATTR.id) === id && hasAttr(candidate, SV_ATTR.type));
+  if (!node) throw new Error(`missing question ${id}`);
+  return node;
+}
+
+function labelsIn(node: VNode): VNode[] {
+  return findAll(node, (candidate) => candidate.tag === 'label' && hasAttr(candidate, SV_ATTR.value));
 }
 
 describe('markup contract snapshot', () => {
@@ -160,7 +186,6 @@ describe('markup contract snapshot', () => {
       error: 'sv-error',
       errorMessage: 'sv-error-message',
       prefilledNote: 'sv-prefilled-note',
-      badge: 'sv-badge',
       actions: 'sv-actions',
       button: 'sv-button',
       buttonNext: 'sv-button-next',
@@ -190,10 +215,14 @@ describe('markup contract snapshot', () => {
       otherInput: 'data-sv-other-input',
       action: 'data-sv-action',
     });
+    for (const key of Object.keys(SV_CLASS)) {
+      const className = SV_CLASS[key as keyof typeof SV_CLASS];
+      expect(className.startsWith('sv-')).toBe(true);
+    }
   });
 
   test('root, header, progress, form and actions markup', () => {
-    const html = render({
+    const tree = render({
       state: stateFor(['role'], {
         progress: { currentPage: 1, totalPages: 2, answered: 1, total: 3 },
         canGoBack: true,
@@ -201,148 +230,205 @@ describe('markup contract snapshot', () => {
         answers: { role: 'a' },
       }),
     });
-    expect(html).toContain('<div class="sv-root" data-sv-id="dom-test" data-sv-state="in-progress">');
-    expect(html).toContain('<h1 class="sv-title">DOM Test</h1>');
-    expect(html).toContain('<p class="sv-description">Test survey</p>');
-    expect(html).toContain('<p class="sv-progress" data-sv-progress>Page 1 of 2 · 1 of 3 answered</p>');
-    expect(html).toContain('<form class="sv-form" novalidate>');
-    expect(html).toContain('<section class="sv-page" data-sv-page="1">');
-    expect(html).toContain('<section class="sv-section" data-sv-section="s1">');
-    expect(html).toContain('<p class="sv-section-description">Section notes</p>');
-    expect(html).toContain(
-      '<h2 class="sv-page-heading" id="sv-dom-test-page-heading" data-sv-page-heading tabindex="-1">Section One</h2>',
-    );
-    expect(html).toContain(
-      '<button type="button" class="sv-button sv-button-back" data-sv-action="back">Back</button>',
-    );
-    expect(html).toContain(
-      '<button type="submit" class="sv-button sv-button-next" data-sv-action="next">Next</button>',
-    );
-    expect(html).not.toContain('sv-button-submit');
-    expect(html).not.toContain('sv-error-summary');
+    expect(attr(tree, 'class')).toBe('sv-root');
+    expect(attr(tree, SV_ATTR.id)).toBe('dom-test');
+    expect(attr(tree, SV_ATTR.state)).toBe('in-progress');
+    expect(attr(tree, 'lang')).toBeUndefined();
+    expect(textOf(byKey(tree, 'title') ?? tree)).toBe('DOM Test');
+    expect(textOf(byKey(tree, 'description') ?? tree)).toBe('Test survey');
+    const progress = byKey(tree, 'progress');
+    expect(progress).toBeDefined();
+    expect(attr(progress ?? tree, 'role')).toBe('status');
+    expect(attr(progress ?? tree, SV_ATTR.progress)).toBe('');
+    expect(textOf(progress ?? tree)).toBe('Page 1 of 2 · 1 of 3 answered');
+    const form = byTag(tree, 'form')[0] ?? tree;
+    expect(attr(form, 'class')).toBe('sv-form');
+    expect(hasAttr(form, 'novalidate')).toBe(true);
+    expect(attr(byKey(tree, 'page') ?? tree, SV_ATTR.page)).toBe('1');
+    const section = byKey(tree, 'section-s1') ?? tree;
+    expect(attr(section, SV_ATTR.section)).toBe('s1');
+    expect(textOf(byKey(section, 'description') ?? section)).toBe('Section notes');
+    const heading = byKey(tree, 'page-heading');
+    expect(heading).toBeDefined();
+    expect(heading?.tag).toBe('h2');
+    expect(attr(heading ?? tree, 'id')).toBe('sv-dom-test-page-heading');
+    expect(attr(heading ?? tree, SV_ATTR.pageHeading)).toBe('');
+    expect(attr(heading ?? tree, 'tabindex')).toBe('-1');
+    expect(textOf(heading ?? tree)).toBe('Section One');
+    const back = byKey(tree, 'back');
+    expect(back?.tag).toBe('button');
+    expect(attr(back ?? tree, SV_ATTR.action)).toBe('back');
+    expect(textOf(back ?? tree)).toBe('Back');
+    const primary = byKey(tree, 'primary');
+    expect(primary?.tag).toBe('button');
+    expect(attr(primary ?? tree, 'type')).toBe('submit');
+    expect(hasClass(primary ?? tree, SV_CLASS.buttonNext)).toBe(true);
+    expect(attr(primary ?? tree, SV_ATTR.action)).toBe('next');
+    expect(textOf(primary ?? tree)).toBe('Next');
+    expect(byKey(tree, 'error-summary')).toBeUndefined();
   });
 
   test('last page has a submit button and no back button when canGoBack is false', () => {
-    const html = render({ state: stateFor(['role'], { isLastPage: true, canGoBack: false }) });
-    expect(html).toContain(
-      '<button type="submit" class="sv-button sv-button-submit" data-sv-action="submit">Submit</button>',
-    );
-    expect(html).not.toContain('sv-button-back');
+    const tree = render({ state: stateFor(['role'], { isLastPage: true, canGoBack: false }) });
+    const primary = byKey(tree, 'primary');
+    expect(hasClass(primary ?? tree, SV_CLASS.buttonSubmit)).toBe(true);
+    expect(attr(primary ?? tree, SV_ATTR.action)).toBe('submit');
+    expect(textOf(primary ?? tree)).toBe('Submit');
+    expect(byKey(tree, 'back')).toBeUndefined();
   });
 });
 
 describe('question renderers', () => {
-  test('single renders radios in option order, required marker, description and Other', () => {
-    const html = render({
+  test('single renders radios in option order, required semantics, description and Other', () => {
+    const tree = render({
       state: stateFor(['role'], {
         answers: { role: 'other', 'role.other': 'Designer' },
       }),
     });
-    expect(html).toContain('<div class="sv-question" data-sv-id="role" data-sv-type="single" data-sv-state="normal">');
-    expect(html).toContain('<fieldset class="sv-fieldset" aria-describedby="sv-dom-test-role-description">');
-    expect(html).toContain(
-      '<legend class="sv-question-title sv-label">Role<span class="sv-required" aria-hidden="true"> *</span><span class="sv-visually-hidden"> (required)</span></legend>',
-    );
-    expect(html).toContain('<p class="sv-question-description" id="sv-dom-test-role-description">Pick a role</p>');
-    expect(html.indexOf('>Beta<')).toBeGreaterThan(-1);
-    expect(html.indexOf('>Beta<')).toBeLessThan(html.indexOf('>Alpha<'));
-    expect(html.indexOf('>Alpha<')).toBeLessThan(html.indexOf('>Other<'));
-    expect(html).toContain('id="sv-dom-test-role-opt-1" name="sv-dom-test-role" value="b" aria-required="true"');
-    expect(html).toContain('id="sv-dom-test-role-opt-0" name="sv-dom-test-role" value="a" aria-required="true"');
-    expect(html).toContain('id="sv-dom-test-role-other-option" name="sv-dom-test-role" value="other" checked');
-    expect(html).toContain('id="sv-dom-test-role-other" data-sv-other-input="role" value="Designer"');
-    expect(html).not.toContain('data-sv-other-for="role" hidden');
-    expect(html).not.toContain('id="sv-dom-test-role-other" data-sv-other-input="role" value="Designer" disabled');
+    const question = questionNode(tree, 'role');
+    expect(attr(question, 'class')).toBe('sv-question');
+    expect(attr(question, SV_ATTR.type)).toBe('single');
+    expect(attr(question, SV_ATTR.state)).toBe('normal');
+    const fieldset = byKey(question, 'fieldset') ?? question;
+    expect(attr(fieldset, 'aria-describedby')).toBeUndefined();
+    const legend = byKey(fieldset, 'legend') ?? question;
+    expect(textOf(legend)).toBe('Role * (required)');
+    expect(textOf(byId(question, 'sv-dom-test-role-description') ?? question)).toBe('Pick a role');
+    const labels = labelsIn(byKey(fieldset, 'options') ?? fieldset);
+    expect(labels.map((label) => attr(label, SV_ATTR.value))).toEqual(['b', 'a', 'other']);
+    expect(labels.map(textOf)).toEqual(['Beta', 'Alpha', 'Other']);
+    const inputB = byId(question, 'sv-dom-test-role-opt-1');
+    const inputA = byId(question, 'sv-dom-test-role-opt-0');
+    const otherOption = byId(question, 'sv-dom-test-role-other-option');
+    expect(inputB?.tag).toBe('input');
+    expect(attr(inputB ?? question, 'type')).toBe('radio');
+    expect(attr(inputB ?? question, 'name')).toBe('sv-dom-test-role');
+    expect(attr(inputB ?? question, 'value')).toBe('b');
+    expect(hasAttr(inputB ?? question, 'required')).toBe(true);
+    expect(attr(inputB ?? question, 'aria-required')).toBeUndefined();
+    expect(attr(inputB ?? question, 'aria-describedby')).toBe('sv-dom-test-role-description');
+    expect(props(inputB ?? question).checked).toBe(false);
+    expect(attr(inputA ?? question, 'value')).toBe('a');
+    expect(props(otherOption ?? question).checked).toBe(true);
+    expect(attr(otherOption ?? question, SV_ATTR.prefilled)).toBeUndefined();
+    const otherInput = byId(question, 'sv-dom-test-role-other');
+    expect(attr(otherInput ?? question, SV_ATTR.otherInput)).toBe('role');
+    expect(attr(otherInput ?? question, 'value')).toBe('Designer');
+    expect(props(otherInput ?? question).disabled).toBe(false);
+    expect(props(byKey(question, 'other-field') ?? question).hidden).toBe(false);
   });
 
   test('single hides and disables Other text until Other is selected', () => {
-    const html = render({ state: stateFor(['role'], { answers: { role: 'a' } }) });
-    expect(html).toContain('data-sv-other-for="role" hidden');
-    expect(html).toContain('data-sv-other-input="role" value="" disabled');
-    expect(html).toContain('value="a" checked');
+    const tree = render({ state: stateFor(['role'], { answers: { role: 'a' } }) });
+    const question = questionNode(tree, 'role');
+    expect(props(byKey(question, 'other-field') ?? question).hidden).toBe(true);
+    expect(props(byId(question, 'sv-dom-test-role-other') ?? question).disabled).toBe(true);
+    expect(props(byId(question, 'sv-dom-test-role-opt-0') ?? question).checked).toBe(true);
   });
 
   test('multi renders checkboxes in option order with exclusive option and Other', () => {
-    const html = render({
+    const tree = render({
       state: stateFor(['tools'], {
         answers: { tools: ['y', 'other'], 'tools.other': 'Custom' },
       }),
     });
-    expect(html).toContain('<div class="sv-question" data-sv-id="tools" data-sv-type="multi" data-sv-state="normal">');
-    expect(html.indexOf('>Y<')).toBeLessThan(html.indexOf('>X<'));
-    expect(html.indexOf('>X<')).toBeLessThan(html.indexOf('>None<'));
-    expect(html.indexOf('>None<')).toBeLessThan(html.indexOf('>Other<'));
-    expect(html).toContain('type="checkbox" id="sv-dom-test-tools-opt-1" name="sv-dom-test-tools" value="y" checked');
-    expect(html).toContain('type="checkbox" id="sv-dom-test-tools-opt-0" name="sv-dom-test-tools" value="x"');
-    expect(html).toContain('type="checkbox" id="sv-dom-test-tools-opt-2" name="sv-dom-test-tools" value="none"');
-    expect(html).toContain(
-      'type="checkbox" id="sv-dom-test-tools-other-option" name="sv-dom-test-tools" value="other" checked',
-    );
-    expect(html).toContain('data-sv-other-input="tools" value="Custom"');
+    const question = questionNode(tree, 'tools');
+    const labels = labelsIn(byKey(question, 'options') ?? question);
+    expect(labels.map((label) => attr(label, SV_ATTR.value))).toEqual(['y', 'x', 'none', 'other']);
+    expect(labels.map(textOf)).toEqual(['Y', 'X', 'None', 'Other']);
+    const checkboxY = byId(question, 'sv-dom-test-tools-opt-1');
+    const checkboxX = byId(question, 'sv-dom-test-tools-opt-0');
+    const checkboxNone = byId(question, 'sv-dom-test-tools-opt-2');
+    expect(attr(checkboxY ?? question, 'type')).toBe('checkbox');
+    expect(attr(checkboxY ?? question, 'name')).toBe('sv-dom-test-tools');
+    expect(hasAttr(checkboxY ?? question, 'required')).toBe(false);
+    expect(attr(checkboxY ?? question, 'aria-required')).toBeUndefined();
+    expect(props(checkboxY ?? question).checked).toBe(true);
+    expect(props(checkboxX ?? question).checked).toBe(false);
+    expect(attr(checkboxNone ?? question, 'value')).toBe('none');
+    expect(props(byId(question, 'sv-dom-test-tools-other-option') ?? question).checked).toBe(true);
+    expect(attr(byId(question, 'sv-dom-test-tools-other') ?? question, 'value')).toBe('Custom');
+    expect(textOf(byKey(question, 'legend') ?? question)).toBe('Tools * (required)');
   });
 
-  test('text and longtext render labeled native controls with escaping', () => {
-    const html = render({
+  test('text and longtext render labeled native controls with raw tree values', () => {
+    const tree = render({
       state: stateFor(['email', 'note'], {
         answers: { email: 'a@b.co', note: 'Line <b>& "quote"' },
       }),
     });
-    expect(html).toContain(
-      '<label class="sv-question-title sv-label" for="sv-dom-test-email-input">Email<span class="sv-required" aria-hidden="true"> *</span><span class="sv-visually-hidden"> (required)</span></label>',
-    );
-    expect(html).toContain(
-      '<input class="sv-text-input" type="email" id="sv-dom-test-email-input" name="sv-dom-test-email" value="a@b.co" aria-required="true">',
-    );
-    expect(html).toContain('<label class="sv-question-title sv-label" for="sv-dom-test-note-input">Note</label>');
-    expect(html).toContain(
-      '<textarea class="sv-textarea" id="sv-dom-test-note-input" name="sv-dom-test-note" rows="4" aria-describedby="sv-dom-test-note-description">Line &lt;b&gt;&amp; &quot;quote&quot;</textarea>',
-    );
-    expect(html).not.toContain('Line <b>');
+    const email = questionNode(tree, 'email');
+    expect(attr(byKey(email, 'label') ?? email, 'for')).toBe('sv-dom-test-email-input');
+    expect(textOf(byKey(email, 'label') ?? email)).toBe('Email * (required)');
+    const emailInput = byId(email, 'sv-dom-test-email-input');
+    expect(emailInput?.tag).toBe('input');
+    expect(attr(emailInput ?? email, 'type')).toBe('email');
+    expect(attr(emailInput ?? email, 'name')).toBe('sv-dom-test-email');
+    expect(attr(emailInput ?? email, 'value')).toBe('a@b.co');
+    expect(attr(emailInput ?? email, 'aria-required')).toBe('true');
+    expect(hasAttr(emailInput ?? email, 'required')).toBe(false);
+
+    const note = questionNode(tree, 'note');
+    expect(textOf(byKey(note, 'label') ?? note)).toBe('Note');
+    const textarea = byId(note, 'sv-dom-test-note-input');
+    expect(textarea?.tag).toBe('textarea');
+    expect(attr(textarea ?? note, 'aria-describedby')).toBe('sv-dom-test-note-description');
+    expect(props(textarea ?? note).value).toBe('Line <b>& "quote"');
+    expect(attr(textarea ?? note, 'value')).toBeUndefined();
+  });
+
+  test('textarea preserves a leading newline in its value property', () => {
+    const tree = render({
+      state: stateFor(['note'], { answers: { note: '\nhello' } }),
+    });
+    const textarea = byId(questionNode(tree, 'note'), 'sv-dom-test-note-input');
+    expect(props(textarea ?? tree).value).toBe('\nhello');
   });
 
   test('info renders title and description without form controls', () => {
-    const html = render({ state: stateFor(['intro']) });
-    expect(html).toContain(
-      '<div class="sv-question sv-info" data-sv-id="intro" data-sv-type="info" data-sv-state="normal">',
-    );
-    expect(html).toContain('<h3 class="sv-info-title sv-question-title">Intro</h3>');
-    expect(html).toContain('<p class="sv-question-description">Info text</p>');
-    expect(html).not.toContain('type="radio"');
-    expect(html).not.toContain('type="text"');
+    const tree = render({ state: stateFor(['intro']) });
+    const question = questionNode(tree, 'intro');
+    expect(attr(question, 'class')).toBe('sv-question sv-info');
+    expect(attr(question, SV_ATTR.type)).toBe('info');
+    expect(question.tag).toBe('div');
+    expect(textOf(byKey(question, 'title') ?? question)).toBe('Intro');
+    expect(textOf(byKey(question, 'description') ?? question)).toBe('Info text');
+    expect(byTag(question, 'input')).toEqual([]);
+    expect(byTag(question, 'textarea')).toEqual([]);
   });
 
   test('agree renders a five-point native radio scale plus naOption', () => {
-    const html = render({
-      state: stateFor(['scale'], { answers: { scale: 3 } }),
-    });
-    expect(html).toContain('class="sv-options sv-agree"');
-    for (let value = 1; value <= 5; value += 1) {
-      expect(html).toContain(`type="radio" id="sv-dom-test-scale-${value}" name="sv-dom-test-scale" value="${value}"`);
-    }
-    expect(html).toContain('id="sv-dom-test-scale-3" name="sv-dom-test-scale" value="3" checked');
-    expect(html).toContain(
-      '<span class="sv-agree-value" aria-hidden="true">3</span><span class="sv-option-label">Neutral</span>',
-    );
-    expect(html).toContain('type="radio" id="sv-dom-test-scale-na" name="sv-dom-test-scale" value="na"');
-    expect(html).toContain('<span class="sv-option-label">Not sure</span>');
+    const tree = render({ state: stateFor(['scale'], { answers: { scale: 3 } }) });
+    const question = questionNode(tree, 'scale');
+    expect(hasClass(byKey(question, 'options') ?? question, SV_CLASS.agree)).toBe(true);
+    const labels = labelsIn(byKey(question, 'options') ?? question);
+    expect(labels.map((label) => attr(label, SV_ATTR.value))).toEqual(['1', '2', '3', '4', '5', 'na']);
+    expect(labels.map(textOf)).toEqual([
+      '1Strongly disagree',
+      '2Disagree',
+      '3Neutral',
+      '4Agree',
+      '5Strongly agree',
+      'Not sure',
+    ]);
+    const radio3 = byId(question, 'sv-dom-test-scale-3');
+    expect(props(radio3 ?? question).checked).toBe(true);
+    expect(hasAttr(radio3 ?? question, 'required')).toBe(true);
+    expect(attr(radio3 ?? question, 'aria-required')).toBeUndefined();
+    expect(attr(byId(question, 'sv-dom-test-scale-na') ?? question, 'value')).toBe('na');
 
     const withoutNa = render({
       def: {
         ...fullDef(),
-        sections: [
-          {
-            id: 's1',
-            questions: [{ id: 'scale', type: 'agree', title: 'Scale' }],
-          },
-        ],
+        sections: [{ id: 's1', questions: [{ id: 'scale', type: 'agree', title: 'Scale' }] }],
       },
       state: stateFor(['scale']),
     });
-    expect(withoutNa).not.toContain('value="na"');
+    expect(byId(withoutNa, 'sv-dom-test-scale-na')).toBeUndefined();
   });
 
   test('grid renders one fieldset per row with legends, native inputs and no table roles', () => {
-    const html = render({
+    const tree = render({
       state: stateFor(['matrix'], {
         answers: { matrix: { r1: 'c2' } },
         errors: {
@@ -357,30 +443,37 @@ describe('question renderers', () => {
         },
       }),
     });
-    expect(html).toContain(
-      '<h3 class="sv-question-title sv-grid-title" id="sv-dom-test-matrix-title">Matrix<span class="sv-required" aria-hidden="true"> *</span><span class="sv-visually-hidden"> (required)</span></h3>',
-    );
-    expect(html).toContain('<p class="sv-question-description" id="sv-dom-test-matrix-description">Grid help</p>');
-    expect((html.match(/<fieldset class="sv-grid-row"/g) ?? []).length).toBe(2);
-    expect(html).toContain(
-      '<fieldset class="sv-grid-row" data-sv-row="r1"><legend class="sv-grid-row-label">Row one</legend>',
-    );
-    expect(html).toContain(
-      '<fieldset class="sv-grid-row" data-sv-row="r2"><legend class="sv-grid-row-label">Row two</legend>',
-    );
-    expect(html).toContain(
-      'type="radio" id="sv-dom-test-matrix-r1-col-1" name="sv-dom-test-matrix-r1" value="c2" checked',
-    );
-    expect(html).toContain('type="radio" id="sv-dom-test-matrix-r1-col-0" name="sv-dom-test-matrix-r1" value="c1"');
-    expect(html).toContain('type="radio" id="sv-dom-test-matrix-r2-col-0" name="sv-dom-test-matrix-r2" value="c1"');
-    expect(html).not.toContain('<table');
-    expect(html).not.toContain('role="table"');
-    expect(html).not.toContain('role="grid"');
-    expect(html).not.toContain('role="row"');
-    expect(html).not.toContain('role="cell"');
-    expect(html).not.toContain('role="columnheader"');
-    expect(html).not.toContain('aria-rowcount');
-    expect((html.match(/id="sv-dom-test-matrix-r1-col-0"/g) ?? []).length).toBe(1);
+    const question = questionNode(tree, 'matrix');
+    expect(attr(question, 'class')).toBe('sv-question');
+    const titleId = 'sv-dom-test-matrix-title';
+    const title = byId(question, titleId);
+    expect(title?.tag).toBe('h3');
+    expect(textOf(title ?? question)).toBe('Matrix * (required)');
+    expect(textOf(byId(question, 'sv-dom-test-matrix-description') ?? question)).toBe('Grid help');
+    const rows = byClass(question, SV_CLASS.gridRow);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => attr(row, SV_ATTR.row))).toEqual(['r1', 'r2']);
+    expect(rows.map((row) => textOf(byKey(row, 'legend') ?? row))).toEqual(['Row one', 'Row two']);
+    expect(hasAttr(rows[0] ?? question, 'role')).toBe(false);
+    const grid = byKey(question, 'grid');
+    expect(grid?.tag).toBe('div');
+    expect(hasClass(grid ?? question, SV_CLASS.grid)).toBe(true);
+    expect(hasClass(question, SV_CLASS.grid)).toBe(false);
+    expect(attr(grid ?? question, 'role')).toBe('group');
+    expect(attr(grid ?? question, 'aria-labelledby')).toBe(titleId);
+    const radioC2 = byId(question, 'sv-dom-test-matrix-r1-col-1');
+    expect(attr(radioC2 ?? question, 'type')).toBe('radio');
+    expect(attr(radioC2 ?? question, 'name')).toBe('sv-dom-test-matrix-r1');
+    expect(hasAttr(radioC2 ?? question, 'required')).toBe(true);
+    expect(props(radioC2 ?? question).checked).toBe(true);
+    expect(props(byId(question, 'sv-dom-test-matrix-r1-col-0') ?? question).checked).toBe(false);
+    expect(attr(byId(question, 'sv-dom-test-matrix-r1-col-0') ?? question, 'aria-invalid')).toBeUndefined();
+    expect(attr(byId(question, 'sv-dom-test-matrix-r2-col-0') ?? question, 'aria-invalid')).toBe('true');
+    expect(byTag(question, 'table')).toEqual([]);
+    for (const node of findAll(question, () => true)) {
+      expect(['table', 'grid', 'row', 'cell', 'columnheader']).not.toContain(attr(node, 'role'));
+    }
+    expect(findAll(question, (node) => attr(node, 'aria-rowcount') !== undefined)).toEqual([]);
   });
 
   test('multi grid uses native checkboxes and checked row arrays', () => {
@@ -388,83 +481,106 @@ describe('question renderers', () => {
     const grid = def.sections[0]?.questions.find((question) => question.id === 'matrix');
     if (!grid || grid.type !== 'grid') throw new Error('missing grid');
     grid.mode = 'multi';
-    const html = render({
+    const tree = render({
       def,
       state: stateFor(['matrix'], { answers: { matrix: { r1: ['c1', 'c2'] } } }),
     });
-    expect(html).toContain(
-      'type="checkbox" id="sv-dom-test-matrix-r1-col-0" name="sv-dom-test-matrix-r1" value="c1" checked',
+    const question = questionNode(tree, 'matrix');
+    const checkboxC1 = byId(question, 'sv-dom-test-matrix-r1-col-0');
+    const checkboxC2 = byId(question, 'sv-dom-test-matrix-r1-col-1');
+    expect(attr(checkboxC1 ?? question, 'type')).toBe('checkbox');
+    expect(hasAttr(checkboxC1 ?? question, 'required')).toBe(false);
+    expect(attr(checkboxC1 ?? question, 'aria-required')).toBeUndefined();
+    expect(props(checkboxC1 ?? question).checked).toBe(true);
+    expect(props(checkboxC2 ?? question).checked).toBe(true);
+    expect(byTag(question, 'input').every((node) => attr(node, 'type') === 'checkbox')).toBe(true);
+  });
+
+  test('a definition with an unsupported question type fails loudly', () => {
+    const def = fullDef();
+    def.sections[0]?.questions.push({
+      id: 'pick_dropdown',
+      type: 'dropdown',
+      title: 'Pick from list',
+      options: [{ value: 'a', label: 'A' }],
+    });
+    expect(() => assertRenderable(def)).toThrow(
+      'surveysmith: unsupported question type "dropdown" for question "pick_dropdown"',
     );
-    expect(html).toContain(
-      'type="checkbox" id="sv-dom-test-matrix-r1-col-1" name="sv-dom-test-matrix-r1" value="c2" checked',
+    expect(() => render({ def, state: stateFor(['pick_dropdown']) })).toThrow(
+      'surveysmith: unsupported question type "dropdown" for question "pick_dropdown"',
     );
-    expect(html).not.toContain('type="radio"');
   });
 });
 
-describe('prefill and rejected notices', () => {
-  const rejected: Issue[] = [
-    { code: 'submission/option-not-in-list', severity: 'error', path: '/prefill/role/a', message: 'Options' },
-    { code: 'submission/unknown-id', severity: 'error', path: '/prefill/ghost', message: 'Question' },
-  ];
-
-  test('marks prefilled fields and shows prefill and rejected notices with counts', () => {
-    const html = render({
+describe('prefill marks and notices', () => {
+  test('marks only live prefilled values and shows accepted and rejected notices', () => {
+    const tree = render({
       state: stateFor(['role', 'email'], {
         answers: { role: 'other', 'role.other': 'Designer', email: 'a@b.co' },
       }),
       prefilled: { role: 'other', 'role.other': 'Designer', email: 'a@b.co' },
-      rejected,
+      rejectedCount: 2,
     });
-    expect(html).toContain(
-      '<p class="sv-notice sv-prefill-notice" role="status" data-sv-notice="prefilled">3 answers were prefilled, please review</p>',
+    expect(textOf(byKey(tree, 'prefill-notice') ?? tree)).toBe('3 answers were prefilled, please review');
+    expect(textOf(byKey(tree, 'prefill-rejected') ?? tree)).toBe('2 prefilled answers were invalid and ignored.');
+    const role = questionNode(tree, 'role');
+    expect(attr(role, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(questionNode(tree, 'role'), 'sv-dom-test-role-other-option') ?? tree, SV_ATTR.prefilled)).toBe(
+      'true',
     );
-    expect(html).toContain(
-      '<p class="sv-notice sv-prefill-rejected" role="status" data-sv-notice="prefill-rejected">2 prefilled answers were invalid and ignored.</p>',
+    expect(attr(byId(role, 'sv-dom-test-role-opt-0') ?? tree, SV_ATTR.prefilled)).toBeUndefined();
+    expect(attr(byId(role, 'sv-dom-test-role-opt-1') ?? tree, SV_ATTR.prefilled)).toBeUndefined();
+    const otherInput = byId(role, 'sv-dom-test-role-other');
+    expect(attr(otherInput ?? tree, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(otherInput ?? tree, 'aria-describedby')).toContain('sv-dom-test-role-prefilled');
+    expect(textOf(byId(role, 'sv-dom-test-role-prefilled') ?? role)).toBe('Prefilled — please review');
+    const email = questionNode(tree, 'email');
+    expect(attr(email, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(email, 'sv-dom-test-email-input') ?? tree, SV_ATTR.prefilled)).toBe('true');
+    expect(attr(byId(email, 'sv-dom-test-email-input') ?? tree, 'aria-describedby')).toBe(
+      'sv-dom-test-email-prefilled',
     );
-    expect(html).toContain(
-      '<div class="sv-question" data-sv-id="role" data-sv-type="single" data-sv-state="normal" data-sv-prefilled="true">',
-    );
-    expect(html).toContain(
-      '<p class="sv-prefilled-note" id="sv-dom-test-role-prefilled">Prefilled — please review</p>',
-    );
-    expect(html).toContain(
-      'id="sv-dom-test-role-other-option" name="sv-dom-test-role" value="other" checked aria-required="true" data-sv-prefilled="true" aria-describedby="sv-dom-test-role-description sv-dom-test-role-prefilled"',
-    );
-    expect(html).toContain(
-      'id="sv-dom-test-role-opt-0" name="sv-dom-test-role" value="a" aria-required="true" aria-describedby="sv-dom-test-role-description sv-dom-test-role-prefilled"',
-    );
-    expect(html).toContain(
-      'id="sv-dom-test-role-other" data-sv-other-input="role" value="Designer" data-sv-prefilled="true"',
-    );
-    expect(html).toContain(
-      '<div class="sv-question" data-sv-id="email" data-sv-type="text" data-sv-state="normal" data-sv-prefilled="true">',
-    );
-    expect(html).toContain(
-      'value="a@b.co" aria-required="true" data-sv-prefilled="true" aria-describedby="sv-dom-test-email-prefilled"',
-    );
+  });
+
+  test('clears a prefilled mark once the respondent changes that answer', () => {
+    const tree = render({
+      state: stateFor(['role', 'email'], {
+        answers: { role: 'b', email: 'a@b.co' },
+      }),
+      prefilled: { role: 'other', 'role.other': 'Designer', email: 'a@b.co' },
+    });
+    const role = questionNode(tree, 'role');
+    expect(attr(role, SV_ATTR.prefilled)).toBeUndefined();
+    expect(attr(byId(role, 'sv-dom-test-role-other-option') ?? tree, SV_ATTR.prefilled)).toBeUndefined();
+    expect(attr(byId(role, 'sv-dom-test-role-opt-0') ?? tree, SV_ATTR.prefilled)).toBeUndefined();
+    expect(byId(role, 'sv-dom-test-role-prefilled')).toBeUndefined();
+    const otherInput = byId(role, 'sv-dom-test-role-other');
+    expect(attr(otherInput ?? role, SV_ATTR.prefilled)).toBeUndefined();
+    expect(props(otherInput ?? role).disabled).toBe(true);
+    const email = questionNode(tree, 'email');
+    expect(attr(email, SV_ATTR.prefilled)).toBe('true');
+    expect(textOf(byKey(tree, 'prefill-notice') ?? tree)).toBe('3 answers were prefilled, please review');
   });
 
   test('uses singular wording for one rejected prefill answer and omits empty notices', () => {
     const one = render({
       state: stateFor(['role']),
       prefilled: {},
-      rejected: [
-        { code: 'submission/prefill-invalid', severity: 'error', path: '/prefill', message: 'prefill-invalid' },
-      ],
+      rejectedCount: 1,
     });
-    expect(one).toContain('1 prefilled answer was invalid and ignored.');
-    expect(one).not.toContain('sv-prefill-notice');
+    expect(textOf(byKey(one, 'prefill-rejected') ?? one)).toBe('1 prefilled answer was invalid and ignored.');
+    expect(byKey(one, 'prefill-notice')).toBeUndefined();
     const none = render({ state: stateFor(['role']) });
-    expect(none).not.toContain('sv-prefill-notice');
-    expect(none).not.toContain('sv-prefill-rejected');
-    expect(none).not.toContain('data-sv-prefilled');
+    expect(byKey(none, 'prefill-notice')).toBeUndefined();
+    expect(byKey(none, 'prefill-rejected')).toBeUndefined();
+    expect(findAll(none, (node) => hasAttr(node, SV_ATTR.prefilled))).toEqual([]);
   });
 });
 
 describe('errors', () => {
   test('renders an error summary at the top linking to each field with readable messages', () => {
-    const html = render({
+    const tree = render({
       state: stateFor(['role', 'email'], {
         errors: {
           role: [
@@ -487,32 +603,36 @@ describe('errors', () => {
         progress: { currentPage: 1, totalPages: 1, answered: 0, total: 2 },
       }),
     });
-    const summaryIndex = html.indexOf('<div class="sv-error-summary" role="alert" tabindex="-1" data-sv-error-summary');
-    const headingIndex = html.indexOf('data-sv-page-heading');
-    expect(summaryIndex).toBeGreaterThan(-1);
-    expect(summaryIndex).toBeLessThan(headingIndex);
-    expect(html).toContain('aria-labelledby="sv-dom-test-error-summary-title"');
-    expect(html).toContain(
-      '<h2 class="sv-error-summary-title" id="sv-dom-test-error-summary-title">There is a problem</h2>',
-    );
-    expect(html).toContain(
-      '<li><a class="sv-error-summary-link" href="#sv-dom-test-role-opt-1">Role: Answer this question.</a></li>',
-    );
-    expect(html).toContain(
-      '<li><a class="sv-error-summary-link" href="#sv-dom-test-email-input">Email: Enter a valid email address.</a></li>',
-    );
-    expect(html).toContain('<p class="sv-error" id="sv-dom-test-role-error">Answer this question.</p>');
-    expect(html).toContain('aria-invalid="true"');
-    expect(html).toContain('aria-describedby="sv-dom-test-role-description sv-dom-test-role-error"');
-    expect(html).toContain(
-      'id="sv-dom-test-email-input" name="sv-dom-test-email" value="" aria-invalid="true" aria-required="true" aria-describedby="sv-dom-test-email-error"',
-    );
+    const page = byKey(tree, 'page') ?? tree;
+    const pageKeys = elementChildren(page).map((node) => node.key);
+    expect(pageKeys.slice(0, 2)).toEqual(['error-summary', 'page-heading']);
+    const summary = byKey(tree, 'error-summary');
+    expect(summary?.tag).toBe('div');
+    expect(attr(summary ?? tree, 'role')).toBe('alert');
+    expect(attr(summary ?? tree, 'tabindex')).toBe('-1');
+    expect(attr(summary ?? tree, SV_ATTR.errorSummary)).toBe('');
+    expect(attr(summary ?? tree, 'aria-labelledby')).toBe('sv-dom-test-error-summary-title');
+    expect(textOf(byKey(summary ?? tree, 'title') ?? tree)).toBe('There is a problem');
+    const links = findAll(summary ?? tree, (node) => node.tag === 'a');
+    expect(links.map((link) => attr(link, 'href'))).toEqual(['#sv-dom-test-role-opt-1', '#sv-dom-test-email-input']);
+    expect(links.map(textOf)).toEqual(['Role: Answer this question.', 'Email: Enter a valid email address.']);
+    const role = questionNode(tree, 'role');
+    expect(textOf(byId(role, 'sv-dom-test-role-error') ?? role)).toBe('Answer this question.');
+    const optionB = byId(role, 'sv-dom-test-role-opt-1');
+    expect(attr(optionB ?? role, 'aria-invalid')).toBe('true');
+    expect(attr(optionB ?? role, 'aria-describedby')).toBe('sv-dom-test-role-description sv-dom-test-role-error');
+    expect(attr(byKey(role, 'fieldset') ?? role, 'aria-describedby')).toBeUndefined();
+    expect(attr(byKey(role, 'legend') ?? role, 'aria-describedby')).toBeUndefined();
+    const emailInput = byId(questionNode(tree, 'email'), 'sv-dom-test-email-input');
+    expect(attr(emailInput ?? tree, 'aria-invalid')).toBe('true');
+    expect(attr(emailInput ?? tree, 'aria-describedby')).toBe('sv-dom-test-email-error');
+    expect(attr(emailInput ?? tree, 'aria-required')).toBe('true');
   });
 
-  test('error summary targets Other text and grid rows specifically', () => {
-    const html = render({
+  test('error summary targets Other text only when Other is selected, and grid rows specifically', () => {
+    const selected = render({
       state: stateFor(['role', 'matrix'], {
-        answers: { role: 'other' },
+        answers: { role: 'other', matrix: { r1: 'c1' } },
         errors: {
           role: [
             {
@@ -533,47 +653,72 @@ describe('errors', () => {
         },
       }),
     });
-    expect(html).toContain('href="#sv-dom-test-role-other"');
-    expect(html).toContain('Role: Enter text for Other.');
-    expect(html).toContain('href="#sv-dom-test-matrix-r2-col-0"');
-    expect(html).toContain('Matrix: Choose one of the available options.');
+    const links = findAll(selected, (node) => node.tag === 'a' && hasClass(node, SV_CLASS.errorSummaryLink));
+    expect(links.map((link) => attr(link, 'href'))).toEqual([
+      '#sv-dom-test-role-other',
+      '#sv-dom-test-matrix-r2-col-0',
+    ]);
+    expect(links.map(textOf)).toEqual(['Role: Enter text for Other.', 'Matrix: Choose one of the available options.']);
+    const matrix = questionNode(selected, 'matrix');
+    expect(attr(byId(matrix, 'sv-dom-test-matrix-r1-col-0') ?? matrix, 'aria-invalid')).toBeUndefined();
+    expect(attr(byId(matrix, 'sv-dom-test-matrix-r2-col-0') ?? matrix, 'aria-invalid')).toBe('true');
+    expect(attr(byId(matrix, 'sv-dom-test-matrix-r2-col-1') ?? matrix, 'aria-invalid')).toBe('true');
+    expect(attr(byId(questionNode(selected, 'role'), 'sv-dom-test-role-other') ?? selected, 'aria-invalid')).toBe(
+      'true',
+    );
+    expect(
+      attr(byId(questionNode(selected, 'role'), 'sv-dom-test-role-opt-0') ?? selected, 'aria-invalid'),
+    ).toBeUndefined();
+
+    const orphan = render({
+      state: stateFor(['role'], {
+        answers: { role: 'a' },
+        errors: {
+          role: [
+            {
+              code: 'submission/other-not-selected',
+              severity: 'error',
+              path: '/answers/role.other',
+              message: 'Clear role',
+            },
+          ],
+        },
+      }),
+    });
+    const orphanLink = find(orphan, (node) => node.tag === 'a' && hasClass(node, SV_CLASS.errorSummaryLink));
+    expect(attr(orphanLink ?? orphan, 'href')).toBe('#sv-dom-test-role-opt-1');
+    expect(attr(orphanLink ?? orphan, 'href')).not.toContain('other');
   });
 
-  test('error messages fall back to issue text and do not render when empty', () => {
+  test('error messages fall back to issue text and no summary renders without errors', () => {
     expect(errorMessage({ code: 'custom/code', severity: 'error', path: '/x', message: 'Custom issue' })).toBe(
       'Custom issue',
     );
     expect(errorMessage({ code: 'custom/code', severity: 'error', path: '/x', message: '' })).toBe(
       'Check this answer.',
     );
-    const html = render({ state: stateFor(['role']) });
-    expect(html).not.toContain('There is a problem');
-    expect(html).not.toContain('sv-error');
+    const tree = render({ state: stateFor(['role']) });
+    expect(byKey(tree, 'error-summary')).toBeUndefined();
+    expect(byClass(tree, SV_CLASS.error)).toEqual([]);
   });
 });
 
 describe('focus target logic', () => {
-  test('selects error summary, page heading or nothing from state changes', () => {
+  test('selects error summary, page turn heading or nothing', () => {
     const first = stateFor(['role']);
     expect(focusIntent(null, first)).toBeNull();
     expect(focusIntent(first, stateFor(['role'], { errors: { role: [] } }))).toBe('error-summary');
-    expect(focusIntent(first, stateFor(['email']))).toBe('page-heading');
     expect(focusIntent(first, stateFor(['role'], { answers: { role: 'a' } }))).toBeNull();
-    expect(focusIntent(first, stateFor(['role'], { status: 'complete' }))).toBe('page-heading');
+    expect(focusIntent(first, stateFor(['role', 'email']))).toBeNull();
     expect(
-      focusIntent(first, stateFor(['role'], { progress: { currentPage: 1, totalPages: 2, answered: 1, total: 2 } })),
-    ).toBeNull();
-    expect(
-      focusIntent(
-        stateFor(['role'], { progress: { currentPage: 1, totalPages: 2, answered: 0, total: 2 } }),
-        stateFor(['email'], { progress: { currentPage: 2, totalPages: 2, answered: 0, total: 2 } }),
-      ),
+      focusIntent(first, stateFor(['role'], { progress: { currentPage: 2, totalPages: 2, answered: 0, total: 2 } })),
     ).toBe('page-heading');
+    expect(focusIntent(first, stateFor(['role'], { status: 'complete' }))).toBe('page-heading');
     expect(pageSignature(first)).toContain('in-progress');
   });
 });
 
-describe('localization, escaping, progress and endings', () => {
+describe('localization, markup safety, progress and endings', () => {
   test('resolves localized text by locale, then en, then first key', () => {
     expect(resolveLocalizedText('Plain')).toBe('Plain');
     expect(resolveLocalizedText({ en: 'English', de: 'Deutsch' }, 'de')).toBe('Deutsch');
@@ -582,7 +727,7 @@ describe('localization, escaping, progress and endings', () => {
     expect(resolveLocalizedText(undefined)).toBe('');
   });
 
-  test('uses locale map on page output', () => {
+  test('uses locale map on page output and keeps root lang to the host page', () => {
     const def: SurveyDefinition = {
       schemaVersion: 1,
       id: 'i18n',
@@ -602,77 +747,173 @@ describe('localization, escaping, progress and endings', () => {
         },
       ],
     };
-    const html = render({
+    const tree = render({
       def,
       locale: 'de',
       state: stateFor(['pick'], { page: { sections: ['s'], questions: ['pick'] } }),
     });
-    expect(html).toContain('Deutscher Titel');
-    expect(html).toContain('Deutscher Abschnitt');
-    expect(html).toContain('Deutsche Frage');
-    expect(html).toContain('>Ja<');
+    expect(attr(tree, 'lang')).toBeUndefined();
+    expect(textOf(byKey(tree, 'title') ?? tree)).toBe('Deutscher Titel');
+    expect(textOf(byKey(tree, 'page-heading') ?? tree)).toBe('Deutscher Abschnitt');
+    expect(textOf(questionNode(tree, 'pick'))).toContain('Deutsche Frage');
+    expect(textOf(questionNode(tree, 'pick'))).toContain('Ja');
   });
 
-  test('escapes hostile definition text and answer values in markup and attributes', () => {
+  test('multi-section pages use per-section headings with sectionTitle', () => {
     const def: SurveyDefinition = {
       schemaVersion: 1,
-      id: 'escape',
-      title: '<script>alert(1)</script>',
-      description: 'A & B "quoted"',
+      id: 'multi-section',
+      title: 'Multi',
+      pagination: 'single-page',
       sections: [
         {
-          id: 's',
+          id: 'one',
+          title: 'First section',
+          questions: [
+            { id: 'info_one', type: 'info', title: 'Info one' },
+            { id: 'q_one', type: 'text', title: 'Question one' },
+          ],
+        },
+        {
+          id: 'two',
+          title: 'Second section',
+          questions: [{ id: 'q_two', type: 'text', title: 'Question two' }],
+        },
+      ],
+    };
+    const tree = render({
+      def,
+      state: stateFor(['info_one', 'q_one', 'q_two'], {
+        page: { sections: ['one', 'two'], questions: ['info_one', 'q_one', 'q_two'] },
+        progress: { currentPage: 1, totalPages: 1, answered: 0, total: 2 },
+      }),
+    });
+    expect(textOf(byKey(tree, 'page-heading') ?? tree)).toBe('Multi');
+    const sectionHeadings = findAll(tree, (node) => hasClass(node, SV_CLASS.sectionTitle));
+    expect(sectionHeadings.map((node) => [node.tag, textOf(node)])).toEqual([
+      ['h3', 'First section'],
+      ['h3', 'Second section'],
+    ]);
+    expect(elementChildren(questionNode(tree, 'info_one'))[0]?.tag).toBe('h4');
+    expect(elementChildren(questionNode(tree, 'q_two'))[0]?.tag).toBe('label');
+  });
+
+  test('hostile strings stay as data in tree text and attributes without injection', () => {
+    const hostileId = 'x"><img src=x onerror="window.__xss=true"><span x="';
+    const hostileSection = 's"><script>alert(1)</script>';
+    const hostileRow = 'r"><img src=x onerror=alert(1)>';
+    const hostileOption = 'v"<x>';
+    const hostileLabel = '<img onerror=alert(2)>';
+    const hostileText = '</textarea><script>alert(3)</script>';
+    const hostileError = '<b>bad</b>';
+    const hostileEnding = '<script>alert(4)</script>';
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: hostileId,
+      title: { en: '<script>title</script>' },
+      description: { en: 'A & B "quoted"' },
+      endings: { complete: { title: hostileEnding, description: hostileText } },
+      sections: [
+        {
+          id: hostileSection,
           questions: [
             {
               id: 'pick',
               type: 'single',
-              title: '<b>Title</b>',
-              options: [{ value: 'v"<x>', label: '<img onerror=alert(1)>' }],
+              title: hostileLabel,
+              description: hostileText,
+              options: [{ value: hostileOption, label: hostileLabel }],
+            },
+            {
+              id: 'scale',
+              type: 'agree',
+              title: 'Scale',
+              naOption: { label: hostileLabel },
+            },
+            {
+              id: 'grid',
+              type: 'grid',
+              title: 'Grid',
+              mode: 'single',
+              rows: [{ value: hostileRow, label: hostileLabel }],
+              columns: [{ value: hostileOption, label: hostileLabel }],
             },
             { id: 'note', type: 'longtext', title: 'Note' },
           ],
         },
       ],
     };
-    const html = render({
+    const tree = render({
       def,
-      state: stateFor(['pick', 'note'], {
-        page: { sections: ['s'], questions: ['pick', 'note'] },
-        answers: { pick: 'v"<x>', note: '</textarea><script>alert(2)</script>' },
-      }),
-      prefilled: { pick: 'v"<x>', note: '</textarea><script>alert(2)</script>' },
-      rejected: [
-        {
-          code: 'custom/x',
-          severity: 'error',
-          path: '/prefill/x',
-          message: '<b>bad</b>',
+      locale: 'en',
+      state: stateFor(['pick', 'scale', 'grid', 'note'], {
+        page: { sections: [hostileSection], questions: ['pick', 'scale', 'grid', 'note'] },
+        answers: {
+          pick: hostileOption,
+          grid: { [hostileRow]: hostileOption },
+          note: hostileText,
         },
-      ],
+        errors: {
+          pick: [
+            {
+              code: 'custom/code',
+              severity: 'error',
+              path: '/answers/pick',
+              message: hostileError,
+            },
+          ],
+        },
+      }),
+      prefilled: { note: hostileText },
     });
-    expect(html).not.toContain('<script>');
-    expect(html).not.toContain('<img');
-    expect(html).not.toContain('<b>');
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(html).toContain('A &amp; B &quot;quoted&quot;');
-    expect(html).toContain('value="v&quot;&lt;x&gt;"');
-    expect(html).toContain('&lt;/textarea&gt;&lt;script&gt;alert(2)&lt;/script&gt;');
-    expect(html).toContain('&lt;img onerror=alert(1)&gt;');
+    expect(findAll(tree, (node) => node.tag === 'img' || node.tag === 'script')).toEqual([]);
+    expect(attr(tree, SV_ATTR.id)).toBe(hostileId);
+    expect(textOf(byKey(tree, 'title') ?? tree)).toBe('<script>title</script>');
+    const pick = questionNode(tree, 'pick');
+    expect(attr(pick, SV_ATTR.id)).toBe('pick');
+    expect(textOf(byKey(pick, 'legend') ?? pick)).toContain(hostileLabel);
+    expect(textOf(byId(pick, `sv-${hostileId}-pick-description`) ?? pick)).toBe(hostileText);
+    const pickInput = find(pick, (node) => node.tag === 'input');
+    expect(attr(pickInput ?? pick, 'id')).toBe(`sv-${hostileId}-pick-opt-0`);
+    expect(attr(pickInput ?? pick, 'name')).toBe(`sv-${hostileId}-pick`);
+    expect(attr(pickInput ?? pick, 'value')).toBe(hostileOption);
+    expect(textOf(byId(pick, `sv-${hostileId}-pick-error`) ?? pick)).toBe(hostileError);
+    const grid = questionNode(tree, 'grid');
+    expect(attr(byClass(grid, SV_CLASS.gridRow)[0] ?? grid, SV_ATTR.row)).toBe(hostileRow);
+    const gridInput = find(grid, (node) => node.tag === 'input');
+    expect(attr(gridInput ?? grid, 'id')).toBe(`sv-${hostileId}-grid-${hostileRow}-col-0`);
+    expect(attr(gridInput ?? grid, 'name')).toBe(`sv-${hostileId}-grid-${hostileRow}`);
+    expect(attr(gridInput ?? grid, 'value')).toBe(hostileOption);
+    expect(textOf(byClass(grid, SV_CLASS.gridRowLabel)[0] ?? grid)).toBe(hostileLabel);
+    expect(textOf(byClass(grid, SV_CLASS.optionLabel)[0] ?? grid)).toBe(hostileLabel);
+    expect(textOf(questionNode(tree, 'scale'))).toContain(hostileLabel);
+    const note = questionNode(tree, 'note');
+    expect(props(byId(note, `sv-${hostileId}-note-input`) ?? note).value).toBe(hostileText);
+
+    const ending = render({
+      def,
+      state: stateFor([], { status: 'complete' }),
+      submitError: hostileError,
+    });
+    expect(textOf(byKey(ending, 'ending-heading') ?? ending)).toBe(hostileEnding);
+    expect(textOf(byKey(ending, 'ending-description') ?? ending)).toBe(hostileText);
+    expect(textOf(byKey(ending, 'submit-error') ?? ending)).toContain(hostileError);
+    expect(findAll(ending, (node) => node.tag === 'img' || node.tag === 'script')).toEqual([]);
   });
 
-  test('unstyled mode adds a hook class and progress text is stable', () => {
-    const html = render({ unstyled: true, state: stateFor(['role']) });
-    expect(html).toContain('<div class="sv-root sv-unstyled"');
+  test('unstyled mode adds a hook class and progress is a polite status region', () => {
+    const tree = render({ unstyled: true, state: stateFor(['role']) });
+    expect(attr(tree, 'class')).toBe('sv-root sv-unstyled');
     expect(progressText({ currentPage: 2, totalPages: 3, answered: 4, total: 10 })).toBe(
       'Page 2 of 3 · 4 of 10 answered',
     );
-    expect(
-      render({
-        state: stateFor(['role'], {
-          progress: { currentPage: 0, totalPages: 0, answered: 0, total: 0 },
-        }),
+    expect(attr(byKey(tree, 'progress') ?? tree, 'role')).toBe('status');
+    const noPages = render({
+      state: stateFor(['role'], {
+        progress: { currentPage: 0, totalPages: 0, answered: 0, total: 0 },
       }),
-    ).not.toContain('sv-progress');
+    });
+    expect(byKey(noPages, 'progress')).toBeUndefined();
   });
 
   test('ending screens use configured endings and fallback headings', () => {
@@ -682,20 +923,20 @@ describe('localization, escaping, progress and endings', () => {
       'screen-out': { title: 'Not eligible' },
     };
     const complete = render({ def, state: stateFor([], { status: 'complete' }) });
-    expect(complete).toContain('data-sv-state="complete"');
-    expect(complete).toContain(
-      '<h2 class="sv-page-heading sv-ending-title" data-sv-page-heading tabindex="-1">All done</h2>',
-    );
-    expect(complete).toContain('<p class="sv-ending-description">Saved.</p>');
-    expect(complete).not.toContain('<form');
+    expect(attr(complete, SV_ATTR.state)).toBe('complete');
+    expect(byKey(complete, 'ending-heading')?.tag).toBe('h2');
+    expect(textOf(byKey(complete, 'ending-heading') ?? complete)).toBe('All done');
+    expect(textOf(byKey(complete, 'ending-description') ?? complete)).toBe('Saved.');
+    expect(byTag(complete, 'form')).toEqual([]);
     const screenOut = render({ def, state: stateFor([], { status: 'screen-out' }) });
-    expect(screenOut).toContain('Not eligible');
-    expect(screenOut).not.toContain('All done');
+    expect(textOf(byKey(screenOut, 'ending-heading') ?? screenOut)).toBe('Not eligible');
 
     const fallbackDef = fullDef();
     delete fallbackDef.endings;
-    expect(render({ def: fallbackDef, state: stateFor([], { status: 'complete' }) })).toContain('Thank you');
-    expect(render({ def: fallbackDef, state: stateFor([], { status: 'screen-out' }) })).toContain('Survey ended');
+    const fallbackComplete = render({ def: fallbackDef, state: stateFor([], { status: 'complete' }) });
+    const fallbackScreenOut = render({ def: fallbackDef, state: stateFor([], { status: 'screen-out' }) });
+    expect(textOf(byKey(fallbackComplete, 'ending-heading') ?? fallbackComplete)).toBe('Thank you');
+    expect(textOf(byKey(fallbackScreenOut, 'ending-heading') ?? fallbackScreenOut)).toBe('Survey ended');
   });
 
   test('ending handles submitting, submit errors and retry', () => {
@@ -703,19 +944,49 @@ describe('localization, escaping, progress and endings', () => {
       state: stateFor([], { status: 'complete' }),
       submitting: true,
     });
-    expect(submitting).toContain('aria-busy="true"');
-    expect(submitting).toContain('<p class="sv-status" role="status">Submitting…</p>');
+    expect(attr(byKey(submitting, 'ending') ?? submitting, 'aria-busy')).toBe('true');
+    expect(textOf(byKey(submitting, 'status') ?? submitting)).toBe('Submitting…');
     const failed = render({
       state: stateFor([], { status: 'complete' }),
       submitError: 'Your answers could not be submitted. Please try again.',
     });
-    expect(failed).toContain('role="alert" tabindex="-1" data-sv-error-summary');
-    expect(failed).toContain(
-      '<button type="button" class="sv-button sv-button-submit" data-sv-action="retry">Try again</button>',
-    );
+    const errorBox = byKey(failed, 'submit-error');
+    expect(attr(errorBox ?? failed, 'role')).toBe('alert');
+    expect(attr(errorBox ?? failed, 'tabindex')).toBe('-1');
+    expect(attr(errorBox ?? failed, SV_ATTR.errorSummary)).toBe('');
+    const retry = byKey(errorBox ?? failed, 'retry');
+    expect(retry?.tag).toBe('button');
+    expect(attr(retry ?? failed, SV_ATTR.action)).toBe('retry');
+    expect(textOf(retry ?? failed)).toBe('Try again');
   });
 
-  test('styles.css exposes layers, variables, responsive stacking and media preferences', () => {
+  test('question and action keys are stable across answer, error and page-state changes', () => {
+    const before = render({ state: stateFor(['role', 'email']) });
+    const after = render({
+      state: stateFor(['role', 'email'], {
+        answers: { role: 'a', email: 'a@b.co' },
+        errors: {
+          role: [{ code: 'submission/missing-required', severity: 'error', path: '/answers/role', message: 'x' }],
+        },
+        isLastPage: false,
+        progress: { currentPage: 1, totalPages: 2, answered: 1, total: 2 },
+      }),
+    });
+    const beforePage = byKey(before, 'page') ?? before;
+    const afterPage = byKey(after, 'page') ?? after;
+    expect(matchChildren(beforePage.children ?? [], afterPage.children ?? [])).toEqual([-1, 0, 1, 2]);
+    const beforeRole = questionNode(before, 'role');
+    const afterRole = questionNode(after, 'role');
+    expect(byKey(beforeRole, 'fieldset')?.key).toBe('fieldset');
+    expect(byKey(afterRole, 'fieldset')?.key).toBe('fieldset');
+    const beforeInput = find(beforeRole, (node) => node.tag === 'input');
+    const afterInput = find(afterRole, (node) => node.tag === 'input');
+    expect(beforeInput?.key).toBe(afterInput?.key);
+    expect(byKey(before, 'primary')?.tag).toBe(byKey(after, 'primary')?.tag);
+    expect(byKey(before, 'primary')?.key).toBe('primary');
+  });
+
+  test('styles.css exposes layers, variables, grid flow layout and media preferences', () => {
     const css = readFileSync(join(import.meta.dir, '../src/styles.css'), 'utf8');
     expect(css).toContain('@layer sv.base, sv.theme;');
     expect(css).toContain('--sv-color-bg:');
@@ -730,6 +1001,12 @@ describe('localization, escaping, progress and endings', () => {
     expect(css).toContain('box-sizing: border-box');
     expect(css).toContain('min-block-size: var(--sv-touch-target)');
     expect(css).toContain('min-inline-size: var(--sv-control-size)');
+    expect(css).toContain('display: flow-root');
+    expect(css).toContain('float: inline-start');
+    expect(css).not.toContain('inset-inline-start');
+    expect(css).not.toContain('color: Mark');
+    expect(css).not.toContain('.sv-button:disabled');
+    expect(css).not.toContain('.sv-page-heading:focus');
     expect(css).not.toContain('@import');
     expect((css.match(/\{/g) ?? []).length).toBe((css.match(/\}/g) ?? []).length);
   });

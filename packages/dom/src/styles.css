@@ -127,13 +127,15 @@
     line-height: 1.25;
   }
 
-  .sv-page-heading:focus {
-    outline: none;
-  }
-
   .sv-section {
     margin-block-end: var(--sv-space-5);
     min-inline-size: 0;
+  }
+
+  .sv-section-title {
+    margin: 0 0 var(--sv-space-3);
+    font-size: 1.0625rem;
+    line-height: 1.35;
   }
 
   .sv-question {
@@ -289,8 +291,9 @@
   }
 
   .sv-error-summary-link {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    max-inline-size: 100%;
     min-block-size: 2rem;
     padding-inline: 0.125rem;
     color: var(--sv-color-error);
@@ -318,11 +321,10 @@
   }
 
   .sv-grid-row {
-    position: relative;
-    display: block;
+    display: flow-root;
     min-inline-size: 0;
     margin: 0;
-    padding: var(--sv-space-2) 0 var(--sv-space-2) calc(32% + var(--sv-space-2));
+    padding: var(--sv-space-2) 0;
     border: 0;
     border-block-end: var(--sv-border-width) solid var(--sv-color-border);
   }
@@ -332,14 +334,12 @@
   }
 
   .sv-grid-row-label {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-block-start: calc(var(--sv-space-2) + 0.5rem);
+    float: inline-start;
     display: block;
     inline-size: 32%;
-    margin: 0;
-    padding: 0;
     min-inline-size: 0;
+    margin: 0;
+    padding: 0 var(--sv-space-2) 0 0;
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -411,11 +411,6 @@
     background: var(--sv-color-accent-hover);
   }
 
-  .sv-button:disabled {
-    cursor: wait;
-    opacity: 0.75;
-  }
-
   .sv-root :focus-visible {
     outline: 3px solid var(--sv-color-focus);
     outline-offset: 2px;
@@ -435,15 +430,11 @@
   }
 
   @container sv (max-width: 44rem) {
-    .sv-grid-row {
-      padding-inline-start: 0;
-    }
-
     .sv-grid-row-label {
-      position: static;
-      inset: auto;
+      float: none;
       inline-size: auto;
       margin-block-end: var(--sv-space-1);
+      padding: 0;
     }
 
     .sv-grid-options {
@@ -491,9 +482,12 @@
     }
 
     .sv-error,
-    .sv-error-summary-link,
     .sv-required {
-      color: Mark;
+      color: CanvasText;
+    }
+
+    .sv-error-summary-link {
+      color: LinkText;
     }
 
     .sv-prefilled-note,
