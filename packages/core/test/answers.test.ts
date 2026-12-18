@@ -210,6 +210,21 @@ describe('first-type answer validators', () => {
     expect(pairs(validateQuestionValue(longtext, { q: 'abcdef' }))).toEqual([['submission/too-long', '/answers/q']]);
   });
 
+  test('sparse arrays are validated at missing indices', () => {
+    const sparse: unknown[] = [];
+    sparse.length = 2;
+    expect(pairs(validateQuestionValue(multi, { q: sparse }))).toEqual([
+      ['submission/wrong-shape', '/answers/q/0'],
+      ['submission/wrong-shape', '/answers/q/1'],
+    ]);
+    const sparseRow: unknown[] = [];
+    sparseRow.length = 2;
+    expect(pairs(validateQuestionValue(multiGrid, { g: { r1: sparseRow } }))).toEqual([
+      ['submission/wrong-shape', '/answers/g/r1/0'],
+      ['submission/wrong-shape', '/answers/g/r1/1'],
+    ]);
+  });
+
   test('info rejects any answer key', () => {
     expect(validateQuestionValue(info, {})).toEqual([]);
     expect(pairs(validateQuestionValue(info, { q: 'anything' }))).toEqual([['submission/unknown-id', '/answers/q']]);

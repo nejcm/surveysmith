@@ -13,7 +13,7 @@ function builtinMessages(
   return issues.length === 0 ? null : issues.map((issue) => issue.code);
 }
 
-export const builtinTypes: readonly QuestionType[] = Object.freeze([
+const builtinTypeEntries: QuestionType[] = [
   {
     type: 'single',
     validate: (value, question, context) => builtinMessages(value, question, context),
@@ -49,7 +49,11 @@ export const builtinTypes: readonly QuestionType[] = Object.freeze([
     validate: (value, question, context) => builtinMessages(value, question, context),
     isEmpty: (value) => isEmptyValue('info', value),
   },
-]);
+];
+
+export const builtinTypes: readonly QuestionType[] = Object.freeze(
+  builtinTypeEntries.map((type) => Object.freeze(type)),
+);
 
 function assertQuestionTypeShape(definition: QuestionType): void {
   if (typeof definition !== 'object' || definition === null) {

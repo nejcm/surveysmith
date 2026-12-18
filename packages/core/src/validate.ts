@@ -312,11 +312,11 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
         if (!Array.isArray(literal)) {
           add(code, operatorPath, message, literalHint);
         } else {
-          literal.forEach((item, itemIndex) => {
-            if (!isValidLiteral(target, operator, item)) {
+          for (let itemIndex = 0; itemIndex < literal.length; itemIndex += 1) {
+            if (!isValidLiteral(target, operator, literal[itemIndex])) {
               add(code, `${operatorPath}/${itemIndex}`, message, literalHint);
             }
-          });
+          }
         }
       } else if (!isValidLiteral(target, operator, literal)) {
         add(code, operatorPath, message, literalHint);
@@ -339,15 +339,15 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     visited.add(condition);
     const node = condition as unknown as Record<string, unknown>;
     if (Object.hasOwn(node, 'all') && Array.isArray(node.all)) {
-      node.all.forEach((child, childIndex) => {
-        walkCondition(child as Condition, `${path}/all/${childIndex}`, ownerLimit, visited);
-      });
+      for (let childIndex = 0; childIndex < node.all.length; childIndex += 1) {
+        walkCondition(node.all[childIndex] as Condition, `${path}/all/${childIndex}`, ownerLimit, visited);
+      }
       return;
     }
     if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
-      node.any.forEach((child, childIndex) => {
-        walkCondition(child as Condition, `${path}/any/${childIndex}`, ownerLimit, visited);
-      });
+      for (let childIndex = 0; childIndex < node.any.length; childIndex += 1) {
+        walkCondition(node.any[childIndex] as Condition, `${path}/any/${childIndex}`, ownerLimit, visited);
+      }
       return;
     }
     if (Object.hasOwn(node, 'not')) {

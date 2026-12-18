@@ -162,7 +162,7 @@ function customAnswerState(
   context: AnswerLookupContext | undefined,
 ): AnswerState {
   const custom = context?.types?.find((type) => type.type === question.type);
-  if (!custom) return invalidState(raw);
+  if (!custom) return missingState(raw);
   const empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
   if (empty) return missingState(raw);
   const def = context?.def;
@@ -351,23 +351,24 @@ function validateMulti(question: QuestionMulti, answers: Answers, root: string):
     if (!Array.isArray(raw)) {
       issues.push(wrongShape(path, 'an array of option values', id));
     } else {
-      raw.forEach((value, index) => {
+      for (let index = 0; index < raw.length; index += 1) {
+        const value = raw[index];
         const elementPath = `${path}/${index}`;
         if (typeof value !== 'string') {
           issues.push(wrongShape(elementPath, 'a string option value', id));
-          return;
+          continue;
         }
         if (selected.has(value)) {
           issues.push(optionNotInList(elementPath, id, `duplicate ${value}`));
-          return;
+          continue;
         }
         selected.add(value);
         if (value === 'other' && otherEnabled) {
           selectedOther = true;
-          return;
+          continue;
         }
         if (!validOptions.has(value)) issues.push(optionNotInList(elementPath, id, value));
-      });
+      }
 
       if (selected.size > 1) {
         const exclusiveSelected = question.options.some(
@@ -434,19 +435,20 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
     }
     if (rowValue.length === 0) continue;
     const seen = new Set<string>();
-    rowValue.forEach((columnValue, index) => {
+    for (let index = 0; index < rowValue.length; index += 1) {
+      const columnValue = rowValue[index];
       const elementPath = `${rowPath}/${index}`;
       if (typeof columnValue !== 'string') {
         issues.push(wrongShape(elementPath, 'a column value string', `${id}.${rowKey}`));
-        return;
+        continue;
       }
       if (seen.has(columnValue)) {
         issues.push(optionNotInList(elementPath, id, `duplicate ${columnValue}`));
-        return;
+        continue;
       }
       seen.add(columnValue);
       if (!columnValues.has(columnValue)) issues.push(optionNotInList(elementPath, id, columnValue));
-    });
+    }
   }
 
   return issues;

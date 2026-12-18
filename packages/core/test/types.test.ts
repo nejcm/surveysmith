@@ -31,6 +31,7 @@ describe('question type registry', () => {
     expect(single.validate('a', question, context)).toBeNull();
     expect(single.validate('b', question, context)).toEqual(['submission/option-not-in-list']);
     expect(Object.isFrozen(builtinTypes)).toBe(true);
+    expect(builtinTypes.every((type) => Object.isFrozen(type))).toBe(true);
     const agree = builtinTypes.find((type) => type.type === 'agree')!;
     expect(agree.isEmpty?.(undefined)).toBe(true);
     expect(agree.isEmpty?.(null)).toBe(false);
@@ -90,6 +91,7 @@ describe('question type registry', () => {
     expect(validateRequiredAnswer(question, { c: 'ok' }, { context })).toEqual([]);
     expect(validateRequiredAnswer(question, { c: 'bad' }, { context })[0]?.code).toBe('submission/missing-required');
     expect(validateRequiredAnswer(question, {}, { context })[0]?.code).toBe('submission/missing-required');
+    expect(validateRequiredAnswer(question, {}, {})[0]?.code).toBe('submission/missing-required');
     const missingDef = { types: [custom] } as unknown as AnswerLookupContext;
     expect(() => isQuestionAnswered(question, { c: 'ok' }, missingDef)).toThrow(TypeError);
 

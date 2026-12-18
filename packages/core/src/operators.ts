@@ -91,33 +91,19 @@ export function isValidDateString(value: string): boolean {
   return day <= (daysInMonth[month - 1] ?? 0);
 }
 
-const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
-const valueSetCache = new WeakMap<readonly { value: string }[], ReadonlySet<string>>();
-const stringSetCache = new WeakMap<readonly string[], ReadonlySet<string>>();
+type ValueItem = { value?: unknown } | null | undefined;
 
-function cachedValueSet(items: readonly { value: string }[]): ReadonlySet<string> {
-  let set = valueSetCache.get(items);
-  if (!set) {
-    set = new Set(items.map((item) => item.value));
-    valueSetCache.set(items, set);
+function hasValue(items: unknown, literal: unknown): boolean {
+  if (typeof literal !== 'string' || !Array.isArray(items)) return false;
+  for (const item of items as ValueItem[]) {
+    if (item && item.value === literal) return true;
   }
-  return set;
+  return false;
 }
 
-function cachedStringSet(items: readonly string[]): ReadonlySet<string> {
-  let set = stringSetCache.get(items);
-  if (!set) {
-    set = new Set(items);
-    stringSetCache.set(items, set);
-  }
-  return set;
-}
-
-function optionValues(question: Question): ReadonlySet<string> {
-  if (!Object.hasOwn(question, 'options')) return EMPTY_STRING_SET;
-  const options = (question as unknown as { options?: unknown }).options;
-  if (!Array.isArray(options)) return EMPTY_STRING_SET;
-  return cachedValueSet(options as readonly { value: string }[]);
+function questionHasOption(question: Question, literal: unknown): boolean {
+  if (!Object.hasOwn(question, 'options')) return false;
+  return hasValue((question as unknown as { options?: unknown }).options, literal);
 }
 
 function hasOtherValue(question: Question): boolean {
@@ -155,11 +141,16 @@ function ratingEqualityLiteral(question: QuestionRating, literal: unknown): bool
 function isValidEqualityLiteral(target: Target, literal: unknown): boolean {
   if (target.kind === 'hidden') {
     if (typeof literal !== 'string' || literal.length === 0) return false;
-    return target.field.values === undefined || cachedStringSet(target.field.values).has(literal);
+    if (target.field.values === undefined) return true;
+    if (!Array.isArray(target.field.values)) return false;
+    for (const value of target.field.values) {
+      if (value === literal) return true;
+    }
+    return false;
   }
   if (target.kind === 'other') return typeof literal === 'string';
   if (target.kind === 'grid-row') {
-    return typeof literal === 'string' && cachedValueSet(target.grid.columns).has(literal);
+    return typeof literal === 'string' && hasValue(target.grid.columns, literal);
   }
   const question = target.question;
   switch (question.type) {
@@ -167,11 +158,11 @@ function isValidEqualityLiteral(target: Target, literal: unknown): boolean {
     case 'multi':
       return (
         typeof literal === 'string' &&
-        (optionValues(question).has(literal) || (literal === 'other' && hasOtherValue(question)))
+        (questionHasOption(question, literal) || (literal === 'other' && hasOtherValue(question)))
       );
     case 'dropdown':
     case 'ranking':
-      return typeof literal === 'string' && optionValues(question).has(literal);
+      return typeof literal === 'string' && questionHasOption(question, literal);
     case 'agree':
       return agreeEqualityLiteral(question, literal);
     case 'number':
@@ -209,7 +200,7 @@ function isValidContainsLiteral(target: Target, literal: unknown): boolean {
   if (question.type === 'multi') {
     return (
       typeof literal === 'string' &&
-      (optionValues(question).has(literal) || (literal === 'other' && hasOtherValue(question)))
+      (questionHasOption(question, literal) || (literal === 'other' && hasOtherValue(question)))
     );
   }
   return false;

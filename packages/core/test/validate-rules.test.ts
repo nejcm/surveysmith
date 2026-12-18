@@ -214,26 +214,6 @@ describe('validateDefinition literal and operator rules', () => {
     expect(summary(conditionIssues(precise, { q: 'target', eq: 0.1000005 }))[0]?.[0]).toBe('type/unknown-option');
   });
 
-  test('in-list literal validation does not rescan options per item', () => {
-    const optionValues = Array.from({ length: 50 }, (_, index) => ({
-      value: `v${index}`,
-      label: `V${index}`,
-    }));
-    let mapReads = 0;
-    const options = new Proxy(optionValues, {
-      get(target, property, receiver) {
-        if (property === 'map') mapReads += 1;
-        return Reflect.get(target, property, receiver);
-      },
-    });
-    const issues = conditionIssues(
-      { ...multi, options },
-      { q: 'target', in: optionValues.map((option) => option.value) },
-    );
-    expect(issues).toEqual([]);
-    expect(mapReads).toBe(1);
-  });
-
   test('forward references, section ownership, rule never fires and depth', () => {
     const selfRef: Condition = { q: 'q1', eq: 'a' };
     const selfDef: SurveyDefinition = {
@@ -330,6 +310,94 @@ describe('validateDefinition literal and operator rules', () => {
       ],
     };
     expect(summary(validateDefinition(deepDef))).toEqual([['logic/too-deep', '/sections/0/questions/1/visibleIf']]);
+  });
+
+  test('validateDefinition reflects in-place option and hidden value mutations', () => {
+    const options = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ];
+    const hiddenValues = ['x'];
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'mutable',
+      title: 'Mutable',
+      hidden: [{ id: 'h', values: hiddenValues }],
+      sections: [
+        {
+          id: 's',
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options,
+            },
+            { id: 'q2', type: 'text', title: 'Q2', visibleIf: { q: 'q1', eq: 'c' } },
+            { id: 'q3', type: 'text', title: 'Q3', visibleIf: { q: 'hidden.h', eq: 'y' } },
+            { id: 'q4', type: 'text', title: 'Q4', visibleIf: { q: 'q1', eq: 'a' } },
+          ],
+        },
+      ],
+    };
+    expect(summary(validateDefinition(def))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+      ['type/unknown-hidden-value', '/sections/0/questions/2/visibleIf/eq'],
+    ]);
+
+    options.push({ value: 'c', label: 'C' });
+    hiddenValues.push('y');
+    expect(validateDefinition(def)).toEqual([]);
+
+    options[0]!.value = 'z';
+    expect(summary(validateDefinition(def))).toEqual([['type/unknown-option', '/sections/0/questions/3/visibleIf/eq']]);
+  });
+
+  test('null option and column entries do not crash validation', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'null-entries',
+      title: 'Null entries',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            {
+              id: 'single_null',
+              type: 'single',
+              title: 'Single',
+              required: true,
+              options: [null],
+            } as unknown as Question,
+            { id: 'q2', type: 'text', title: 'Q2', visibleIf: { q: 'single_null', eq: 'a' } },
+            {
+              id: 'grid_null',
+              type: 'grid',
+              title: 'Grid',
+              mode: 'single',
+              required: true,
+              rows: [{ value: 'r1', label: 'R1' }],
+              columns: [null],
+            } as unknown as Question,
+            { id: 'q3', type: 'text', title: 'Q3', visibleIf: { q: 'grid_null.r1', eq: 'a' } },
+          ],
+        },
+      ],
+    };
+    expect(summary(validateDefinition(def))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/eq'],
+      ['type/unknown-option', '/sections/0/questions/3/visibleIf/eq'],
+    ]);
+  });
+
+  test('sparse in-list literal arrays are not skipped', () => {
+    const sparse: string[] = [];
+    sparse.length = 2;
+    expect(summary(conditionIssues(single, { q: 'target', in: sparse }))).toEqual([
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/in/0'],
+      ['type/unknown-option', '/sections/0/questions/1/visibleIf/in/1'],
+    ]);
   });
 
   test('dead goto rules do not make sections reachable', () => {

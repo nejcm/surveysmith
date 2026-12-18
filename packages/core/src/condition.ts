@@ -128,15 +128,15 @@ function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: De
   if (!isOperatorCompatible(target, operator)) return false;
 
   const visible = isTargetVisible(target, context.visible);
-  const targetState = targetAnsweredAndValue(target, context);
-  const isAnswered = visible && targetState.answered;
 
   if (operator === 'answered') {
-    if (literal === true) return isAnswered;
-    if (literal === false) return !isAnswered;
-    return false;
+    if (literal !== true && literal !== false) return false;
+    if (!visible) return literal === false;
+    return targetAnsweredAndValue(target, context).answered === literal;
   }
-  if (!visible || !targetState.answered) return false;
+  if (!visible) return false;
+  const targetState = targetAnsweredAndValue(target, context);
+  if (!targetState.answered) return false;
   return applyOperator(target, operator, literal, targetState.value);
 }
 

@@ -161,19 +161,6 @@ describe('condition truth table', () => {
     expect(check({ q: 'multi', contains: 'a' }, { multi: [] })).toBe(false);
   });
 
-  test('array membership uses set lookup instead of nested scans', () => {
-    let someReads = 0;
-    const literal = new Proxy(['a', 'b', 'c'], {
-      get(target, property, receiver) {
-        if (property === 'some') someReads += 1;
-        return Reflect.get(target, property, receiver);
-      },
-    });
-    expect(check({ q: 'multi', in: literal }, { multi: ['x', 'y'] })).toBe(false);
-    expect(check({ q: 'multi', notIn: literal }, { multi: ['x', 'y'] })).toBe(true);
-    expect(someReads).toBe(0);
-  });
-
   test('other text and grid rows', () => {
     expect(check({ q: 'single.other', eq: 'hi' }, { single: 'other', 'single.other': '  hi  ' })).toBe(true);
     expect(check({ q: 'single.other', answered: true }, { single: 'other', 'single.other': 'hi' })).toBe(true);
@@ -380,6 +367,33 @@ describe('condition truth table', () => {
     let dag: Condition = { q: 'single', eq: 'a' };
     for (let index = 0; index < 31; index += 1) dag = { all: [dag, dag] };
     expect(check(dag, { single: 'a' })).toBe(true);
+  });
+
+  test('hidden targets do not call custom validation', () => {
+    const custom = defineQuestionType({
+      type: 'custom',
+      validate: () => {
+        throw new Error('validate should not run for hidden targets');
+      },
+      isEmpty: () => false,
+    });
+    const customQuestion = { id: 'c1', type: 'custom', title: 'Custom' } as unknown as Question;
+    const customDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'hidden-custom',
+      title: 'Hidden custom',
+      sections: [{ id: 'main', questions: [customQuestion] }],
+    };
+    const context = {
+      def: customDef,
+      answers: { c1: 'x' },
+      hidden: {},
+      visible: new Set<string>(),
+      types: [custom],
+    };
+    expect(evaluate({ q: 'c1', eq: 'x' }, context)).toBe(false);
+    expect(evaluate({ q: 'c1', answered: false }, context)).toBe(true);
+    expect(evaluate({ q: 'c1', answered: true }, context)).toBe(false);
   });
 
   test('custom types answer through validate and reject non-answered operators', () => {
