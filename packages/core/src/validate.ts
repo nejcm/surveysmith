@@ -12,13 +12,45 @@ import {
   literalValueSet,
 } from './operators';
 
+const CODE = {
+  idDuplicate: 'id/duplicate',
+  idReservedName: 'id/reserved-name',
+  idReservedHidden: 'id/reserved-hidden',
+  idDuplicateValue: 'id/duplicate-value',
+  idOtherValueReserved: 'id/other-value-reserved',
+  logicUnknownQuestion: 'logic/unknown-question',
+  logicUnknownHidden: 'logic/unknown-hidden',
+  logicUnknownGridRow: 'logic/unknown-grid-row',
+  logicUnknownOther: 'logic/unknown-other',
+  logicUnknownSection: 'logic/unknown-section',
+  logicSelfJump: 'logic/self-jump',
+  logicBackwardJump: 'logic/backward-jump',
+  logicForwardReference: 'logic/forward-reference',
+  logicTooDeep: 'logic/too-deep',
+  logicUnreachableSection: 'logic/unreachable-section',
+  logicRuleNeverFires: 'logic/rule-never-fires',
+  logicBranchOnOptional: 'logic/branch-on-optional-question',
+  typeOperatorIncompatible: 'type/operator-incompatible',
+  typeContainsIncompatible: 'type/contains-incompatible',
+  typeUnknownOption: 'type/unknown-option',
+  typeUnknownHiddenValue: 'type/unknown-hidden-value',
+  typeExclusiveNotMulti: 'type/exclusive-not-multi',
+  typeRequiredOnInfo: 'type/required-on-info',
+  typeAgentOnInfo: 'type/agent-on-info',
+  rangeMinGreater: 'range/min-greater-than-max',
+  rangeLengthMinGreater: 'range/length-min-greater-than-max',
+} as const;
+
+export const VALIDATION_CODES: readonly string[] = Object.values(CODE);
+export const VALIDATION_WARNING_CODES: readonly string[] = [
+  CODE.logicRuleNeverFires,
+  CODE.logicBranchOnOptional,
+  CODE.typeRequiredOnInfo,
+  CODE.typeAgentOnInfo,
+];
+
 const RESERVED_NAMES: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
-const WARNING_CODES: ReadonlySet<string> = new Set([
-  'logic/rule-never-fires',
-  'logic/branch-on-optional-question',
-  'type/required-on-info',
-  'type/agent-on-info',
-]);
+const WARNING_CODES: ReadonlySet<string> = new Set(VALIDATION_WARNING_CODES);
 
 function makeIssue(code: string, path: string, message: string, hint?: string): Issue {
   const issue: Issue = {
@@ -40,17 +72,17 @@ function targetTypeName(target: Target): string {
 
 function describeUnknownReference(code: string, q: string): { message: string; hint: string } {
   switch (code) {
-    case 'logic/unknown-hidden':
+    case CODE.logicUnknownHidden:
       return {
         message: `Condition references "${q}", which is not a declared hidden field.`,
         hint: 'Declare the field in "hidden" or fix the id',
       };
-    case 'logic/unknown-grid-row':
+    case CODE.logicUnknownGridRow:
       return {
         message: `Condition references "${q}", which is not a declared grid row.`,
         hint: `Use an existing grid row "${q}"`,
       };
-    case 'logic/unknown-other':
+    case CODE.logicUnknownOther:
       return {
         message: `Condition references "${q}", which is not Other text on a single or multi question.`,
         hint: `Set "other": true on "${q.slice(0, q.indexOf('.'))}" or remove ".other"`,
@@ -73,7 +105,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
   const checkReservedValue = (value: string, path: string): void => {
     if (RESERVED_NAMES.has(value)) {
       add(
-        'id/reserved-name',
+        CODE.idReservedName,
         path,
         `Value "${value}" is reserved.`,
         `Rename "${value}"; it collides with JavaScript prototype properties`,
@@ -85,7 +117,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
   const checkEntityId = (id: string, path: string): void => {
     if (RESERVED_NAMES.has(id)) {
       add(
-        'id/reserved-name',
+        CODE.idReservedName,
         path,
         `Id "${id}" is reserved.`,
         `Rename "${id}"; it collides with JavaScript prototype properties`,
@@ -93,7 +125,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     }
     if (id === 'hidden') {
       add(
-        'id/reserved-hidden',
+        CODE.idReservedHidden,
         path,
         `Id "${id}" is reserved.`,
         `Rename "${id}"; "hidden" prefixes hidden-field references`,
@@ -101,7 +133,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     }
     if (seenIds.has(id)) {
       add(
-        'id/duplicate',
+        CODE.idDuplicate,
         path,
         `Duplicate id "${id}".`,
         `Rename one "${id}"; ids are unique across sections, questions and hidden fields`,
@@ -124,7 +156,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       if (question.type === 'info') {
         if (question.required !== undefined) {
           add(
-            'type/required-on-info',
+            CODE.typeRequiredOnInfo,
             `${questionPath}/required`,
             `"required" on info question "${question.id}" is ignored.`,
             'Remove "required"; info blocks have no answer',
@@ -132,7 +164,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
         }
         if (question.agent !== undefined) {
           add(
-            'type/agent-on-info',
+            CODE.typeAgentOnInfo,
             `${questionPath}/agent`,
             `"agent" on info question "${question.id}" is ignored.`,
             'Remove "agent"; info blocks have no answer',
@@ -145,7 +177,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           const effectiveMax = Math.min(question.maxLength ?? 5000, 5000);
           if (question.minLength > effectiveMax) {
             add(
-              'range/length-min-greater-than-max',
+              CODE.rangeLengthMinGreater,
               `${questionPath}/minLength`,
               `minLength ${question.minLength} exceeds the effective maximum ${effectiveMax}.`,
               'Set "minLength" less than or equal to the effective maximum (min(maxLength ?? 5000, 5000))',
@@ -161,7 +193,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
         question.min > question.max
       ) {
         add(
-          'range/min-greater-than-max',
+          CODE.rangeMinGreater,
           `${questionPath}/min`,
           `min ${question.min} is greater than max ${question.max}.`,
           'Set "min" less than or equal to "max"',
@@ -182,7 +214,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           const optionPath = `${questionPath}/options/${optionIndex}`;
           if (option.exclusive === true && question.type !== 'multi') {
             add(
-              'type/exclusive-not-multi',
+              CODE.typeExclusiveNotMulti,
               `${optionPath}/exclusive`,
               `"exclusive" is not allowed on a ${question.type} option.`,
               'Use exclusive options only on multi questions',
@@ -191,7 +223,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           checkReservedValue(option.value, `${optionPath}/value`);
           if (seenOptionValues.has(option.value)) {
             add(
-              'id/duplicate-value',
+              CODE.idDuplicateValue,
               `${optionPath}/value`,
               `Duplicate option value "${option.value}".`,
               'Use each value once within its list',
@@ -201,7 +233,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           }
           if (hasOther && option.value === 'other') {
             add(
-              'id/other-value-reserved',
+              CODE.idOtherValueReserved,
               `${optionPath}/value`,
               `Option value "other" is reserved when "other" is enabled.`,
               'Rename the option or disable "other"; "other" is the reserved Other sentinel',
@@ -219,7 +251,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           checkReservedValue(row.value, rowPath);
           if (seenRowValues.has(row.value)) {
             add(
-              'id/duplicate-value',
+              CODE.idDuplicateValue,
               rowPath,
               `Duplicate grid row value "${row.value}".`,
               'Use each value once within its list',
@@ -236,7 +268,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           checkReservedValue(column.value, columnPath);
           if (seenColumnValues.has(column.value)) {
             add(
-              'id/duplicate-value',
+              CODE.idDuplicateValue,
               columnPath,
               `Duplicate grid column value "${column.value}".`,
               'Use each value once within its list',
@@ -272,7 +304,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
 
     if (entry && entry.index >= ownerLimit) {
       add(
-        'logic/forward-reference',
+        CODE.logicForwardReference,
         `${leafPath}/q`,
         `Condition references "${leaf.q}" before it is available.`,
         'Reference only earlier questions or hidden fields; reorder or split',
@@ -285,7 +317,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     if (operator === 'contains') {
       if (!isContainsCompatible(target)) {
         add(
-          'type/contains-incompatible',
+          CODE.typeContainsIncompatible,
           operatorPath,
           `"contains" is not allowed for ${targetTypeName(target)}.`,
           'Use "contains" only on multi or text/longtext; use equality for choices',
@@ -294,7 +326,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       }
     } else if (!isOperatorCompatible(target, operator)) {
       add(
-        'type/operator-incompatible',
+        CODE.typeOperatorIncompatible,
         operatorPath,
         `Operator "${operator}" is not allowed for ${targetTypeName(target)}.`,
         `Use an operator allowed for "${targetTypeName(target)}"; see condition tables`,
@@ -305,7 +337,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     if (!incompatible && operator !== 'answered') {
       const code = literalIssueCode(target);
       const literalHint =
-        code === 'type/unknown-hidden-value' && target.kind === 'hidden'
+        code === CODE.typeUnknownHiddenValue && target.kind === 'hidden'
           ? `Use a declared value for "hidden.${target.id}"`
           : `Use a value from "${leaf.q}"'s options/scale or the right literal type`;
       const message = `Literal is not an allowed value for "${leaf.q}".`;
@@ -327,7 +359,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
 
     if (entry && entry.question.type !== 'info' && entry.question.required !== true) {
       add(
-        'logic/branch-on-optional-question',
+        CODE.logicBranchOnOptional,
         `${leafPath}/q`,
         `Condition branches on optional question "${entry.question.id}".`,
         `Mark "${entry.question.id}" required or accept that unanswered is false`,
@@ -365,7 +397,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
   const validateConditionRoot = (condition: Condition, rootPath: string, ownerLimit: number): void => {
     if (conditionDepthExceeds(condition)) {
       add(
-        'logic/too-deep',
+        CODE.logicTooDeep,
         rootPath,
         'Condition nesting exceeds the maximum depth of 32.',
         'Flatten the condition; maximum nesting is 32',
@@ -406,7 +438,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       const rulePath = `${sectionPath}/next/${ruleIndex}`;
       if (hasUnconditional) {
         add(
-          'logic/rule-never-fires',
+          CODE.logicRuleNeverFires,
           rulePath,
           'This rule follows an unconditional rule and can never match.',
           'Move it before the unconditional rule or delete it',
@@ -419,21 +451,21 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
         const target = index.sectionsById.get(rule.goto);
         if (!target) {
           add(
-            'logic/unknown-section',
+            CODE.logicUnknownSection,
             `${rulePath}/goto`,
             `"goto" references unknown section "${rule.goto}".`,
             'Use an existing section id',
           );
         } else if (target.index === sectionIndex) {
           add(
-            'logic/self-jump',
+            CODE.logicSelfJump,
             `${rulePath}/goto`,
             `"goto" jumps to its own section "${rule.goto}".`,
             'Point to a later section or use "end"',
           );
         } else if (target.index < sectionIndex) {
           add(
-            'logic/backward-jump',
+            CODE.logicBackwardJump,
             `${rulePath}/goto`,
             `"goto" jumps backward to section "${rule.goto}".`,
             'Only forward jumps are allowed; use "end" to finish',
@@ -480,7 +512,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     if (reachable.has(sectionIndex)) continue;
     const section = def.sections[sectionIndex];
     add(
-      'logic/unreachable-section',
+      CODE.logicUnreachableSection,
       `/sections/${sectionIndex}`,
       `Section "${section?.id ?? ''}" is unreachable.`,
       'Add a reachable "goto" or remove the unconditional jump before it',

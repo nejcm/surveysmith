@@ -1,0 +1,26 @@
+# surveysmith
+
+> Accessible, schema-validated surveys defined as YAML 1.2 or JSON, with a headless core, DOM and React adapters, a Fetch server handler, and a CLI for authoring.
+
+## Start here
+
+- [Authoring guide](docs/authoring.md): authoring loop, house rules, every error and lint code with its fix, and the respondent agent prompt.
+- [Schema](schema/v1.json): JSON Schema for `schemaVersion: 1` survey definitions.
+- [Complete example](examples/sample-survey/survey.yaml): valid survey config covering the core question types, branching and endings.
+- [CLI reference](docs/cli.md): `validate`, `lint`, `export`, `prompt`.
+- [Specification](docs/spec.md): condition semantics, pagination, prefill links, submission validation, CSV export and the full error catalogue.
+- [Server handler](docs/server.md): submit endpoint, guards and Cloudflare Workers deployment notes.
+
+## Authoring loop
+
+1. Write `survey.yaml` with `schemaVersion: 1` and quoted text and option values.
+2. Run `surveysmith validate survey.yaml --json` and fix errors until exit code 0.
+3. Run `surveysmith lint survey.yaml` and fix warnings.
+4. Run `surveysmith validate survey.yaml --out survey.json` and commit both files with the printed `sha256:` hash.
+5. Optionally run `surveysmith prompt survey.yaml --url https://your-survey.example/` to print a respondent agent prompt.
+
+## Notes
+
+- The schema defines 15 question types; the current core and DOM adapters implement `single`, `multi`, `grid`, `agree`, `text`, `longtext` and `info` (the other eight are schema-validated only until their runtime phase).
+- Conditions and `next` jumps only reference earlier questions and later sections.
+- `core`, `dom` and `server` have zero runtime dependencies; the CLI depends only on `yaml`, `ajv` and `@surveysmith/core`.

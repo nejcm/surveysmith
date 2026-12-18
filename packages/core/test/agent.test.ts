@@ -1,14 +1,104 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Question, SurveyDefinition } from '../src/types.generated';
 import type { Answers, Issue } from '../src/types';
+import { createSurvey } from '../src/index';
 import { PREFILL_WARNING_LENGTH, buildPrefillUrl, parsePrefill } from '../src/agent';
 
 const rootDir = join(import.meta.dir, '../../..');
 const sampleDef = Bun.YAML.parse(
   readFileSync(join(rootDir, 'examples/sample-survey/survey.yaml'), 'utf8'),
 ) as SurveyDefinition;
+
+function sampleAnswer(question: Question): unknown {
+  switch (question.type) {
+    case 'single':
+    case 'dropdown':
+      return question.options[0]?.value ?? '';
+    case 'multi':
+      return [question.options[0]?.value ?? ''];
+    case 'grid': {
+      const result: Record<string, unknown> = {};
+      for (const row of question.rows) {
+        const column = question.columns[0]?.value ?? '';
+        result[row.value] = question.mode === 'single' ? column : [column];
+      }
+      return result;
+    }
+    case 'agree':
+      return 1;
+    case 'text':
+    case 'longtext': {
+      const minLength = Math.max(1, question.minLength ?? 1);
+      const maxLength = Math.min(question.maxLength ?? 5000, 5000);
+      if (question.type === 'text' && question.format === 'email') {
+        const local = 'a'.repeat(Math.max(1, minLength - 5));
+        const email = `${local}@b.co`;
+        return email.length <= maxLength ? email : 'a@b.co';
+      }
+      return 'a'.repeat(Math.min(minLength, maxLength));
+    }
+    case 'number': {
+      const min = question.min ?? 0;
+      const max = question.max ?? min;
+      if (question.step !== undefined && question.step > 0) {
+        return min <= max ? min : max;
+      }
+      return min;
+    }
+    case 'boolean':
+      return true;
+    case 'nps':
+      return 5;
+    case 'rating':
+      return 1;
+    case 'date':
+      return '2026-01-01';
+    case 'slider':
+      return question.min;
+    case 'ranking':
+      return question.options.map((option) => option.value);
+    case 'info':
+      return undefined;
+  }
+}
+
+function completedAnswers(def: SurveyDefinition): Answers {
+  const questions = new Map<string, Question>();
+  for (const section of def.sections) {
+    for (const question of section.questions) questions.set(question.id, question);
+  }
+  const survey = createSurvey(def, { seed: 'prefill-roundtrip' });
+  let guard = 0;
+  while (survey.getState().status === 'in-progress') {
+    guard += 1;
+    if (guard > 500) throw new Error(`prefill round trip: too many pages for ${def.id}`);
+    for (let inner = 0; inner < 200; inner += 1) {
+      const state = survey.getState();
+      let changed = false;
+      for (const id of state.page.questions) {
+        const question = questions.get(id);
+        if (!question || question.type === 'info') continue;
+        if (Object.hasOwn(state.answers, id)) continue;
+        survey.setAnswer(id, sampleAnswer(question));
+        changed = true;
+      }
+      if (!changed) break;
+    }
+    const before = survey.getState().page;
+    survey.next();
+    const after = survey.getState();
+    if (
+      after.status === 'in-progress' &&
+      after.page.sections.join(',') === before.sections.join(',') &&
+      after.page.questions.join(',') === before.questions.join(',')
+    ) {
+      throw new Error(`prefill round trip: survey did not advance for ${def.id}`);
+    }
+  }
+  return survey.toSubmission(`sha256:${'0'.repeat(64)}`).answers;
+}
 
 function encode(value: unknown): string {
   return `#prefill=${encodeURIComponent(JSON.stringify(value))}`;
@@ -454,6 +544,28 @@ describe('parsePrefill answer validation and normalization', () => {
     });
     expect(over.length).toBe(2001);
     expect(warnings).toHaveLength(1);
+  });
+
+  test('round trips accepted answers for every valid fixture and the sample survey', () => {
+    const names = readdirSync(join(rootDir, 'fixtures/valid'))
+      .filter((name) => /\.(yaml|yml|json)$/.test(name) && !name.endsWith('.expect.json'))
+      .toSorted();
+    expect(names.length).toBeGreaterThan(5);
+    const paths = [
+      ...names.map((name) => join(rootDir, 'fixtures/valid', name)),
+      join(rootDir, 'examples/sample-survey/survey.yaml'),
+    ];
+    for (const path of paths) {
+      const contents = readFileSync(path, 'utf8');
+      const def = (path.endsWith('.json') ? JSON.parse(contents) : Bun.YAML.parse(contents)) as SurveyDefinition;
+      const answers = completedAnswers(def);
+      expect(Object.keys(answers).length).toBeGreaterThan(0);
+      const link = buildPrefillUrl(def, answers, 'https://example.test/survey');
+      const parsed = parsePrefill(def, link.slice(link.indexOf('#')));
+      expect(parsed.rejected).toEqual([]);
+      expect(parsed.rejectedCount).toBe(0);
+      expect(parsed.answers).toEqual(answers);
+    }
   });
 
   test('rejects Other text when an invalid multi base selected other', () => {

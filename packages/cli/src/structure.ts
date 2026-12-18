@@ -1,6 +1,7 @@
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SCHEMA_KEYWORD_CODES } from './codes';
 import { MAX_CONDITION_DEPTH, type Issue } from './types';
 
 type SchemaObject = Record<string, unknown>;
@@ -202,6 +203,8 @@ function lastPointerSegment(path: string): string {
 }
 
 function keywordToCode(keyword: string): string {
+  const mapped = (SCHEMA_KEYWORD_CODES as Record<string, string>)[keyword];
+  if (mapped !== undefined) return mapped;
   const name = keyword
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
     .replaceAll(' ', '-')

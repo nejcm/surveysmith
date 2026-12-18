@@ -1,4 +1,5 @@
 import type { Question, SurveyDefinition } from '@surveysmith/core';
+import { LINT_CODE } from './codes';
 import type { BooleanLikeScalar, SourcePosition } from './loader';
 import type { Diagnostic, Issue } from './types';
 import { sortDiagnostics, validateSourceSafe, type ValidationOutcome } from './validate-file';
@@ -63,7 +64,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: Boolean
   for (const scalar of booleanLikeScalars) {
     addIssue(
       {
-        code: 'lint/yaml-boolean-like',
+        code: LINT_CODE.yamlBooleanLike,
         severity: 'warning',
         path: scalar.path,
         message: `Plain YAML scalar "${scalar.value}" is read as a boolean by YAML 1.1 parsers.`,
@@ -76,7 +77,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: Boolean
   const checkLocale = (path: string, value: unknown) => {
     if (isLocaleMap(value) && !Object.hasOwn(value, 'en')) {
       addIssue({
-        code: 'lint/locale-missing-en',
+        code: LINT_CODE.localeMissingEn,
         severity: 'warning',
         path,
         message: 'Locale map has no "en" entry.',
@@ -118,7 +119,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: Boolean
             question.options.length > LONG_CHOICE_WARNING_THRESHOLD
           ) {
             addIssue({
-              code: 'lint/long-choice-not-dropdown',
+              code: LINT_CODE.longChoiceNotDropdown,
               severity: 'warning',
               path: optionsPath,
               message: `Question "${question.id}" has ${question.options.length} options; more than ${LONG_CHOICE_WARNING_THRESHOLD} is hard to scan.`,
@@ -136,7 +137,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: Boolean
           });
           if (question.columns.length > GRID_COLUMN_WARNING_THRESHOLD) {
             addIssue({
-              code: 'lint/grid-too-wide',
+              code: LINT_CODE.gridTooWide,
               severity: 'warning',
               path: `${questionBase}/columns`,
               message: `Grid "${question.id}" has ${question.columns.length} columns; more than ${GRID_COLUMN_WARNING_THRESHOLD} stacks poorly on narrow screens.`,
@@ -168,7 +169,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: Boolean
   const estimate = estimateCompletionTime(definition);
   if (estimate.seconds > COMPLETION_TIME_WARNING_SECONDS) {
     addIssue({
-      code: 'lint/estimated-completion-time',
+      code: LINT_CODE.estimatedCompletionTime,
       severity: 'warning',
       path: '',
       message: `Estimated completion time is ${estimate.seconds} seconds across ${estimate.questions} questions (over the ${COMPLETION_TIME_WARNING_SECONDS} second guideline).`,

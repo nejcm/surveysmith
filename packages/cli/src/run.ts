@@ -7,6 +7,7 @@ import { errorMessage, formatDiagnostic, jsonOutput, usageError } from './format
 import { helpText } from './help';
 import { runLint } from './lint-command';
 import { stableJson } from './normalize';
+import { runPrompt } from './prompt-command';
 import { readSourceFile } from './source-file';
 import type { RunOptions, RunResult } from './types';
 import { validateSourceSafe, type ValidationOutcome } from './validate-file';
@@ -127,6 +128,7 @@ export async function runCli(args: string[], options: RunOptions = {}): Promise<
   if (command === 'validate') return runValidate(rest, cwd);
   if (command === 'lint') return runLint(rest, cwd);
   if (command === 'export') return runExport(rest, cwd);
+  if (command === 'prompt') return runPrompt(rest, cwd);
   if (command === undefined) return usageError('missing command');
   return usageError(`unknown command "${command}"; run "surveysmith --help" for usage`);
 }
