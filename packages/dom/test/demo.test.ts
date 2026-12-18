@@ -21,4 +21,6 @@ test('demo page loads the built DOM bundle, stylesheet and core import map', () 
   expect(html).toContain('"@surveysmith/core/agent": "../../core/dist/agent.js"');
   expect(html).toContain("import { mount } from '../dist/index.js';");
   expect(html).toContain("fetch('./survey.json')");
+  expect(html).toContain('white-space: pre-wrap');
+  expect(html).toContain('overflow-wrap: anywhere');
 });

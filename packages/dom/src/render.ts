@@ -29,14 +29,11 @@ export type RenderInput = {
 
 type HeadingTag = 'h3' | 'h4';
 
-type RenderableQuestion =
-  | QuestionSingle
-  | QuestionMulti
-  | QuestionGrid
-  | QuestionAgree
-  | Extract<Question, { type: 'text' }>
-  | Extract<Question, { type: 'longtext' }>
-  | Extract<Question, { type: 'info' }>;
+const RENDERABLE_TYPE_NAMES = ['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info'] as const;
+
+type RenderableType = (typeof RENDERABLE_TYPE_NAMES)[number];
+
+type RenderableQuestion = Extract<Question, { type: RenderableType }>;
 
 type HOptions = {
   key?: string;
@@ -61,15 +58,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   'submission/invalid-value': 'Enter a valid answer.',
 };
 
-export const RENDERABLE_TYPES: ReadonlySet<string> = new Set([
-  'single',
-  'multi',
-  'grid',
-  'agree',
-  'text',
-  'longtext',
-  'info',
-]);
+export const RENDERABLE_TYPES: ReadonlySet<string> = new Set(RENDERABLE_TYPE_NAMES);
+
+function isRenderableQuestion(question: Question): question is RenderableQuestion {
+  return RENDERABLE_TYPES.has(question.type);
+}
 
 export function assertRenderable(def: SurveyDefinition): void {
   for (const section of def.sections) {
@@ -201,8 +194,7 @@ function sameGridAnswer(question: QuestionGrid, current: unknown, prefilled: unk
   if (currentKeys.length !== prefilledKeys.length) return false;
   if (!currentKeys.every((key, index) => key === prefilledKeys[index])) return false;
   for (const row of question.rows) {
-    if (!Object.hasOwn(current, row.value) && !Object.hasOwn(prefilled, row.value)) continue;
-    if (!Object.hasOwn(current, row.value) || !Object.hasOwn(prefilled, row.value)) return false;
+    if (!Object.hasOwn(current, row.value)) continue;
     const left = current[row.value];
     const right = prefilled[row.value];
     if (question.mode === 'single') {
@@ -1045,7 +1037,7 @@ function renderPage(
       section?.description === undefined ? '' : resolveLocalizedText(section.description, input.locale);
     const sectionTitle =
       multipleSections && section?.title !== undefined ? resolveLocalizedText(section.title, input.locale) : '';
-    const headingTag: HeadingTag = multipleSections ? 'h4' : 'h3';
+    const headingTag: HeadingTag = multipleSections && sectionTitle !== '' ? 'h4' : 'h3';
     const questionNodes = state.page.questions
       .filter((questionId) => sectionByQuestion.get(questionId) === sectionId)
       .map((questionId) => {
@@ -1218,7 +1210,9 @@ export function renderSurvey(input: RenderInput): VNode {
   for (const section of input.def.sections) {
     if (!sectionMap.has(section.id)) sectionMap.set(section.id, section);
     for (const question of section.questions) {
-      if (!questionMap.has(question.id)) questionMap.set(question.id, question as RenderableQuestion);
+      if (!questionMap.has(question.id) && isRenderableQuestion(question)) {
+        questionMap.set(question.id, question);
+      }
       if (!sectionByQuestion.has(question.id)) sectionByQuestion.set(question.id, section.id);
     }
   }

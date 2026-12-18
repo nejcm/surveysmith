@@ -1,0 +1,33 @@
+- heading "Rate your current tooling (required)" [level=3]
+- paragraph: One column per row.
+- group "Rate your current tooling (required)":
+  - group "Speed":
+    - text: ""
+    - radio "Poor"
+    - text: Poor
+    - radio "Okay"
+    - text: Okay
+    - radio "Good"
+    - text: Good
+    - radio "Great"
+    - text: Great
+  - group "Clarity":
+    - text: ""
+    - radio "Poor"
+    - text: Poor
+    - radio "Okay"
+    - text: Okay
+    - radio "Good"
+    - text: Good
+    - radio "Great"
+    - text: Great
+  - group "Reliability":
+    - text: ""
+    - radio "Poor"
+    - text: Poor
+    - radio "Okay"
+    - text: Okay
+    - radio "Good"
+    - text: Good
+    - radio "Great"
+    - text: Great

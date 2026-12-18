@@ -1,0 +1,6 @@
+- group "Tools":
+  - text: ""
+  - checkbox "A"
+  - text: A
+  - checkbox "B"
+  - text: B

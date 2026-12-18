@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { VNode, VNodeChild } from '../src/vdom';
-import { matchChildren, shouldSkipValuePatch } from '../src/vdom';
+import { childrenMatchDom, matchChildren, shouldSkipValuePatch } from '../src/vdom';
 
 function el(key?: string, tag = 'div'): VNode {
   return key === undefined ? { tag } : { tag, key };
+}
+
+function shapeElement(tag: string): { nodeType: number; tagName: string } {
+  return { nodeType: 1, tagName: tag.toUpperCase() };
 }
 
 describe('matchChildren keyed patch decisions', () => {
@@ -41,5 +45,24 @@ describe('shouldSkipValuePatch', () => {
     expect(shouldSkipValuePatch('input', false)).toBe(false);
     expect(shouldSkipValuePatch('textarea', false)).toBe(false);
     expect(shouldSkipValuePatch('div', true)).toBe(false);
+  });
+});
+
+describe('childrenMatchDom', () => {
+  const text = { nodeType: 3 };
+
+  test('matches rendered element and text shapes including uppercase DOM tag names', () => {
+    const children: VNodeChild[] = [el('a', 'div'), 'label'];
+    expect(childrenMatchDom([shapeElement('div'), text], children)).toBe(true);
+    expect(childrenMatchDom([], [])).toBe(true);
+  });
+
+  test('rejects injected, missing, reordered and wrong-type DOM children', () => {
+    const children: VNodeChild[] = [el('a', 'div'), 'label'];
+    expect(childrenMatchDom([shapeElement('span'), shapeElement('div'), text], children)).toBe(false);
+    expect(childrenMatchDom([shapeElement('div')], children)).toBe(false);
+    expect(childrenMatchDom([shapeElement('div'), shapeElement('label')], children)).toBe(false);
+    expect(childrenMatchDom([text, shapeElement('div')], children)).toBe(false);
+    expect(childrenMatchDom([shapeElement('div'), text], [el('a', 'span'), 'label'])).toBe(false);
   });
 });

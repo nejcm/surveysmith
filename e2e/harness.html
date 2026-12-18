@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>surveysmith e2e harness</title>
+    <link rel="stylesheet" href="/packages/dom/dist/styles.css" />
+    <style>
+      #submission {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "@surveysmith/core": "/packages/core/dist/index.js",
+          "@surveysmith/core/agent": "/packages/core/dist/agent.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="survey"></div>
+    <pre id="submission" hidden></pre>
+    <script type="module">
+      import { mount } from '/packages/dom/dist/index.js';
+
+      const params = new URLSearchParams(location.search);
+      const defPath = params.get('def');
+      if (defPath !== null) {
+        try {
+          const response = await fetch(`/__definition?path=${encodeURIComponent(defPath)}`);
+          if (!response.ok) throw new Error(`definition ${defPath}: ${response.status}`);
+          const def = await response.json();
+          const output = document.getElementById('submission');
+          const mounted = mount(document.getElementById('survey'), def, {
+            onSubmit(submission) {
+              output.hidden = false;
+              output.textContent = JSON.stringify(submission, null, 2);
+              output.dataset.ready = 'true';
+            },
+          });
+          globalThis.survey = mounted.survey;
+          globalThis.def = def;
+        } catch (error) {
+          globalThis.surveysmithE2eMountError = error instanceof Error ? error.message : String(error);
+        }
+      }
+      globalThis.surveysmithE2eMounted = true;
+    </script>
+  </body>
+</html>

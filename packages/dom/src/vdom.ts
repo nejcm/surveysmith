@@ -50,3 +50,23 @@ export function matchChildren(oldChildren: readonly VNodeChild[], newChildren: r
 export function shouldSkipValuePatch(tag: string, active: boolean): boolean {
   return active && (tag === 'input' || tag === 'textarea');
 }
+
+export type DomChildNode = {
+  nodeType: number;
+  tagName?: string | null;
+};
+
+export function childrenMatchDom(nodes: ArrayLike<DomChildNode>, children: readonly VNodeChild[]): boolean {
+  if (nodes.length !== children.length) return false;
+  for (let index = 0; index < children.length; index += 1) {
+    const child = children[index];
+    const node = nodes[index];
+    if (child === undefined || node === undefined) return false;
+    if (typeof child === 'string') {
+      if (node.nodeType !== 3) return false;
+    } else if (node.nodeType !== 1 || node.tagName?.toLowerCase() !== child.tag) {
+      return false;
+    }
+  }
+  return true;
+}

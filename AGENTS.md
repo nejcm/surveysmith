@@ -32,6 +32,7 @@
 | Test                  | `bun run test`                  |
 | Size                  | `bun run size`                  |
 | Dependency check      | `bun run deps:check`            |
+| End to end            | `bun run e2e`                   |
 | Verify                | `bun run check`                 |
 
 ## Change workflow

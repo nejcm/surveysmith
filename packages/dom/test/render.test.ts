@@ -884,6 +884,53 @@ describe('localization, markup safety, progress and endings', () => {
     expect(elementChildren(questionNode(tree, 'q_two'))[0]?.tag).toBe('label');
   });
 
+  test('untitled sections keep question headings at h3 without skipping levels', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'untitled-section',
+      title: 'Multi',
+      pagination: 'single-page',
+      sections: [
+        {
+          id: 'bare',
+          description: 'No section title here',
+          questions: [
+            { id: 'info_bare', type: 'info', title: 'Bare info' },
+            {
+              id: 'grid_bare',
+              type: 'grid',
+              title: 'Bare grid',
+              mode: 'single',
+              rows: [{ value: 'r', label: 'Row' }],
+              columns: [{ value: 'c', label: 'Column' }],
+            },
+          ],
+        },
+        {
+          id: 'titled',
+          title: 'Titled section',
+          questions: [{ id: 'info_titled', type: 'info', title: 'Titled info' }],
+        },
+      ],
+    };
+    const tree = render({
+      def,
+      state: stateFor(['info_bare', 'grid_bare', 'info_titled'], {
+        page: { sections: ['bare', 'titled'], questions: ['info_bare', 'grid_bare', 'info_titled'] },
+        progress: { currentPage: 1, totalPages: 1, answered: 0, total: 0 },
+      }),
+    });
+    const sectionHeadings = findAll(tree, (node) => hasClass(node, SV_CLASS.sectionTitle));
+    expect(sectionHeadings.map((node) => [node.tag, textOf(node)])).toEqual([['h3', 'Titled section']]);
+    expect(byClass(tree, SV_CLASS.section).map((section) => attr(section, SV_ATTR.section))).toEqual([
+      'bare',
+      'titled',
+    ]);
+    expect(byKey(questionNode(tree, 'info_bare'), 'title')?.tag).toBe('h3');
+    expect(byKey(questionNode(tree, 'grid_bare'), 'title')?.tag).toBe('h3');
+    expect(byKey(questionNode(tree, 'info_titled'), 'title')?.tag).toBe('h4');
+  });
+
   test('hostile strings stay as data in tree text and attributes without injection', () => {
     const hostileId = 'x"><img src=x onerror="window.__xss=true"><span x="';
     const hostileSection = 's"><script>alert(1)</script>';

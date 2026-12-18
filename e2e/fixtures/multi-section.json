@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-sections",
+  "title": "Mixed section headings",
+  "pagination": "single-page",
+  "sections": [
+    {
+      "id": "bare_one",
+      "description": "An untitled section.",
+      "questions": [
+        { "id": "info_one", "type": "info", "title": "Untitled section info" },
+        { "id": "q_one", "type": "text", "title": "Question one" }
+      ]
+    },
+    {
+      "id": "titled",
+      "title": "Titled section",
+      "questions": [
+        { "id": "info_two", "type": "info", "title": "Titled section info" },
+        {
+          "id": "grid_two",
+          "type": "grid",
+          "title": "Titled section grid",
+          "mode": "single",
+          "rows": [
+            { "value": "row_a", "label": "Row A" },
+            { "value": "row_b", "label": "Row B" }
+          ],
+          "columns": [
+            { "value": "col_x", "label": "Column X" },
+            { "value": "col_y", "label": "Column Y" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bare_two",
+      "questions": [{ "id": "info_three", "type": "info", "title": "Trailing untitled info" }]
+    }
+  ]
+}

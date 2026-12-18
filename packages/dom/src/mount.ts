@@ -13,7 +13,14 @@ import { SV_ATTR, SV_CLASS } from './contract';
 import { focusIntent, type FocusIntent } from './focus';
 import { readHiddenFields } from './query';
 import { assertRenderable, renderSurvey } from './render';
-import { matchChildren, shouldSkipValuePatch, type VNode, type VNodeChild, type VNodeProps } from './vdom';
+import {
+  childrenMatchDom,
+  matchChildren,
+  shouldSkipValuePatch,
+  type VNode,
+  type VNodeChild,
+  type VNodeProps,
+} from './vdom';
 
 export type MountOptions = {
   onSubmit: (submission: Submission) => void | Promise<void>;
@@ -80,6 +87,10 @@ function patchChildren(
   oldChildren: readonly VNodeChild[],
   newChildren: readonly VNodeChild[],
 ): void {
+  if (!childrenMatchDom(parent.childNodes, oldChildren)) {
+    parent.replaceChildren(...newChildren.map((child) => createDomNode(doc, child)));
+    return;
+  }
   const oldNodes = Array.from(parent.childNodes);
   const matches = matchChildren(oldChildren, newChildren);
   const resultNodes: Node[] = [];

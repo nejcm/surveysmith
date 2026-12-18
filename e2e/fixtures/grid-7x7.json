@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "long-grid",
+  "title": "Long grid labels",
+  "pagination": "question",
+  "sections": [
+    {
+      "id": "main",
+      "title": "Rate each part of the workflow",
+      "questions": [
+        {
+          "id": "workflow_grid",
+          "type": "grid",
+          "mode": "single",
+          "title": "How much do you agree with each statement about your team's workflow?",
+          "rows": [
+            {
+              "value": "r1",
+              "label": "How long the team waits for automated checks before merging changes"
+            },
+            {
+              "value": "r2",
+              "label": "How clearly reviewers understand what changed in a large pull request"
+            },
+            {
+              "value": "r3",
+              "label": "How much confidence we have that released changes will not break users"
+            },
+            {
+              "value": "r4",
+              "label": "How easy it is to reproduce a reported problem on a local machine"
+            },
+            {
+              "value": "r5",
+              "label": "How often outdated documentation slows down onboarding new engineers"
+            },
+            {
+              "value": "r6",
+              "label": "How reliably our test suite catches regressions before a release ships"
+            },
+            {
+              "value": "r7",
+              "label": "How predictable deployment rollbacks are when something goes wrong"
+            }
+          ],
+          "columns": [
+            { "value": "c1", "label": "Strongly disagree" },
+            { "value": "c2", "label": "Disagree" },
+            { "value": "c3", "label": "Somewhat disagree" },
+            { "value": "c4", "label": "Neutral" },
+            { "value": "c5", "label": "Somewhat agree" },
+            { "value": "c6", "label": "Agree" },
+            { "value": "c7", "label": "Strongly agree" }
+          ]
+        }
+      ]
+    }
+  ]
+}

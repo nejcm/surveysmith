@@ -1,0 +1,41 @@
+- banner:
+  - heading "Developer tooling feedback" [level=1]
+  - paragraph: Tell us how you pick, configure and review the tools you use to write code.
+- status: /Page 1 of 4 · 0 of \d+ answered/
+- alert "There is a problem":
+  - heading "There is a problem" [level=2]
+  - list:
+    - listitem:
+      - 'link "Which role fits you best?: Answer this question."':
+        - /url: "#sv-sample-survey-role-opt-0"
+    - listitem:
+      - 'link "How often do you evaluate new developer tools?: Answer this question."':
+        - /url: "#sv-sample-survey-usage-opt-0"
+- heading "About you" [level=2]
+- heading "A few questions about your coding setup" [level=3]
+- paragraph: This sample has three paths depending on your answers.
+- group "Which role fits you best? (required)":
+  - text: ""
+  - paragraph: Answer this question.
+  - radio "Developer"
+  - text: Developer
+  - radio "Team lead"
+  - text: Team lead
+  - radio "Engineering manager"
+  - text: Engineering manager
+  - radio "Other"
+  - text: Other
+- group "How often do you evaluate new developer tools? (required)":
+  - text: ""
+  - paragraph: Answer this question.
+  - radio "Daily"
+  - text: Daily
+  - radio "Weekly"
+  - text: Weekly
+  - radio "Rarely"
+  - text: Rarely
+  - radio "Never"
+  - text: Never
+- text: Email for the follow-up study (optional)
+- textbox "Email for the follow-up study (optional)"
+- button "Next"
