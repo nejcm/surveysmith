@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/range-length-min-over-cap.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "range/length-min-greater-than-max",
+      "severity": "error",
+      "path": "/sections/0/questions/0/minLength",
+      "line": 10,
+      "column": 20,
+      "message": "minLength 6000 exceeds the effective maximum 5000.",
+      "hint": "Set \"minLength\" less than or equal to the effective maximum (min(maxLength ?? 5000, 5000))"
+    }
+  ]
+}

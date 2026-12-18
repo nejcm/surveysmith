@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/endings-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/endings",
+      "line": 11,
+      "column": 3,
+      "message": "Unknown property \"extra_screen\".",
+      "hint": "Remove or rename \"extra_screen\""
+    }
+  ]
+}

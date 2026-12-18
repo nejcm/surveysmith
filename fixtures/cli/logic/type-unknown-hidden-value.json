@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-unknown-hidden-value.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "type/unknown-hidden-value",
+      "severity": "error",
+      "path": "/sections/0/questions/0/visibleIf/eq",
+      "line": 13,
+      "column": 41,
+      "message": "Literal is not an allowed value for \"hidden.src\".",
+      "hint": "Use a declared value for \"hidden.src\""
+    }
+  ]
+}

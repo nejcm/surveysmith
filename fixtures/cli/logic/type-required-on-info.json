@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-required-on-info.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "type/required-on-info",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/required",
+      "line": 10,
+      "column": 19,
+      "message": "\"required\" on info question \"q1\" is ignored.",
+      "hint": "Remove \"required\"; info blocks have no answer"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/id-reserved-hidden.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "id/reserved-hidden",
+      "severity": "error",
+      "path": "/sections/0/id",
+      "line": 5,
+      "column": 9,
+      "message": "Id \"hidden\" is reserved.",
+      "hint": "Rename \"hidden\"; \"hidden\" prefixes hidden-field references"
+    }
+  ]
+}

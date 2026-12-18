@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/ranking-single-option.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-items",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options",
+      "line": 11,
+      "column": 11,
+      "message": "Array must contain at least 2 item(s).",
+      "hint": "Add at least 2 item(s)."
+    }
+  ]
+}

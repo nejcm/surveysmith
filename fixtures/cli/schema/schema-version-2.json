@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/schema-version-2.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/const",
+      "severity": "error",
+      "path": "/schemaVersion",
+      "line": 1,
+      "column": 16,
+      "message": "Value must be undefined.",
+      "hint": "Set \"schemaVersion\" to undefined"
+    }
+  ]
+}

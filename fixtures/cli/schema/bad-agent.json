@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/bad-agent.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/enum",
+      "severity": "error",
+      "path": "/sections/0/questions/0/agent",
+      "line": 10,
+      "column": 16,
+      "message": "Value must be one of: .",
+      "hint": "Use one of: "
+    }
+  ]
+}

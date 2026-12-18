@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/ending-missing-title.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "/endings/complete",
+      "line": 12,
+      "column": 5,
+      "message": "Missing required property \"title\".",
+      "hint": "Add \"title\""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/next-neither.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "/sections/0/next/0",
+      "line": 11,
+      "column": 9,
+      "message": "Missing required property \"goto\".",
+      "hint": "Add \"goto\" (or \"end\")"
+    }
+  ]
+}

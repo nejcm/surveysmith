@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-unknown-other.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/unknown-other",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/q",
+      "line": 16,
+      "column": 25,
+      "message": "Condition references \"q1.other\", which is not Other text on a single or multi question.",
+      "hint": "Set \"other\": true on \"q1\" or remove \".other\""
+    }
+  ]
+}

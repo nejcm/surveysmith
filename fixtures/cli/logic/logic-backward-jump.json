@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-backward-jump.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/backward-jump",
+      "severity": "error",
+      "path": "/sections/1/next/0/goto",
+      "line": 16,
+      "column": 15,
+      "message": "\"goto\" jumps backward to section \"main\".",
+      "hint": "Only forward jumps are allowed; use \"end\" to finish"
+    }
+  ]
+}

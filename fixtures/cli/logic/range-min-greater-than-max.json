@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/range-min-greater-than-max.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "range/min-greater-than-max",
+      "severity": "error",
+      "path": "/sections/0/questions/0/min",
+      "line": 10,
+      "column": 14,
+      "message": "min 10 is greater than max 5.",
+      "hint": "Set \"min\" less than or equal to \"max\""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/endings-empty.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-properties",
+      "severity": "error",
+      "path": "/endings",
+      "line": 10,
+      "column": 10,
+      "message": "Object must have at least 1 property/properties.",
+      "hint": "Add at least 1 property."
+    }
+  ]
+}

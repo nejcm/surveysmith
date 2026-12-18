@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-literal-null.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/any-of",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/eq",
+      "line": 13,
+      "column": 33,
+      "message": "Value must match one of the allowed types.",
+      "hint": "Use a string, number or boolean as appropriate."
+    }
+  ]
+}

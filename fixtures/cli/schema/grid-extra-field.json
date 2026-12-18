@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/grid-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/0",
+      "line": 7,
+      "column": 9,
+      "message": "Unknown property \"other\".",
+      "hint": "Remove or rename \"other\""
+    }
+  ]
+}

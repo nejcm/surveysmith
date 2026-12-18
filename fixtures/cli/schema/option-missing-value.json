@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/option-missing-value.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options/0",
+      "line": 11,
+      "column": 13,
+      "message": "Missing required property \"value\".",
+      "hint": "Add \"value\""
+    }
+  ]
+}

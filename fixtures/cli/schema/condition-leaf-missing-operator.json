@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-leaf-missing-operator.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf",
+      "line": 13,
+      "column": 20,
+      "message": "Object must have at least 2 property/properties.",
+      "hint": "Add an operator: eq, ne, in, notIn, gt, gte, lt, lte, contains, answered"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/required-string.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/questions/0/required",
+      "line": 10,
+      "column": 19,
+      "message": "Value must be of type boolean.",
+      "hint": "Use a boolean value."
+    }
+  ]
+}

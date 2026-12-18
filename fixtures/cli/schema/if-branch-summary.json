@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/if-branch-summary.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "/sections/0/questions/0",
+      "line": 7,
+      "column": 9,
+      "message": "Missing required property \"columns\".",
+      "hint": "Add \"columns\""
+    }
+  ]
+}

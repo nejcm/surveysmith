@@ -7,7 +7,7 @@ import { checkSize, defaultEntries } from './size';
 async function writeEntry(root: string, pkg: string, source: string): Promise<void> {
   const dir = join(root, 'packages', pkg, 'src');
   await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, 'index.ts'), source);
+  await writeFile(join(dir, pkg === 'cli' ? 'cli.ts' : 'index.ts'), source);
 }
 
 test('fails above budget and passes after oversized fixture is removed', async () => {
@@ -16,6 +16,7 @@ test('fails above budget and passes after oversized fixture is removed', async (
     await writeEntry(root, 'core', 'export {};\n');
     await writeEntry(root, 'dom', 'export {};\n');
     await writeEntry(root, 'server', 'export {};\n');
+    await writeEntry(root, 'cli', 'export {};\n');
     expect((await checkSize(defaultEntries(root))).ok).toBe(true);
 
     const noise = Buffer.from(crypto.getRandomValues(new Uint8Array(30_000))).toString('base64');
@@ -58,6 +59,27 @@ test('server budget excludes core and fails above its 6 KB budget', async () => 
     const noise = Buffer.from(crypto.getRandomValues(new Uint8Array(30_000))).toString('base64');
     await writeEntry(root, 'server', `export const noise = ${JSON.stringify(noise)};\n`);
     expect((await checkSize(server ? [server] : [])).ok).toBe(false);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('cli budget excludes runtime dependencies and fails above its 32 KB budget', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'surveysmith-size-'));
+  try {
+    await writeEntry(root, 'core', 'export const noise = 1;\n');
+    await writeEntry(
+      root,
+      'cli',
+      "import { noise } from '@surveysmith/core';\nimport Ajv from 'ajv';\nimport { parseDocument } from 'yaml';\nexport { noise, Ajv, parseDocument };\n",
+    );
+    const cli = defaultEntries(root).find((entry) => entry.name === 'cli');
+    expect(cli).toBeDefined();
+    expect((await checkSize(cli ? [cli] : [])).ok).toBe(true);
+
+    const noise = Buffer.from(crypto.getRandomValues(new Uint8Array(40_000))).toString('base64');
+    await writeEntry(root, 'cli', `export const noise = ${JSON.stringify(noise)};\n`);
+    expect((await checkSize(cli ? [cli] : [])).ok).toBe(false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

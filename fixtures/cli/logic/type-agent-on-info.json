@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-agent-on-info.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "type/agent-on-info",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/agent",
+      "line": 10,
+      "column": 16,
+      "message": "\"agent\" on info question \"q1\" is ignored.",
+      "hint": "Remove \"agent\"; info blocks have no answer"
+    }
+  ]
+}

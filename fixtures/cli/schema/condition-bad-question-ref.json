@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-bad-question-ref.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/pattern",
+      "severity": "error",
+      "path": "/sections/0/questions/0/visibleIf/q",
+      "line": 10,
+      "column": 25,
+      "message": "Value does not match pattern ^(?:hidden\\.[a-z][a-z0-9_]*|[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)?)$.",
+      "hint": "Match pattern ^(?:hidden\\.[a-z][a-z0-9_]*|[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)?)$; ids are lowercase (for example \"team_size\")"
+    }
+  ]
+}

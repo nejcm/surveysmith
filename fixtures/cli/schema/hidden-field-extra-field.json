@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/hidden-field-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/hidden/0",
+      "line": 5,
+      "column": 5,
+      "message": "Unknown property \"default\".",
+      "hint": "Remove or rename \"default\""
+    }
+  ]
+}

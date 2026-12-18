@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/bad-text-format-url.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/enum",
+      "severity": "error",
+      "path": "/sections/0/questions/0/format",
+      "line": 10,
+      "column": 17,
+      "message": "Value must be one of: .",
+      "hint": "Use one of: "
+    }
+  ]
+}

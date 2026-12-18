@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/missing-title.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "",
+      "line": 1,
+      "column": 1,
+      "message": "Missing required property \"title\".",
+      "hint": "Add \"title\""
+    }
+  ]
+}

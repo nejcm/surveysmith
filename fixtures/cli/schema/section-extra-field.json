@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/section-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0",
+      "line": 5,
+      "column": 5,
+      "message": "Unknown property \"number\".",
+      "hint": "Remove or rename \"number\""
+    }
+  ]
+}

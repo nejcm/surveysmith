@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-forward-reference.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/forward-reference",
+      "severity": "error",
+      "path": "/sections/0/questions/0/visibleIf/q",
+      "line": 10,
+      "column": 25,
+      "message": "Condition references \"q2\" before it is available.",
+      "hint": "Reference only earlier questions or hidden fields; reorder or split"
+    }
+  ]
+}

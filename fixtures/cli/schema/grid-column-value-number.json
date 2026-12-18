@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/grid-column-value-number.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/questions/0/columns/0/value",
+      "line": 14,
+      "column": 22,
+      "message": "Value must be of type string.",
+      "hint": "Use a string; quote YAML strings"
+    }
+  ]
+}

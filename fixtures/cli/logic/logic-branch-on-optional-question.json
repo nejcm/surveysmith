@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-branch-on-optional-question.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "logic/branch-on-optional-question",
+      "severity": "warning",
+      "path": "/sections/0/questions/1/visibleIf/q",
+      "line": 16,
+      "column": 25,
+      "message": "Condition branches on optional question \"q1\".",
+      "hint": "Mark \"q1\" required or accept that unanswered is false"
+    }
+  ]
+}

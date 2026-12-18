@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/rating-max-too-low.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/minimum",
+      "severity": "error",
+      "path": "/sections/0/questions/0/max",
+      "line": 10,
+      "column": 14,
+      "message": "Number must be >= 2.",
+      "hint": "Use a value >= 2."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-unknown-hidden.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/unknown-hidden",
+      "severity": "error",
+      "path": "/sections/0/questions/0/visibleIf/q",
+      "line": 10,
+      "column": 25,
+      "message": "Condition references \"hidden.src\", which is not a declared hidden field.",
+      "hint": "Declare the field in \"hidden\" or fix the id"
+    }
+  ]
+}

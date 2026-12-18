@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/empty-sections.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-items",
+      "severity": "error",
+      "path": "/sections",
+      "line": 4,
+      "column": 11,
+      "message": "Array must contain at least 1 item(s).",
+      "hint": "Add at least 1 item(s)."
+    }
+  ]
+}

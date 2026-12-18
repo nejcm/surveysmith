@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/id-reserved-name.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "id/reserved-name",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options/1/value",
+      "line": 12,
+      "column": 22,
+      "message": "Value \"__proto__\" is reserved.",
+      "hint": "Rename \"__proto__\"; it collides with JavaScript prototype properties"
+    }
+  ]
+}

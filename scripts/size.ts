@@ -5,6 +5,7 @@ export type SizeEntry = {
   entry: string;
   budgetBytes: number;
   external?: string[];
+  target?: 'browser' | 'node';
 };
 
 export type SizeResult = {
@@ -18,6 +19,7 @@ const coreBudget = 10 * 1024;
 const coreAgentBudget = 10 * 1024;
 const domBudget = 20 * 1024;
 const serverBudget = 6 * 1024;
+const cliBudget = 32 * 1024;
 
 export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry[] {
   return [
@@ -38,6 +40,13 @@ export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry
       budgetBytes: serverBudget,
       external: ['@surveysmith/core', '@surveysmith/core/*'],
     },
+    {
+      name: 'cli',
+      entry: join(rootDir, 'packages/cli/src/cli.ts'),
+      budgetBytes: cliBudget,
+      target: 'node',
+      external: ['@surveysmith/core', '@surveysmith/core/*', 'ajv', 'yaml'],
+    },
   ];
 }
 
@@ -54,7 +63,7 @@ export async function measure(entry: SizeEntry): Promise<SizeResult> {
   const options = {
     entrypoints: [entry.entry],
     format: 'esm' as const,
-    target: 'browser' as const,
+    target: entry.target ?? ('browser' as const),
     minify: true,
     write: false,
     external: entry.external ?? [],

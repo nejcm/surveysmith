@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-unknown-grid-row.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/unknown-grid-row",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/q",
+      "line": 19,
+      "column": 25,
+      "message": "Condition references \"g1.r2\", which is not a declared grid row.",
+      "hint": "Use an existing grid row \"g1.r2\""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-exclusive-not-multi.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "type/exclusive-not-multi",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options/0/exclusive",
+      "line": 11,
+      "column": 46,
+      "message": "\"exclusive\" is not allowed on a single option.",
+      "hint": "Use exclusive options only on multi questions"
+    }
+  ]
+}

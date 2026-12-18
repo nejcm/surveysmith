@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-unreachable-section.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/unreachable-section",
+      "severity": "error",
+      "path": "/sections/1",
+      "line": 12,
+      "column": 5,
+      "message": "Section \"second\" is unreachable.",
+      "hint": "Add a reachable \"goto\" or remove the unconditional jump before it"
+    }
+  ]
+}

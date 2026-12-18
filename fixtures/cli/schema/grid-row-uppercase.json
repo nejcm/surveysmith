@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/grid-row-uppercase.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/pattern",
+      "severity": "error",
+      "path": "/sections/0/questions/0/rows/0/value",
+      "line": 12,
+      "column": 22,
+      "message": "Value does not match pattern ^[a-z][a-z0-9_]*$.",
+      "hint": "Match pattern ^[a-z][a-z0-9_]*$; ids are lowercase (for example \"team_size\")"
+    }
+  ]
+}

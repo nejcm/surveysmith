@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/unknown-question-type.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/enum",
+      "severity": "error",
+      "path": "/sections/0/questions/0/type",
+      "line": 8,
+      "column": 15,
+      "message": "Value must be one of: .",
+      "hint": "Use one of: "
+    }
+  ]
+}

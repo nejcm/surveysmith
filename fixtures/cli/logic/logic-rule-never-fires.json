@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-rule-never-fires.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "logic/rule-never-fires",
+      "severity": "warning",
+      "path": "/sections/0/next/2",
+      "line": 18,
+      "column": 9,
+      "message": "This rule follows an unconditional rule and can never match.",
+      "hint": "Move it before the unconditional rule or delete it"
+    }
+  ]
+}

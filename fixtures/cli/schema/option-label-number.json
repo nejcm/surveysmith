@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/option-label-number.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options/0/label",
+      "line": 12,
+      "column": 20,
+      "message": "Value must be of type string.",
+      "hint": "Use a string; quote YAML strings"
+    }
+  ]
+}

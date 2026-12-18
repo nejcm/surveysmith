@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/schema-version-2-json.json",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/const",
+      "severity": "error",
+      "path": "/schemaVersion",
+      "line": 2,
+      "column": 20,
+      "message": "Value must be undefined.",
+      "hint": "Set \"schemaVersion\" to undefined"
+    }
+  ]
+}

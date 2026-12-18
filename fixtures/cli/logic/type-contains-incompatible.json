@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-contains-incompatible.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "type/contains-incompatible",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/contains",
+      "line": 16,
+      "column": 39,
+      "message": "\"contains\" is not allowed for single.",
+      "hint": "Use \"contains\" only on multi or text/longtext; use equality for choices"
+    }
+  ]
+}

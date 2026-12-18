@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/nps-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/0",
+      "line": 7,
+      "column": 9,
+      "message": "Unknown property \"extra\".",
+      "hint": "Remove or rename \"extra\""
+    }
+  ]
+}

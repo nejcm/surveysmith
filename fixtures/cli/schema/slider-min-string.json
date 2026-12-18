@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/slider-min-string.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/questions/0/min",
+      "line": 10,
+      "column": 14,
+      "message": "Value must be of type number.",
+      "hint": "Use a number value."
+    }
+  ]
+}

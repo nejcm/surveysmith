@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/na-option-label-number.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/questions/0/naOption/label",
+      "line": 11,
+      "column": 18,
+      "message": "Value must be of type string.",
+      "hint": "Use a string; quote YAML strings"
+    }
+  ]
+}

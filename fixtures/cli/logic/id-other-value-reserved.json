@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/id-other-value-reserved.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "id/other-value-reserved",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options/1/value",
+      "line": 13,
+      "column": 22,
+      "message": "Option value \"other\" is reserved when \"other\" is enabled.",
+      "hint": "Rename the option or disable \"other\"; \"other\" is the reserved Other sentinel"
+    }
+  ]
+}

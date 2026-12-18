@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-self-jump.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/self-jump",
+      "severity": "error",
+      "path": "/sections/0/next/0/goto",
+      "line": 11,
+      "column": 15,
+      "message": "\"goto\" jumps to its own section \"main\".",
+      "hint": "Point to a later section or use \"end\""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-unknown-option.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "type/unknown-option",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/eq",
+      "line": 17,
+      "column": 33,
+      "message": "Literal is not an allowed value for \"q1\".",
+      "hint": "Use a value from \"q1\"'s options/scale or the right literal type"
+    }
+  ]
+}

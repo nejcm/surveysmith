@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/hidden-value-empty-string.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-length",
+      "severity": "error",
+      "path": "/hidden/0/values/0",
+      "line": 6,
+      "column": 14,
+      "message": "String must be at least 1 character(s) long.",
+      "hint": "Use at least 1 character(s)."
+    }
+  ]
+}

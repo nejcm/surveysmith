@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-two-operators.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/max-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf",
+      "line": 13,
+      "column": 20,
+      "message": "Object must have at most 2 properties.",
+      "hint": "Keep exactly one operator: eq, ne, in, notIn, gt, gte, lt, lte, contains, answered"
+    }
+  ]
+}

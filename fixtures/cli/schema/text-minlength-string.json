@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/text-minlength-string.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/questions/0/minLength",
+      "line": 10,
+      "column": 20,
+      "message": "Value must be of type integer.",
+      "hint": "Use a integer value."
+    }
+  ]
+}

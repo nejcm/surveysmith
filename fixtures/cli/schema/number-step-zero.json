@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/number-step-zero.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/exclusive-minimum",
+      "severity": "error",
+      "path": "/sections/0/questions/0/step",
+      "line": 12,
+      "column": 15,
+      "message": "Number must be > 0.",
+      "hint": "Use a value greater than 0."
+    }
+  ]
+}

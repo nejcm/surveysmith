@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/hidden-values-nonstring.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/hidden/0/values/1",
+      "line": 6,
+      "column": 19,
+      "message": "Value must be of type string.",
+      "hint": "Use a string; quote YAML strings"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-any-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf",
+      "line": 13,
+      "column": 20,
+      "message": "Unknown property \"extra\".",
+      "hint": "Remove or rename \"extra\""
+    }
+  ]
+}

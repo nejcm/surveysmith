@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/empty-hidden-values.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-items",
+      "severity": "error",
+      "path": "/hidden/0/values",
+      "line": 6,
+      "column": 13,
+      "message": "Array must contain at least 1 item(s).",
+      "hint": "Add at least 1 item(s)."
+    }
+  ]
+}

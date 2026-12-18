@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/slider-missing-min.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "/sections/0/questions/0",
+      "line": 7,
+      "column": 9,
+      "message": "Missing required property \"min\".",
+      "hint": "Add \"min\""
+    }
+  ]
+}

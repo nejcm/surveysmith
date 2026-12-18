@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-unknown-operator.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf",
+      "line": 13,
+      "column": 20,
+      "message": "Unknown property \"foo\".",
+      "hint": "Remove \"foo\" or use a valid operator: eq, ne, in, notIn, gt, gte, lt, lte, contains, answered"
+    }
+  ]
+}

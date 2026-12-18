@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/na-option-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/0/naOption",
+      "line": 11,
+      "column": 11,
+      "message": "Unknown property \"value\".",
+      "hint": "Remove or rename \"value\""
+    }
+  ]
+}

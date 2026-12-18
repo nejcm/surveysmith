@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/bad-locale-key.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/property-names",
+      "severity": "error",
+      "path": "/sections/0/title",
+      "line": 7,
+      "column": 7,
+      "message": "Property name \"EN\" is not valid.",
+      "hint": "Use a locale key such as \"en\" or \"de\"."
+    }
+  ]
+}

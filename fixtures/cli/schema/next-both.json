@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/next-both.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/false-schema",
+      "severity": "error",
+      "path": "/sections/0/next/0/end",
+      "line": 12,
+      "column": 14,
+      "message": "Property \"end\" is not allowed here.",
+      "hint": "Remove \"end\""
+    }
+  ]
+}

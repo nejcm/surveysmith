@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/option-extra-field.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/additional-properties",
+      "severity": "error",
+      "path": "/sections/0/questions/0/options/0",
+      "line": 11,
+      "column": 13,
+      "message": "Unknown property \"note\".",
+      "hint": "Remove or rename \"note\""
+    }
+  ]
+}

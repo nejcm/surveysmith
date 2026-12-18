@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/bad-root-pagination.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/enum",
+      "severity": "error",
+      "path": "/pagination",
+      "line": 4,
+      "column": 13,
+      "message": "Value must be one of: .",
+      "hint": "Use one of: "
+    }
+  ]
+}

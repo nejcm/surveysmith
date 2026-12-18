@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rm } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assertSharedCoreSplit } from './core-split';
 
@@ -35,7 +35,7 @@ const builds = [
     package: 'cli',
     entrypoints: ['src/index.ts', 'src/cli.ts'],
     target: 'node' as const,
-    external: ['@surveysmith/core', '@surveysmith/core/*'],
+    external: ['@surveysmith/core', '@surveysmith/core/*', 'ajv', 'yaml'],
   },
 ];
 
@@ -70,5 +70,13 @@ for (const build of builds) {
     const name = source.slice(source.lastIndexOf('/') + 1);
     await mkdir(join(dir, 'dist'), { recursive: true });
     await copyFile(join(dir, source), join(dir, 'dist', name));
+  }
+  if (build.package === 'cli') {
+    const cliPath = join(dir, 'dist/cli.js');
+    const code = await readFile(cliPath, 'utf8');
+    if (!code.startsWith('#!')) await writeFile(cliPath, `#!/usr/bin/env node\n${code}`);
+    await chmod(cliPath, 0o755);
+    await mkdir(join(dir, 'dist/schema'), { recursive: true });
+    await copyFile(join(root, 'schema/v1.json'), join(dir, 'dist/schema/v1.json'));
   }
 }

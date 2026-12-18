@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/section-missing-questions.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/required",
+      "severity": "error",
+      "path": "/sections/0",
+      "line": 5,
+      "column": 5,
+      "message": "Missing required property \"questions\".",
+      "hint": "Add \"questions\""
+    }
+  ]
+}

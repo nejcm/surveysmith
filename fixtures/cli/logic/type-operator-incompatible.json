@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/type-operator-incompatible.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "type/operator-incompatible",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/gte",
+      "line": 16,
+      "column": 34,
+      "message": "Operator \"gte\" is not allowed for single.",
+      "hint": "Use an operator allowed for \"single\"; see condition tables"
+    }
+  ]
+}

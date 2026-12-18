@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/next-bad-goto.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/pattern",
+      "severity": "error",
+      "path": "/sections/0/next/0/goto",
+      "line": 11,
+      "column": 15,
+      "message": "Value does not match pattern ^[a-z][a-z0-9_]*$.",
+      "hint": "Match pattern ^[a-z][a-z0-9_]*$; ids are lowercase (for example \"team_size\")"
+    }
+  ]
+}

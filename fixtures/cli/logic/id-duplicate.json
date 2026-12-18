@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/id-duplicate.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "id/duplicate",
+      "severity": "error",
+      "path": "/sections/0/questions/1/id",
+      "line": 10,
+      "column": 13,
+      "message": "Duplicate id \"q1\".",
+      "hint": "Rename one \"q1\"; ids are unique across sections, questions and hidden fields"
+    }
+  ]
+}

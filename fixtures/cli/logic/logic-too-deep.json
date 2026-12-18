@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-too-deep.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/too-deep",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf",
+      "line": 17,
+      "column": 11,
+      "message": "Condition nesting exceeds the maximum depth of 32.",
+      "hint": "Flatten the condition; maximum nesting is 32"
+    }
+  ]
+}

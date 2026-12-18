@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/condition-empty-all.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/min-items",
+      "severity": "error",
+      "path": "/sections/0/questions/0/visibleIf/all",
+      "line": 10,
+      "column": 27,
+      "message": "Array must contain at least 1 item(s).",
+      "hint": "Add at least 1 item(s)."
+    }
+  ]
+}

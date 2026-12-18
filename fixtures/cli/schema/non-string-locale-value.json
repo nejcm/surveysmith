@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/schema/non-string-locale-value.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "schema/type",
+      "severity": "error",
+      "path": "/sections/0/title/de",
+      "line": 8,
+      "column": 11,
+      "message": "Value must be of type string.",
+      "hint": "Use a string; quote YAML strings"
+    }
+  ]
+}

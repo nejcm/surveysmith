@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/invalid/logic/logic-unknown-question.yaml",
+  "ok": false,
+  "issues": [
+    {
+      "code": "logic/unknown-question",
+      "severity": "error",
+      "path": "/sections/0/questions/1/visibleIf/q",
+      "line": 13,
+      "column": 25,
+      "message": "Condition references \"missing\", which is not a question id.",
+      "hint": "Use an existing question id (check spelling)"
+    }
+  ]
+}
