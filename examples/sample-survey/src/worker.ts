@@ -72,8 +72,11 @@ function submitHandler(env: Env): SubmitHandler {
     guards: [
       honeypot(),
       minTime({ secret: env.START_TOKEN_SECRET }),
-      turnstile({ secret: env.TURNSTILE_SECRET_KEY }),
       rateLimit({ limiter: env.SUBMIT_RATE_LIMITER }),
+      turnstile({
+        secret: env.TURNSTILE_SECRET_KEY,
+        remoteip: (request) => request.headers.get('cf-connecting-ip') ?? undefined,
+      }),
     ],
     async onSubmit(submission, { now }) {
       await storeSubmission(env.DB, submission, now);
@@ -92,7 +95,9 @@ function escapeHtml(value: string): string {
 }
 
 function pageTitle(): string {
-  return typeof definition.title === 'string' ? definition.title : 'Survey';
+  const title = definition.title;
+  if (typeof title === 'string') return title;
+  return title.en ?? Object.values(title)[0] ?? 'Survey';
 }
 
 function renderPage(definitionHashValue: string, startToken: string, env: Env): string {
@@ -128,12 +133,44 @@ function renderPage(definitionHashValue: string, startToken: string, env: Env): 
 </html>`;
 }
 
+function internalErrorResponse(): Response {
+  const issue = {
+    code: 'submission/internal-error',
+    severity: 'error',
+    path: '',
+    message: 'internal-error',
+    hint: 'Try again later',
+  };
+  return new Response(JSON.stringify({ ok: false, issues: [issue] }), {
+    status: 500,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const url = new URL(request.url);
       if (url.pathname.startsWith('/assets/')) return await env.ASSETS.fetch(request);
-      if (url.pathname === '/submit') return await submitHandler(env)(request);
+      if (url.pathname === '/submit') {
+        try {
+          return await submitHandler(env)(request);
+        } catch {
+          return internalErrorResponse();
+        }
+      }
+      if (request.method === 'GET' && url.pathname === '/start-token') {
+        const startToken = await issueStartToken(env.START_TOKEN_SECRET);
+        return new Response(JSON.stringify({ startToken }), {
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+          },
+        });
+      }
       if (request.method === 'GET' && url.pathname === '/') {
         const [definitionHashValue, startToken] = await Promise.all([
           definitionHash(),

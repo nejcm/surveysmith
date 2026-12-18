@@ -2,7 +2,7 @@
 
 A small, copyable reference deployment for `examples/sample-survey`:
 
-- Worker (`src/worker.ts`): serves the page with a signed start token, handles `POST /submit` with `@surveysmith/server` (`honeypot`, `minTime`, fail-closed `turnstile`, and `rateLimit` on the Workers rate-limit binding), and writes to D1.
+- Worker (`src/worker.ts`): serves the page with a signed start token (and `GET /start-token` to refresh an expired token without reloading), handles `POST /submit` with `@surveysmith/server` (`honeypot`, `minTime`, `rateLimit` on the Workers rate-limit binding, then fail-closed `turnstile`), and writes to D1.
 - Browser entry (`src/app.ts`) built to `public/assets/app.js` by `scripts/build-assets.ts`; `mount` from `@surveysmith/dom` renders the survey.
 - D1 schema in `migrations/0001_init.sql`: `responses` and an unlinked `contacts` table.
 - `scripts/dump.ts`: dumps local D1 `responses` rows to JSON Lines for `surveysmith export`.
@@ -50,7 +50,7 @@ The dump script reads local D1 through Wrangler's `DB` binding and writes one su
 
 ```sh
 bun scripts/dump.ts --out responses.jsonl
-bunx surveysmith export survey.json responses.jsonl --out responses.csv
+bun ../../packages/cli/dist/cli.js export survey.json responses.jsonl --out responses.csv
 bun scripts/analyze.ts survey.json responses.csv
 ```
 
@@ -101,7 +101,7 @@ From the repo root:
 bun run e2e
 ```
 
-This runs the existing Playwright suite and then the example project (`e2e/playwright.example.config.ts`), which starts `wrangler dev` on `127.0.0.1:8788` with a fresh local D1 in `.wrangler/e2e-state`. It submits the full (complete), jump (complete) and `?src=referral` (screen-out) paths in Chromium, dumps D1 rows, runs `surveysmith export`, checks CSV columns against `survey.json`, runs `analyze.ts`, and sends direct tamper requests (`stale definitionHash` -> 409, answer to a hidden question -> 400). The e2e server passes Cloudflare's documented Turnstile test keys via `--var`, so it needs network access to `challenges.cloudflare.com` and does not need a Cloudflare account or `.dev.vars`.
+This runs the existing Playwright suite and then the example project (`e2e/playwright.example.config.ts`), which starts `wrangler dev` on `127.0.0.1:8788` with a fresh local D1 in `.wrangler/e2e-state`. It submits the full (complete), jump (complete), section-skipped via `visibleIf` (complete), and `?src=referral` (screen-out) paths in Chromium, dumps D1 rows, runs `surveysmith export`, checks CSV columns against `survey.json`, runs `analyze.ts`, sends direct tamper requests (`stale definitionHash` -> 409, answer to a hidden question -> 400), checks the guards (`honeypot`, `minTime`, fail-closed Turnstile, rate-limit 429) and verifies the client keeps answers and shows retry UI without reloading. The e2e server passes Cloudflare's documented Turnstile test keys via `--var`, so it needs network access to `challenges.cloudflare.com` and does not need a Cloudflare account or `.dev.vars`.
 
 Run only the example project (after `bun run build`):
 

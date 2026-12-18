@@ -178,8 +178,8 @@ function submitHandler(env: Env) {
     guards: [
       honeypot(),
       minTime({ secret: env.START_TOKEN_SECRET }),
-      turnstile({ secret: env.TURNSTILE_SECRET_KEY }),
       rateLimit({ limiter: env.SUBMIT_RATE_LIMITER }),
+      turnstile({ secret: env.TURNSTILE_SECRET_KEY }),
     ],
     async onSubmit(submission: Submission) {
       await env.DB.prepare(

@@ -16,6 +16,8 @@ export type ResponseRow = {
 };
 
 export function responseRecord(row: ResponseRow): Record<string, unknown> {
+  const meta = JSON.parse(row.meta) as Record<string, unknown>;
+  meta.outcome = row.outcome;
   return {
     id: row.id,
     schemaVersion: 1,
@@ -24,7 +26,7 @@ export function responseRecord(row: ResponseRow): Record<string, unknown> {
     durationSeconds: row.duration_seconds,
     answers: JSON.parse(row.answers),
     hidden: JSON.parse(row.hidden),
-    meta: JSON.parse(row.meta),
+    meta,
   };
 }
 

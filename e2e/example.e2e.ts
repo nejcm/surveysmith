@@ -2,12 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
+import { parseCsv } from '../examples/sample-survey/scripts/analyze';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const exampleDir = join(root, 'examples/sample-survey');
 const stateDir = join(exampleDir, '.wrangler/e2e-state');
 const wranglerBin = join(exampleDir, 'node_modules/.bin/wrangler');
+const PREFILL_EMAIL = 'prefilled@example.com';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -71,8 +73,15 @@ function d1Query<T>(sql: string): T[] {
   return parsed[0]?.results ?? [];
 }
 
-async function waitForReady(page: Page): Promise<void> {
-  await page.goto('/');
+async function readBootstrap(request: APIRequestContext): Promise<{ definitionHash: string; startToken: string }> {
+  const html = await (await request.get('/')).text();
+  const match = /<script type="application\/json" id="survey-bootstrap">([\s\S]*?)<\/script>/.exec(html);
+  expect(match).not.toBeNull();
+  return JSON.parse(match![1]!) as { definitionHash: string; startToken: string };
+}
+
+async function waitForReady(page: Page, url = '/'): Promise<void> {
+  await page.goto(url);
   await expect(page.locator('.sv-root')).toBeVisible();
   await page.waitForFunction(
     () => {
@@ -110,9 +119,9 @@ async function clickAndWaitForSubmit(page: Page, action: 'next' | 'submit', head
 }
 
 async function fillFullPath(page: Page): Promise<void> {
+  await expect(page.locator('#sv-sample-survey-email-input')).toHaveValue(PREFILL_EMAIL);
   await choose(page, 'role', 'developer');
   await choose(page, 'usage', 'daily');
-  await page.locator('#sv-sample-survey-email-input').fill('full@example.com');
   await page.locator('[data-sv-action="next"]').click();
   await expectHeading(page, 'Your team workflow');
 
@@ -143,30 +152,37 @@ async function fillJumpPath(page: Page): Promise<void> {
   await clickAndWaitForSubmit(page, 'submit', 'Thanks for the feedback');
 }
 
+async function fillSkippedPath(page: Page): Promise<void> {
+  await choose(page, 'role', 'developer');
+  await choose(page, 'usage', 'never');
+  await page.locator('[data-sv-action="next"]').click();
+  await expectHeading(page, 'Decision making');
+  await choose(page, 'friction', 'setup');
+  await page.locator('#sv-sample-survey-final_note-input').fill('Skipped path note');
+  await page.locator('[data-sv-action="next"]').click();
+  await expectHeading(page, 'Before you go');
+  await page.locator('#sv-sample-survey-note-input').fill('Skipped path closing');
+  await clickAndWaitForSubmit(page, 'submit', 'Thanks for the feedback');
+}
+
 async function fillScreenOutPath(page: Page): Promise<void> {
-  await page.goto('/?src=referral');
-  await expect(page.locator('.sv-root')).toBeVisible();
-  await page.waitForFunction(
-    () => {
-      const input = document.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]');
-      return input !== null && input.value.length > 0;
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
-  await page.waitForTimeout(3_200);
   await choose(page, 'role', 'developer');
   await choose(page, 'usage', 'weekly');
   await clickAndWaitForSubmit(page, 'submit', 'Thanks for stopping by');
 }
 
-test('submits complete, jump and screen-out paths, dumps, exports and analyzes rows', async ({ page }, testInfo) => {
-  await waitForReady(page);
+test('submits all paths, dumps, exports and analyzes rows', async ({ page }, testInfo) => {
+  const prefill = encodeURIComponent(JSON.stringify({ email: PREFILL_EMAIL }));
+  await waitForReady(page, `/#prefill=${prefill}`);
   await fillFullPath(page);
 
   await waitForReady(page);
   await fillJumpPath(page);
 
+  await waitForReady(page);
+  await fillSkippedPath(page);
+
+  await waitForReady(page, '/?src=referral');
   await fillScreenOutPath(page);
 
   const jsonlPath = testInfo.outputPath('responses.jsonl');
@@ -180,30 +196,32 @@ test('submits complete, jump and screen-out paths, dumps, exports and analyzes r
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line) as Record<string, unknown>);
-  expect(records).toHaveLength(3);
+  expect(records).toHaveLength(4);
 
   const definition = JSON.parse(await readFile(join(exampleDir, 'survey.json'), 'utf8')) as DefinitionLike;
-  const full = records.find((record) => (record.answers as Record<string, unknown>).usage === 'daily') as Record<
-    string,
-    unknown
-  >;
-  const jump = records.find((record) => (record.answers as Record<string, unknown>).usage === 'rarely') as Record<
-    string,
-    unknown
-  >;
+  const byUsage = (usage: string): Record<string, unknown> =>
+    records.find((record) => (record.answers as Record<string, unknown>).usage === usage) as Record<string, unknown>;
+  const full = byUsage('daily');
+  const jump = byUsage('rarely');
+  const skipped = byUsage('never');
   const screenedOut = records.find((record) => (record.meta as Record<string, unknown>).outcome === 'screen-out') as
     | Record<string, unknown>
     | undefined;
   expect(full).toBeDefined();
   expect(jump).toBeDefined();
+  expect(skipped).toBeDefined();
   expect(screenedOut).toBeDefined();
 
   expect((full.answers as Record<string, unknown>).role).toBe('developer');
   expect(full.answers).not.toHaveProperty('email');
+  expect(full.meta).toEqual({ outcome: 'complete', prefilled: {}, client: {} });
   expect(full.hidden).toEqual({});
-  expect((full.meta as Record<string, Record<string, unknown>>).client).toEqual({});
-  expect(full.meta).not.toHaveProperty('startToken');
   expect((jump.answers as Record<string, unknown>).role).toBe('lead');
+  expect((skipped.answers as Record<string, unknown>).role).toBe('developer');
+  expect(skipped.answers).not.toHaveProperty('workflow');
+  expect(skipped.answers).not.toHaveProperty('team_note');
+  expect(skipped.answers).not.toHaveProperty('explainable');
+  expect(skipped.meta).toEqual({ outcome: 'complete', prefilled: {}, client: {} });
   expect(screenedOut!.hidden).toEqual({ src: 'referral' });
   expect((screenedOut!.answers as Record<string, unknown>).role).toBe('developer');
   expect(screenedOut!.meta).toMatchObject({ outcome: 'screen-out' });
@@ -231,12 +249,12 @@ test('submits complete, jump and screen-out paths, dumps, exports and analyzes r
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'contacts'",
   )[0]?.sql;
   expect(contactSql).toContain('WITHOUT ROWID');
-  expect(d1Query<{ email: string }>('SELECT email FROM contacts')).toEqual([{ email: 'full@example.com' }]);
+  expect(d1Query<{ email: string }>('SELECT email FROM contacts')).toEqual([{ email: PREFILL_EMAIL }]);
   const rawResponses = d1Query<{ answers: string; hidden: string; meta: string }>(
     'SELECT answers, hidden, meta FROM responses',
   );
-  expect(JSON.stringify(rawResponses)).not.toContain('full@example.com');
-  expect(d1Query<{ count: number }>('SELECT count(*) AS count FROM responses')).toEqual([{ count: 3 }]);
+  expect(JSON.stringify(rawResponses)).not.toContain(PREFILL_EMAIL);
+  expect(d1Query<{ count: number }>('SELECT count(*) AS count FROM responses')).toEqual([{ count: 4 }]);
 
   const csvPath = testInfo.outputPath('responses.csv');
   const exported = spawnSync(
@@ -246,25 +264,31 @@ test('submits complete, jump and screen-out paths, dumps, exports and analyzes r
   );
   expect(exported.status, exported.stderr).toBe(0);
   const csvText = await readFile(csvPath, 'utf8');
-  const csvRows = csvText
-    .trimEnd()
-    .split('\n')
-    .map((line) => line.split(','));
+  const csvRows = parseCsv(csvText);
   expect(csvRows[0]).toEqual(expectedColumns(definition));
-  expect(csvRows).toHaveLength(4);
-  expect(csvText).not.toContain('full@example.com');
+  expect(csvRows).toHaveLength(5);
+  expect(csvText).not.toContain(PREFILL_EMAIL);
   const header = csvRows[0]!;
   const outcomeIndex = header.indexOf('outcome');
   const roleIndex = header.indexOf('role');
+  const usageIndex = header.indexOf('usage');
+  const frictionIndex = header.indexOf('friction');
   const hiddenSrcIndex = header.indexOf('hidden.src');
   const emailIndex = header.indexOf('email');
   const durationIndex = header.indexOf('duration_seconds');
+  const workflowTestingIndex = header.indexOf('workflow.testing');
+  const reviewSpeedIndex = header.indexOf('review.speed');
   const rows = csvRows.slice(1);
-  expect(rows.map((row) => row[outcomeIndex]).toSorted()).toEqual(['complete', 'complete', 'screen-out']);
-  expect(rows.map((row) => row[roleIndex]).toSorted()).toEqual(['developer', 'developer', 'lead']);
+  expect(rows.map((row) => row[outcomeIndex]).toSorted()).toEqual(['complete', 'complete', 'complete', 'screen-out']);
+  expect(rows.map((row) => row[roleIndex]).toSorted()).toEqual(['developer', 'developer', 'developer', 'lead']);
   expect(rows.filter((row) => row[emailIndex] !== '')).toEqual([]);
-  expect(rows.map((row) => row[hiddenSrcIndex]).toSorted()).toEqual(['', '', 'referral']);
+  expect(rows.map((row) => row[hiddenSrcIndex]).toSorted()).toEqual(['', '', '', 'referral']);
   for (const row of rows) expect(Number(row[durationIndex])).toBeGreaterThanOrEqual(3);
+  const skippedRow = rows.find((row) => row[usageIndex] === 'never');
+  expect(skippedRow).toBeDefined();
+  expect(skippedRow![frictionIndex]).toBe('setup');
+  expect(skippedRow![workflowTestingIndex]).toBe('0');
+  expect(skippedRow![reviewSpeedIndex]).toBe('');
 
   const analyzed = spawnSync(
     'bun',
@@ -273,16 +297,16 @@ test('submits complete, jump and screen-out paths, dumps, exports and analyzes r
   );
   expect(analyzed.status, analyzed.stderr).toBe(0);
   expect(analyzed.stdout).toContain('Developer tooling feedback (sample-survey)');
-  expect(analyzed.stdout).toContain('Responses: 3');
-  expect(analyzed.stdout).toContain('Outcomes: complete=2, screen-out=1');
+  expect(analyzed.stdout).toContain('Responses: 4');
+  expect(analyzed.stdout).toContain('Outcomes: complete=3, screen-out=1');
+  expect(analyzed.stdout).toContain(
+    'Which role fits you best? (role): Developer=3, Team lead=1, Engineering manager=0; other selected=0, other written=0',
+  );
   expect(analyzed.stdout).toContain('hidden.src: website=0, newsletter=0, referral=1');
 });
 
 test('rejects a stale definitionHash with 409 and a hidden answer with 400', async ({ request }) => {
-  const html = await (await request.get('/')).text();
-  const match = /<script type="application\/json" id="survey-bootstrap">([\s\S]*?)<\/script>/.exec(html);
-  expect(match).not.toBeNull();
-  const bootstrap = JSON.parse(match![1]!) as { definitionHash: string; startToken: string };
+  const bootstrap = await readBootstrap(request);
   const base = {
     schemaVersion: 1,
     surveyId: 'sample-survey',
@@ -310,4 +334,147 @@ test('rejects a stale definitionHash with 409 and a hidden answer with 400', asy
   expect(hiddenBody.issues).toContainEqual(
     expect.objectContaining({ code: 'submission/hidden-answer', path: '/answers/team_note' }),
   );
+});
+
+test('keeps answers and shows retry UI without reloading on min-time and turnstile failures', async ({ page }) => {
+  let submitCalls = 0;
+  await page.route('**/submit', async (route) => {
+    submitCalls += 1;
+    const code =
+      submitCalls === 1 ? 'submission/min-time' : submitCalls === 2 ? 'submission/turnstile-failed' : undefined;
+    if (code === undefined) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: false,
+        issues: [{ code, severity: 'error', path: '', message: 'failed', hint: 'Retry' }],
+      }),
+    });
+  });
+  await page.goto('/?src=referral');
+  await expect(page.locator('.sv-root')).toBeVisible();
+  await page.waitForFunction(
+    () => {
+      const input = document.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]');
+      return input !== null && input.value.length > 0;
+    },
+    undefined,
+    { timeout: 30_000 },
+  );
+  await choose(page, 'role', 'developer');
+  await choose(page, 'usage', 'weekly');
+  await page.evaluate(() => {
+    (window as unknown as { keptMarker: boolean }).keptMarker = true;
+  });
+  const marker = (): Promise<boolean> =>
+    page.evaluate(() => (window as unknown as { keptMarker?: boolean }).keptMarker === true);
+  const assertRetryUi = async (expectedCalls: number): Promise<void> => {
+    expect(submitCalls).toBe(expectedCalls);
+    expect(await marker()).toBe(true);
+    const summary = page.locator('[data-sv-error-summary]');
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText('Your answers could not be submitted. Please try again.');
+    await expect(page.locator('[data-sv-action="retry"]')).toBeVisible();
+  };
+
+  await page.locator('[data-sv-action="submit"]').click();
+  await assertRetryUi(1);
+
+  await page.locator('[data-sv-action="retry"]').click();
+  await assertRetryUi(2);
+
+  await page.unroute('**/submit');
+  await page.waitForTimeout(3_200);
+  const responsePromise = page.waitForResponse(
+    (response) => response.url().endsWith('/submit') && response.request().method() === 'POST',
+  );
+  await page.locator('[data-sv-action="retry"]').click();
+  const response = await responsePromise;
+  expect(response.status()).toBe(200);
+  await expectHeading(page, 'Thanks for stopping by');
+  expect(await marker()).toBe(true);
+
+  const latest = d1Query<{ answers: string }>('SELECT answers FROM responses ORDER BY rowid DESC LIMIT 1')[0];
+  expect(latest).toBeDefined();
+  expect(JSON.parse(latest!.answers)).toEqual({ role: 'developer', usage: 'weekly' });
+});
+
+test('enforces honeypot, min-time, fail-closed turnstile and rate limit', async ({ request }) => {
+  const bootstrap = await readBootstrap(request);
+  const tokenResponse = await request.get('/start-token');
+  expect(tokenResponse.status()).toBe(200);
+  const tokenBody = (await tokenResponse.json()) as { startToken?: unknown };
+  expect(tokenBody.startToken).toMatch(/^v1\.\d+\.[0-9a-f]{64}$/);
+
+  const valid = {
+    schemaVersion: 1,
+    surveyId: 'sample-survey',
+    definitionHash: bootstrap.definitionHash,
+    answers: { role: 'developer', usage: 'never', friction: 'setup' },
+    hidden: {},
+    meta: { outcome: 'complete', prefilled: {} },
+  };
+
+  const minTimeResponse = await request.post('/submit', {
+    data: {
+      ...valid,
+      meta: {
+        ...valid.meta,
+        startToken: bootstrap.startToken,
+        client: { 'cf-turnstile-response': 'XXXX.DUMMY.TOKEN.XXXX' },
+      },
+    },
+  });
+  expect(minTimeResponse.status()).toBe(400);
+  const minTimeBody = (await minTimeResponse.json()) as { issues: Array<{ code: string; path: string }> };
+  expect(minTimeBody.issues).toContainEqual(
+    expect.objectContaining({ code: 'submission/min-time', path: '/meta/startToken' }),
+  );
+
+  await new Promise((resolve) => setTimeout(resolve, 3_200));
+
+  const honeypotResponse = await request.post('/submit', {
+    data: {
+      ...valid,
+      meta: {
+        ...valid.meta,
+        startToken: bootstrap.startToken,
+        client: { honeypot: 'gotcha', 'cf-turnstile-response': 'XXXX.DUMMY.TOKEN.XXXX' },
+      },
+    },
+  });
+  expect(honeypotResponse.status()).toBe(400);
+  const honeypotBody = (await honeypotResponse.json()) as { issues: Array<{ code: string }> };
+  expect(honeypotBody.issues).toContainEqual(expect.objectContaining({ code: 'submission/honeypot' }));
+
+  const turnstileResponse = await request.post('/submit', {
+    data: { ...valid, meta: { ...valid.meta, startToken: bootstrap.startToken, client: {} } },
+  });
+  expect(turnstileResponse.status()).toBe(400);
+  const turnstileBody = (await turnstileResponse.json()) as { issues: Array<{ code: string }> };
+  expect(turnstileBody.issues).toContainEqual(expect.objectContaining({ code: 'submission/turnstile-failed' }));
+
+  let limited: APIResponse | undefined;
+  const headers = { 'CF-Connecting-IP': '203.0.113.77' };
+  for (let attempt = 0; attempt < 35; attempt += 1) {
+    const response = await request.post('/submit', {
+      headers,
+      data: { ...valid, meta: { ...valid.meta, startToken: bootstrap.startToken, client: {} } },
+    });
+    if (response.status() === 429) {
+      limited = response;
+      break;
+    }
+    expect(response.status(), 'requests before the 31st should pass the rate limit and fail turnstile').toBe(400);
+    const body = (await response.json()) as { issues: Array<{ code: string }> };
+    expect(body.issues).toContainEqual(expect.objectContaining({ code: 'submission/turnstile-failed' }));
+  }
+  expect(limited).toBeDefined();
+  expect(limited!.headers()['retry-after']).toBe('60');
+  const limitedBody = (await limited!.json()) as { issues: Array<{ code: string }> };
+  expect(limitedBody.issues).toContainEqual(expect.objectContaining({ code: 'submission/rate-limited' }));
 });

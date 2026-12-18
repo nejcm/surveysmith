@@ -22,7 +22,6 @@
       "name": "@surveysmith/sample-survey",
       "version": "0.0.0",
       "devDependencies": {
-        "@surveysmith/cli": "workspace:*",
         "@surveysmith/core": "workspace:*",
         "@surveysmith/dom": "workspace:*",
         "@surveysmith/server": "workspace:*",

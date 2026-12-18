@@ -6,14 +6,13 @@
   "scripts": {
     "analyze": "bun scripts/analyze.ts",
     "build:assets": "bun scripts/build-assets.ts",
-    "build:survey": "surveysmith validate survey.yaml --out survey.json && bun ../../node_modules/.bin/oxfmt survey.json",
+    "build:survey": "bun ../../packages/cli/dist/cli.js validate survey.yaml --out survey.json && bun ../../node_modules/.bin/oxfmt survey.json",
     "deploy": "bun scripts/build-assets.ts && wrangler deploy",
     "dev": "bun scripts/build-assets.ts && wrangler d1 migrations apply DB --local --force && wrangler dev",
     "dump": "bun scripts/dump.ts",
     "e2e:server": "bun scripts/e2e-server.ts"
   },
   "devDependencies": {
-    "@surveysmith/cli": "workspace:*",
     "@surveysmith/core": "workspace:*",
     "@surveysmith/dom": "workspace:*",
     "@surveysmith/server": "workspace:*",

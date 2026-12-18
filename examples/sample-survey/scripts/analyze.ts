@@ -81,6 +81,25 @@ function countValues(records: Record<string, string>[], column: string): Map<str
   return counts;
 }
 
+function countMultiValues(records: Record<string, string>[], column: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const record of records) {
+    const raw = record[column] ?? '';
+    if (raw === '') continue;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) continue;
+      for (const value of parsed) {
+        if (typeof value !== 'string') continue;
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return counts;
+}
+
 function formatOptionCounts(values: Array<{ value: string; label: string }>, counts: Map<string, number>): string {
   const parts = values.map(({ value, label }) => `${label}=${counts.get(value) ?? 0}`);
   return parts.length > 0 ? parts.join(', ') : 'no options';
@@ -100,7 +119,7 @@ export function analyze(definition: SurveyDefinition, csvText: string): string {
     }
   }
   const records = rows.slice(1).map((row) => {
-    const record: Record<string, string> = {};
+    const record = Object.create(null) as Record<string, string>;
     header.forEach((name, index) => {
       record[name] = row[index] ?? '';
     });
@@ -141,7 +160,9 @@ export function analyze(definition: SurveyDefinition, csvText: string): string {
         }));
         if (question.type === 'single' && question.other === true) {
           const other = records.filter((record) => (record[`${question.id}.other`] ?? '') !== '').length;
-          lines.push(`${title} (${question.id}): ${formatOptionCounts(options, counts)}; other written=${other}`);
+          lines.push(
+            `${title} (${question.id}): ${formatOptionCounts(options, counts)}; other selected=${counts.get('other') ?? 0}, other written=${other}`,
+          );
         } else {
           lines.push(`${title} (${question.id}): ${formatOptionCounts(options, counts)}`);
         }
@@ -157,9 +178,10 @@ export function analyze(definition: SurveyDefinition, csvText: string): string {
         lines.push(`${title} (${question.id}): ${parts.join(', ')}`);
       } else if (question.type === 'grid') {
         const rowParts = question.rows.map((row) => {
-          const counts = countValues(records, `${question.id}.${row.value}`);
+          const column = `${question.id}.${row.value}`;
+          const counts = question.mode === 'multi' ? countMultiValues(records, column) : countValues(records, column);
           const cells = question.columns
-            .map((column) => `${localizedText(column.label)}=${counts.get(column.value) ?? 0}`)
+            .map((option) => `${localizedText(option.label)}=${counts.get(option.value) ?? 0}`)
             .join('/');
           return `${localizedText(row.label)}[${cells}]`;
         });

@@ -52,7 +52,43 @@ test('analyze reads a normalized definition and exported CSV', async () => {
   expect(report).toContain('Responses: 2');
   expect(report).toContain('Outcomes: complete=1, screen-out=1');
   expect(report).toContain('Average duration: 3.0 s');
-  expect(report).toContain('Which role fits you best? (role): Developer=1, Team lead=1, Engineering manager=0');
+  expect(report).toContain(
+    'Which role fits you best? (role): Developer=1, Team lead=1, Engineering manager=0; other selected=0, other written=0',
+  );
   expect(report).toContain('hidden.src: website=0, newsletter=0, referral=1');
   expect(() => analyze(definition, 'duration_seconds\n1\n')).toThrow('missing the outcome column');
+});
+
+test('analyze counts multi-mode grid JSON arrays and selected Other with empty text', () => {
+  const definition = {
+    schemaVersion: 1,
+    id: 'mini',
+    title: 'Mini',
+    sections: [
+      {
+        id: 's',
+        questions: [
+          { id: 'role', type: 'single', title: 'Role', other: true, options: [{ value: 'dev', label: 'Dev' }] },
+          {
+            id: 'grid',
+            type: 'grid',
+            title: 'Grid',
+            mode: 'multi',
+            rows: [{ value: 'r1', label: 'Row 1' }],
+            columns: [
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'B' },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as SurveyDefinition;
+  const report = analyze(
+    definition,
+    'outcome,duration_seconds,role,role.other,grid.r1\ncomplete,1,other,,"[""a"",""b""]"\n',
+  );
+  expect(report).toContain('Mini (mini)');
+  expect(report).toContain('Role (role): Dev=0; other selected=1, other written=0');
+  expect(report).toContain('Grid (grid): Row 1[A=1/B=1]');
 });
