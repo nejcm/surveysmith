@@ -1,6 +1,6 @@
 const encoder = new TextEncoder();
 const TOKEN_VERSION = 'v1';
-const TOKEN_PATTERN = /^v1\.([1-9]\d{0,15})\.([0-9a-f]{64})$/;
+const TOKEN_PATTERN = /^v1\.(0|[1-9]\d{0,15})\.([0-9a-f]{64})$/;
 
 export const START_TOKEN_MAX_AGE_SECONDS = 24 * 60 * 60;
 const START_TOKEN_MAX_AGE_MS = START_TOKEN_MAX_AGE_SECONDS * 1000;

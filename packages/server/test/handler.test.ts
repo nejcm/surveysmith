@@ -181,6 +181,25 @@ describe('submit handler gate', () => {
     expect(calls.length).toBe(0);
   });
 
+  test('rejects invalid UTF-8 body bytes with 400 invalid-json', async () => {
+    const { handler, hash, calls } = await makeTestHandler();
+    const valid = JSON.stringify(baseBody(hash));
+    const marker = '"note":"hello"';
+    const markerIndex = valid.indexOf(marker);
+    expect(markerIndex).toBeGreaterThan(-1);
+    const before = `${valid.slice(0, markerIndex)}"note":"`;
+    const after = `"${valid.slice(markerIndex + marker.length)}`;
+    const encoder = new TextEncoder();
+    const response = await handler(
+      streamedPostRequest([encoder.encode(before), new Uint8Array([0xff, 0xfe]), encoder.encode(after)]),
+    );
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as { ok: boolean; issues: { code: string; path: string }[] };
+    expect(payload.ok).toBe(false);
+    expect(payload.issues.some((item) => item.code === 'submission/invalid-json' && item.path === '')).toBe(true);
+    expect(calls.length).toBe(0);
+  });
+
   test('rejects oversized bodies with 413 using streamed byte counts, not Content-Length', async () => {
     const { handler: exactHandler, hash } = await makeTestHandler();
     const body = baseBody(hash);

@@ -82,15 +82,15 @@ export function minTime(options: MinTimeOptions): Guard {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) {
     throw new TypeError('minTime seconds must be a non-negative finite number');
   }
-  const nowFn = options.now ?? Date.now;
+  const clock = options.now;
   return {
     name: 'minTime',
-    async check({ submission }) {
+    async check({ submission, now }) {
       const token = submission.meta.startToken;
       if (typeof token !== 'string' || token.length === 0) return reject(minTimeIssue());
       let valid = false;
       try {
-        valid = await verifyStartToken(token, secret, { minSeconds: seconds, now: nowFn() });
+        valid = await verifyStartToken(token, secret, { minSeconds: seconds, now: clock ? clock() : now });
       } catch {
         valid = false;
       }
@@ -159,7 +159,10 @@ export function turnstile(options: TurnstileOptions): Guard {
             body: JSON.stringify(payload),
             signal: controller.signal,
           });
-          if (!response.ok) return false;
+          if (!response.ok) {
+            if (response.body) await response.body.cancel().catch(() => undefined);
+            return false;
+          }
           const parsed: unknown = await response.json();
           return (
             typeof parsed === 'object' &&
@@ -197,11 +200,6 @@ export type RateLimitOptions = {
 export function defaultRateLimitKey(request: Request): string {
   const cf = request.headers.get('cf-connecting-ip');
   if (cf !== null && cf.trim() !== '') return cf.trim();
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded !== null) {
-    const first = forwarded.split(',', 1)[0]?.trim();
-    if (first) return first;
-  }
   return 'anonymous';
 }
 

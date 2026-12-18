@@ -27,14 +27,14 @@ Options:
 | `maxBodyBytes`   | `262144` (256 KiB)  | Request body size cap in bytes.                                                                                                                         |
 | `maxClientBytes` | core default `4096` | Forwarded to `validateSubmission` for `meta.client`.                                                                                                    |
 | `types`          | none                | Custom question types forwarded to `validateSubmission`.                                                                                                |
-| `now`            | `Date.now`          | Clock for guard/submit context; `minTime` has its own optional clock.                                                                                   |
+| `now`            | `Date.now`          | Clock for the submit context and guards; `minTime` uses its own `now` option when set, otherwise this clock.                                            |
 
 ## Request pipeline
 
 1. Non-`POST` requests get `405` with `Allow: POST` (`submission/method-not-allowed`, path `""`).
 2. A `Content-Type` whose media type is not `application/json` gets `415` (`submission/unsupported-media-type`, path `""`). Parameters such as `; charset=utf-8` are accepted.
 3. The body is read from the `Request.body` stream and bytes are counted as they arrive. `Content-Length` is never trusted: missing, smaller, or false values do not bypass the cap. Exceeding `maxBodyBytes` cancels the stream and returns `413` (`submission/body-too-large`, path `""`).
-4. Invalid JSON (including an empty body) gets `400` (`submission/invalid-json`, path `""`).
+4. Invalid JSON (including an empty body or invalid UTF-8 bytes, decoded with `TextDecoder` in fatal mode) gets `400` (`submission/invalid-json`, path `""`).
 5. For a JSON object body, `definitionHash` is compared with `hashDefinition(definition)` (cached per handler after first use). A missing, non-string, or different hash gets `409` (`submission/hash-mismatch`, path `/definitionHash`) before answer validation.
 6. `validateSubmission(definition, parsed, { maxClientBytes?, types? })` runs the core gate. Failure returns `400` with `{"ok":false,"issues":[...]}` (plus `"truncated":true` when core truncated at 100 issues). Non-object JSON bodies fall through to core and get `400` `submission/invalid-shape`.
 7. Guards run in array order on the clean submission. A guard rejection returns its issue/status/headers; built-in guards use `400`, except `rateLimit` (`429`).
@@ -87,7 +87,7 @@ Token format: `v1.<issuedAtMillis>.<64 lowercase hex HMAC-SHA256>`. The HMAC is 
 
 Flow: the page-serving endpoint calls `await issueStartToken(secret)` and embeds the token in the page; the client sends it as `meta.startToken`. With `createSurvey`, pass it as `startToken` or `toSubmission(hash, { startToken })`; with `mount`, attach it in the `onSubmit` wrapper because `mount` has no start token option yet.
 
-Missing, empty, malformed, forged, wrong-secret, tampered-signature, future (too recent), younger than `seconds`, and older than 24 hours tokens all return the same `400` `submission/min-time` at `/meta/startToken` (hint tells the respondent to reload). The secret must be a non-empty string; configuration errors never include its value, and the package performs no logging. Tokens are not single-use: a token remains valid for the whole 24-hour window, so replay protection relies on rate limiting and Turnstile if needed. Inject `now` and pass the same timestamp to `issueStartToken(secret, fixedNow)` for deterministic tests.
+Missing, empty, malformed, forged, wrong-secret, tampered-signature or tampered-timestamp, future (too recent), younger than `seconds`, oversized, and older than 24 hours tokens all return the same `400` `submission/min-time` at `/meta/startToken` (hint tells the respondent to reload). `issueStartToken(secret, 0)` is accepted (timestamp `v1.0.<hmac>`). The secret must be a non-empty string; configuration errors never include its value, and the package performs no logging. Tokens are not single-use: a token remains valid for the whole 24-hour window, so replay protection relies on rate limiting and Turnstile if needed. `minTime` uses its `now` option when supplied, otherwise the handler's `now` clock (default `Date.now`); pass the same timestamp to `issueStartToken(secret, fixedNow)` for deterministic tests.
 
 ### `turnstile(options)`
 
@@ -95,15 +95,15 @@ Missing, empty, malformed, forged, wrong-secret, tampered-signature, future (too
 turnstile({
   secret: string,
   field?: string, // defaults to "cf-turnstile-response"
-  fetch?: typeof fetch, // defaults to globalThis.fetch at request time
+  fetch?: TurnstileFetch, // (input, init) => Promise<Response>, defaults to globalThis.fetch at request time
   timeoutMs?: number, // defaults to 5000
   remoteip?: (request: Request) => string | undefined,
 })
 ```
 
-Reads token from `meta.client[field]`; it must be a non-empty string of at most 2048 characters (otherwise rejects without calling siteverify). Sends `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` with `content-type: application/json` and JSON body `{ secret, response }`, adding `remoteip` when the option returns a non-empty string. Accepts only a 2xx response whose JSON is an object with `success === true`. Non-2xx, invalid/non-object JSON, `success` not `true`, network errors, thrown fetch errors, and timeouts all fail closed with `400` `submission/turnstile-failed` at `""`. The request is bounded by `AbortController` and a timeout race, so a hung fetch rejects even if it ignores the abort signal. No secret, token, Cloudflare error code, or exception text is returned in the response body or headers.
+`TurnstileFetch` is exported from `@surveysmith/server`. Reads token from `meta.client[field]`; it must be a non-empty string of at most 2048 characters (otherwise rejects without calling siteverify). Sends `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` with `content-type: application/json` and JSON body `{ secret, response }`, adding `remoteip` when the option returns a non-empty string. Accepts only a 2xx response whose JSON is an object with `success === true`; non-2xx response bodies are cancelled and ignored. Non-2xx, invalid/non-object JSON, `success` not `true`, network errors, thrown fetch errors, and timeouts all fail closed with `400` `submission/turnstile-failed` at `""`. The request is bounded by `AbortController` and a timeout race, so a hung fetch rejects even if it ignores the abort signal. No secret, token, Cloudflare error code, or exception text is returned in the response body or headers.
 
-Cloudflare documentation checked 2026-12-19 (`https://developers.cloudflare.com/turnstile/get-started/server-side-validation/`): verified the siteverify URL, `POST` method, JSON/form-encoded request bodies, required `secret` and `response` fields, optional `remoteip` and `idempotency_key`, JSON response `{ success, "error-codes", challenge_ts, hostname, action, cdata, metadata }`, token maximum of 2048 characters, 300-second token validity, single-use intent, timeout guidance, and fail-closed error handling. `idempotency_key` is supported by the API but not sent by this guard.
+Cloudflare documentation checked 2026-12-19 (`https://developers.cloudflare.com/turnstile/get-started/server-side-validation/`): verified the siteverify URL, `POST` method, JSON/form-encoded request bodies, required `secret` and `response` fields, optional `remoteip` and `idempotency_key`, JSON response `{ success, "error-codes", challenge_ts, hostname, action, cdata, metadata }`, token maximum of 2048 characters, 300-second token validity, single-use intent, timeout guidance, and fail-closed error handling. `idempotency_key` is supported by the API but not sent by this guard. This guard checks only `success`; it does not verify `hostname` or `action`. If one sitekey is shared across hostnames or widgets, validate those fields yourself or use a dedicated sitekey per deployment.
 
 The DOM adapter does not load the widget. The page loads Cloudflare's Turnstile script, renders the widget (which produces the `cf-turnstile-response` field), and copies the token into `meta.client["cf-turnstile-response"]` in the submit request wrapper.
 
@@ -117,13 +117,13 @@ rateLimit({
 })
 ```
 
-Calls `await limiter.limit({ key })` and accepts only when the returned object has `success === true`. Rejection returns `429` `submission/rate-limited` at `""` with `Retry-After: <retryAfterSeconds>`.
+Calls `await limiter.limit({ key })` and accepts only when the returned object has `success === true`. Rejection returns `429` `submission/rate-limited` at `""` with `Retry-After: <retryAfterSeconds>`. If `limiter.limit()` rejects or throws, the handler fails closed with `500` `submission/internal-error` and no leaked error text; it never falls back to allowing the request.
 
 Key derivation:
 
 - If `key` is a string, that constant key is used (for example a per-route key).
-- If `key` is a function, it is called with the `Request`.
-- Otherwise the default key is the trimmed `CF-Connecting-IP` header, else the first trimmed entry of `X-Forwarded-For`, else `"anonymous"`. Only trust `CF-Connecting-IP` behind Cloudflare; otherwise use a key function matched to your proxy setup. An empty/non-string function result falls back to `"anonymous"`. A misconfigured `key` function that throws fails closed with `500` `submission/internal-error`.
+- If `key` is a function, it is called with the `Request`; a throwing key function fails closed with `500` `submission/internal-error`.
+- Otherwise the default key is the trimmed `CF-Connecting-IP` header when non-empty, else `"anonymous"`. `X-Forwarded-For` is deliberately ignored: its leftmost entry is client-controlled and append-style reverse proxies do not make the rightmost entry reliable without knowing the trusted proxy chain. `CF-Connecting-IP` is only trustworthy when Cloudflare (or a trusted proxy that overwrites/strips it) sets it; outside such a deployment clients can spoof it, so pass a `key` function derived from trusted server-side/proxy metadata. An empty/non-string function result falls back to `"anonymous"`.
 
 Cloudflare documentation checked 2026-12-19 (`https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/`): verified the Workers Rate Limiting binding exposes `env.BINDING.limit({ key })` taking `{ key: string, delta?: number }` and resolving to `{ success: boolean }`, configured in Wrangler under `ratelimits` with `name`, `namespace_id`, and `simple: { limit, period }` where `period` is `10` or `60` seconds. The binding is approximate, per Cloudflare location, and eventually consistent; use Durable Objects for strict global limits. That shape matches `RateLimiter`; `delta` is not used by this guard.
 
@@ -167,8 +167,12 @@ interface Env {
   TURNSTILE_SITE_KEY: string;
 }
 
+const handlers = new WeakMap<Env, ReturnType<typeof createSubmitHandler>>();
+
 function submitHandler(env: Env) {
-  return createSubmitHandler(definition as SurveyDefinition, {
+  const existing = handlers.get(env);
+  if (existing) return existing;
+  const handler = createSubmitHandler(definition as SurveyDefinition, {
     guards: [
       honeypot(),
       minTime({ secret: env.START_TOKEN_SECRET }),
@@ -189,6 +193,12 @@ function submitHandler(env: Env) {
         .run();
     },
   });
+  handlers.set(env, handler);
+  return handler;
+}
+
+function inlineJson(value: unknown): string {
+  return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
 export default {
@@ -206,10 +216,10 @@ export default {
 <div class="cf-turnstile" data-sitekey="${env.TURNSTILE_SITE_KEY}"></div>
 <script type="module">
 import { mount } from '/assets/dom.js';
-const definition = ${JSON.stringify(definition)};
-const startToken = ${JSON.stringify(startToken)};
+const definition = ${inlineJson(definition)};
+const startToken = ${inlineJson(startToken)};
 mount(document.getElementById('survey'), definition, {
-  onSubmit(submission) {
+  async onSubmit(submission) {
     const honeypot = document.getElementById('hp').value;
     const turnstileToken = document.querySelector('[name="cf-turnstile-response"]')?.value ?? '';
     const body = {
@@ -220,11 +230,18 @@ mount(document.getElementById('survey'), definition, {
         client: { ...submission.meta.client, honeypot, 'cf-turnstile-response': turnstileToken },
       },
     };
-    return fetch('/submit', {
+    const response = await fetch('/submit', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (response.ok) return;
+    const payload = await response.json().catch(() => undefined);
+    const code = payload?.issues?.[0]?.code;
+    if (response.status === 400) throw new Error(code ?? 'Submission rejected');
+    if (response.status === 409) throw new Error('Survey changed; reload');
+    if (response.status === 429) throw new Error('Rate limited; retry later');
+    throw new Error('Submission failed');
   },
 });
 </script>`;
@@ -234,6 +251,8 @@ mount(document.getElementById('survey'), definition, {
   },
 };
 ```
+
+`mount` treats a resolved `onSubmit` as success and renders the ending screen, so the example must `await fetch` and throw on every non-2xx; returning the `Response` directly would silently accept 400/409/429/500. `mount` catches the rejection and shows its generic error summary with a `Try again` button; the thrown message is not displayed. Status handling: `400` is a validation or guard rejection (read `issues[0].code` from the JSON body; for `submission/min-time`/`submission/turnstile-failed` reload so the page gets a fresh token/widget token); `409` `submission/hash-mismatch` means the definition changed and the respondent must reload the page; `429` `submission/rate-limited` includes `Retry-After` seconds to wait before retrying; `5xx` is retryable. For custom messages or automatic reload on 409, inspect the status in your own submit wrapper or add a page-level UI around `mount`. The example caches the handler per `env` object in a `WeakMap` so `definitionHash` is reused across requests, and `inlineJson` escapes `<` to `\u003c` so survey text containing `</script>` cannot break out of the inline module script.
 
 The example assumes the survey definition JSON and `@surveysmith/dom` bundle are served as static assets and that a D1 `responses` table exists; phase 6 builds the full example app. Secrets come from Worker secrets, never client code; only the Turnstile site key is public. Keep siteverify and start-token secrets server-side, and never log them. The worker uses Fetch/WebCrypto globals only and needs no Node compatibility flags beyond a recent compatibility date.
 

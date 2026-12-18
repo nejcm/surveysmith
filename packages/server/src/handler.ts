@@ -4,6 +4,7 @@ import type { Guard, GuardHeaders, GuardRejection } from './guards';
 import { issue } from './issues';
 
 export const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
 export type SubmitContext = {
   request: Request;
@@ -140,7 +141,7 @@ export function createSubmitHandler(definition: SurveyDefinition, options: Submi
       }
       let parsed: unknown;
       try {
-        parsed = JSON.parse(new TextDecoder().decode(read.bytes));
+        parsed = JSON.parse(utf8Decoder.decode(read.bytes));
       } catch {
         return jsonResponse(400, errorBody([issue('submission/invalid-json', '', 'Send a JSON object body')]));
       }

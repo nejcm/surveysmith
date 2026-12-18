@@ -53,6 +53,10 @@ describe('honeypot guard', () => {
     emptyBody.meta.client = { honeypot: '' };
     expect((await handler(postRequest(emptyBody))).status).toBe(200);
 
+    const nullBody = baseBody(hash);
+    nullBody.meta.client = { honeypot: null };
+    expect((await handler(postRequest(nullBody))).status).toBe(200);
+
     const filledBody = baseBody(hash);
     filledBody.meta.client = { honeypot: 'spam' };
     const filled = await handler(postRequest(filledBody));
@@ -67,7 +71,7 @@ describe('honeypot guard', () => {
     const nonString = baseBody(hash);
     nonString.meta.client = { honeypot: ['x'] };
     expect((await handler(postRequest(nonString))).status).toBe(400);
-    expect(calls.length).toBe(2);
+    expect(calls.length).toBe(3);
   });
 
   test('supports a custom field name and validates the option', async () => {
@@ -143,20 +147,54 @@ describe('minTime guard and start tokens', () => {
     expect((await handler(postRequest(body))).status).toBe(200);
   });
 
-  test('rejects missing, forged, tampered, malformed and wrong-secret tokens', async () => {
+  test('rejects missing, forged, tampered, malformed, oversized and wrong-secret tokens', async () => {
     await expectRejected(await submitWithToken(undefined));
     await expectRejected(await submitWithToken(''));
     await expectRejected(await submitWithToken(`v1.${fixedNow - 5000}.${'0'.repeat(64)}`));
     await expectRejected(await submitWithToken('not-a-token'));
     await expectRejected(await submitWithToken(`v1.0${fixedNow - 5000}.${'a'.repeat(64)}`));
+    await expectRejected(await submitWithToken(`v1.${fixedNow - 5000}.${'a'.repeat(5000)}`));
 
     const valid = await issueStartToken(secret, fixedNow - 5000);
     const last = valid.at(-1) === 'a' ? 'b' : 'a';
     const tampered = `${valid.slice(0, -1)}${last}`;
     await expectRejected(await submitWithToken(tampered));
 
+    const [version, timestamp, signature] = valid.split('.');
+    const tamperedPayload = `${version}.${Number(timestamp) + 1}.${signature}`;
+    await expectRejected(await submitWithToken(tamperedPayload));
+
     const wrongSecret = await issueStartToken('another-secret', fixedNow - 5000);
     await expectRejected(await submitWithToken(wrongSecret));
+  });
+
+  test('uses the handler clock when no minTime clock is configured', async () => {
+    const handlerNow = 1_000_000_000_000;
+    const { handler, hash, calls } = await makeTestHandler({
+      now: () => handlerNow,
+      guards: [minTime({ secret })],
+    });
+    const acceptedBody = baseBody(hash);
+    acceptedBody.meta.startToken = await issueStartToken(secret, handlerNow - 4000);
+    expect((await handler(postRequest(acceptedBody))).status).toBe(200);
+
+    const recentBody = baseBody(hash);
+    recentBody.meta.startToken = await issueStartToken(secret, handlerNow - 1000);
+    const recent = await handler(postRequest(recentBody));
+    expect(recent.status).toBe(400);
+    expect(failingIssues(await recent.json())).toContainEqual(
+      expect.objectContaining({ code: 'submission/min-time', path: '/meta/startToken' }),
+    );
+    expect(calls.length).toBe(1);
+  });
+
+  test('accepts a token issued at epoch zero and rejects leading-zero timestamps', async () => {
+    const epochToken = await issueStartToken(secret, 0);
+    expect(epochToken.startsWith('v1.0.')).toBe(true);
+    const accepted = await submitWithToken(epochToken, { seconds: 3, now: 3000 });
+    expect(accepted.response.status).toBe(200);
+
+    await expectRejected(await submitWithToken(`v1.0${fixedNow - 5000}.${'a'.repeat(64)}`));
   });
 
   test('rejects tokens older than 24 hours and accepts the 24 hour boundary', async () => {
@@ -282,9 +320,19 @@ describe('turnstile guard', () => {
     expect(result.calls.length).toBe(0);
   });
 
-  test('supports a custom field name and validates configuration without leaking the secret', () => {
-    const guard = turnstile({ secret, field: 'captcha' });
+  test('supports a custom field name and validates configuration without leaking the secret', async () => {
+    const mock = mockFetch(async () => jsonResponse({ success: true }));
+    const guard = turnstile({ secret, field: 'captcha', fetch: mock.fetch });
     expect(guard.name).toBe('turnstile');
+
+    const accepted = await submitTurnstile(guard, { captcha: token });
+    expect(accepted.response.status).toBe(200);
+    expect(mock.calls.length).toBe(1);
+
+    const defaultField = await submitTurnstile(guard, { 'cf-turnstile-response': token });
+    expect(defaultField.response.status).toBe(400);
+    expect(mock.calls.length).toBe(1);
+
     expect(() => turnstile({ secret: '' })).toThrow(TypeError);
     expect(() => turnstile({ secret, field: '' })).toThrow(TypeError);
     expect(() => turnstile({ secret, timeoutMs: 0 })).toThrow(TypeError);
@@ -296,10 +344,32 @@ describe('turnstile guard', () => {
       expect(String(error)).not.toContain('hidden-turnstile-secret');
     }
   });
+
+  test('cancels a non-2xx siteverify response body', async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('server error'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const guard = turnstile({
+      secret,
+      fetch: async () => new Response(stream, { status: 503 }),
+    });
+    const result = await submitTurnstile(guard, { 'cf-turnstile-response': token });
+    expect(result.response.status).toBe(400);
+    expect(failingIssues(result.body)).toContainEqual(
+      expect.objectContaining({ code: 'submission/turnstile-failed', path: '' }),
+    );
+    expect(cancelled).toBe(true);
+  });
 });
 
 describe('rateLimit guard and in-memory limiter', () => {
-  test('derives the default key from CF-Connecting-IP, then X-Forwarded-For, then anonymous', () => {
+  test('derives the default key from CF-Connecting-IP only and ignores X-Forwarded-For', () => {
     expect(
       defaultRateLimitKey(new Request('http://localhost/submit', { headers: { 'cf-connecting-ip': ' 203.0.113.7 ' } })),
     ).toBe('203.0.113.7');
@@ -314,8 +384,26 @@ describe('rateLimit guard and in-memory limiter', () => {
       defaultRateLimitKey(
         new Request('http://localhost/submit', { headers: { 'x-forwarded-for': '198.51.100.1, 10.0.0.1' } }),
       ),
-    ).toBe('198.51.100.1');
+    ).toBe('anonymous');
     expect(defaultRateLimitKey(new Request('http://localhost/submit'))).toBe('anonymous');
+  });
+
+  test('default key does not let a spoofed X-Forwarded-For bypass the limiter', async () => {
+    const keys: string[] = [];
+    const limiter: RateLimiter = {
+      async limit(input) {
+        keys.push(input.key);
+        return { success: false };
+      },
+    };
+    const { handler, hash } = await makeTestHandler({
+      guards: [rateLimit({ limiter })],
+    });
+    const first = await handler(postRequest(baseBody(hash), { 'x-forwarded-for': '198.51.100.1' }));
+    const second = await handler(postRequest(baseBody(hash), { 'x-forwarded-for': '198.51.100.2' }));
+    expect(first.status).toBe(429);
+    expect(second.status).toBe(429);
+    expect(keys).toEqual(['anonymous', 'anonymous']);
   });
 
   test('allows until the limiter rejects, then returns 429 with Retry-After', async () => {
@@ -420,6 +508,47 @@ describe('rateLimit guard and in-memory limiter', () => {
     expect(await bounded.limit({ key: 'c' })).toEqual({ success: true });
     expect(await bounded.limit({ key: 'b' })).toEqual({ success: false });
     expect(await bounded.limit({ key: 'a' })).toEqual({ success: true });
+  });
+
+  test('fails closed with 500 without leaks when the limiter rejects or the key function throws', async () => {
+    const leakedText = 'LIMITER_FAILURE_SECRET_77';
+    const rejecting: RateLimiter = {
+      async limit() {
+        throw new Error(leakedText);
+      },
+    };
+    const rejectingHandler = await makeTestHandler({ guards: [rateLimit({ limiter: rejecting })] });
+    const rejectedResponse = await rejectingHandler.handler(
+      postRequest(baseBody(rejectingHandler.hash), { 'cf-connecting-ip': '203.0.113.8' }),
+    );
+    expect(rejectedResponse.status).toBe(500);
+    const rejectedText = await rejectedResponse.text();
+    expect(rejectedText).not.toContain(leakedText);
+    const rejectedPayload = JSON.parse(rejectedText) as { ok: boolean; issues: { code: string; path: string }[] };
+    expect(rejectedPayload.ok).toBe(false);
+    expect(rejectedPayload.issues).toContainEqual(
+      expect.objectContaining({ code: 'submission/internal-error', path: '' }),
+    );
+    expect(rejectingHandler.calls.length).toBe(0);
+
+    const allowing: RateLimiter = { limit: async () => ({ success: true }) };
+    const throwingKey = await makeTestHandler({
+      guards: [
+        rateLimit({
+          limiter: allowing,
+          key: () => {
+            throw new Error(leakedText);
+          },
+        }),
+      ],
+    });
+    const keyResponse = await throwingKey.handler(postRequest(baseBody(throwingKey.hash)));
+    expect(keyResponse.status).toBe(500);
+    const keyText = await keyResponse.text();
+    expect(keyText).not.toContain(leakedText);
+    const keyPayload = JSON.parse(keyText) as { ok: boolean; issues: { code: string; path: string }[] };
+    expect(keyPayload.issues).toContainEqual(expect.objectContaining({ code: 'submission/internal-error', path: '' }));
+    expect(throwingKey.calls.length).toBe(0);
   });
 
   test('validates limiter configuration', () => {
