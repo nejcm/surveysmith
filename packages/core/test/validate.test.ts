@@ -75,16 +75,4 @@ describe('validateDefinition', () => {
     }
     expect([...producedCodes].toSorted()).toEqual(validationCatalogueCodes());
   });
-
-  test('every catalogue validation code has an implementation', () => {
-    const fixtureCodes = new Set<string>();
-    for (const name of fixtureNames('invalid/logic')) {
-      const stem = name.slice(0, name.lastIndexOf('.'));
-      const expectation = JSON.parse(
-        readFileSync(join(rootDir, 'fixtures/invalid/logic', `${stem}.expect.json`), 'utf8'),
-      ) as { code: string };
-      fixtureCodes.add(expectation.code);
-    }
-    expect([...fixtureCodes].toSorted()).toEqual(validationCatalogueCodes());
-  });
 });

@@ -55,17 +55,13 @@ export function resolvePath(
   return { sections, visible, end };
 }
 
-function addsQuestion(page: Page): boolean {
-  return page.questions.length > 0;
-}
-
 export function cutPages(def: SurveyDefinition, path: ResolvedPath): Page[] {
   const index = indexDefinition(def);
   const pages: Page[] = [];
   let run: Page | null = null;
 
   const flushRun = (): void => {
-    if (run && addsQuestion(run)) pages.push(run);
+    if (run && run.questions.length > 0) pages.push(run);
     run = null;
   };
 
@@ -74,18 +70,17 @@ export function cutPages(def: SurveyDefinition, path: ResolvedPath): Page[] {
     if (!entry) continue;
     const section = entry.section;
     const visibleQuestions = section.questions.filter((question) => path.visible.has(question.id));
+    if (visibleQuestions.length === 0) continue;
     const mode = section.pagination ?? def.pagination ?? 'single-page';
 
     if (mode === 'single-page') {
       run ??= { sections: [], questions: [] };
-      if (visibleQuestions.length === 0) continue;
       run.sections.push(section.id);
       for (const question of visibleQuestions) run.questions.push(question.id);
       continue;
     }
 
     flushRun();
-    if (visibleQuestions.length === 0) continue;
 
     if (mode === 'section') {
       pages.push({ sections: [section.id], questions: visibleQuestions.map((question) => question.id) });

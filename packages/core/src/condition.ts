@@ -1,15 +1,14 @@
 import type { Condition, ConditionLeaf, SurveyDefinition } from './types.generated';
 import type { Answers, HiddenValues, QuestionType } from './types';
-import { BUILTIN_TYPE_NAMES } from './types';
 import {
+  conditionDepthExceeds,
   getOperator,
-  isContainsCompatible,
   isOperatorCompatible,
   ORDERING_OPERATORS,
   type Operator,
 } from './operators';
 import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references';
-import { isQuestionAnswered } from './answers';
+import { gridRowAnswerState, otherTextValue, ownProp, questionAnswerState } from './answers';
 
 export type EvaluationContext = {
   def: SurveyDefinition;
@@ -20,60 +19,50 @@ export type EvaluationContext = {
   index?: DefinitionIndex;
 };
 
-const MAX_CONDITION_DEPTH = 32;
-
-export function conditionDepthExceeds(condition: Condition, maxDepth = MAX_CONDITION_DEPTH): boolean {
-  const stack: { node: Condition; depth: number }[] = [{ node: condition, depth: 1 }];
-  while (stack.length > 0) {
-    const frame = stack.pop();
-    if (!frame) break;
-    if (frame.depth > maxDepth) return true;
-    const node = frame.node as unknown as Record<string, unknown>;
-    if (Object.hasOwn(node, 'all') && Array.isArray(node.all)) {
-      for (const child of node.all) {
-        stack.push({ node: child as Condition, depth: frame.depth + 1 });
-      }
-      continue;
-    }
-    if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
-      for (const child of node.any) {
-        stack.push({ node: child as Condition, depth: frame.depth + 1 });
-      }
-      continue;
-    }
-    if (Object.hasOwn(node, 'not') && typeof node.not === 'object' && node.not !== null) {
-      stack.push({ node: node.not as Condition, depth: frame.depth + 1 });
-    }
-  }
-  return false;
-}
-
 export function evaluate(condition: Condition, context: EvaluationContext): boolean {
   if (conditionDepthExceeds(condition)) return false;
   const index = context.index ?? indexDefinition(context.def);
-  return evaluateNode(condition, context, index);
+  return evaluateNode(condition, context, index, new WeakMap());
 }
 
-function evaluateNode(condition: Condition, context: EvaluationContext, index: DefinitionIndex): boolean {
+function evaluateNode(
+  condition: Condition,
+  context: EvaluationContext,
+  index: DefinitionIndex,
+  memo: WeakMap<object, boolean>,
+): boolean {
+  if (typeof condition !== 'object' || condition === null) return false;
+  const cached = memo.get(condition);
+  if (cached !== undefined) return cached;
   const node = condition as unknown as Record<string, unknown>;
+  let result = false;
+
   if (Object.hasOwn(node, 'all') && Array.isArray(node.all)) {
+    result = true;
     for (const child of node.all) {
-      if (!evaluateNode(child as Condition, context, index)) return false;
+      if (!evaluateNode(child as Condition, context, index, memo)) {
+        result = false;
+        break;
+      }
     }
-    return true;
-  }
-  if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
+  } else if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
+    result = false;
     for (const child of node.any) {
-      if (evaluateNode(child as Condition, context, index)) return true;
+      if (evaluateNode(child as Condition, context, index, memo)) {
+        result = true;
+        break;
+      }
     }
-    return false;
-  }
-  if (Object.hasOwn(node, 'not')) {
+  } else if (Object.hasOwn(node, 'not')) {
     const child = node.not;
-    if (typeof child !== 'object' || child === null) return false;
-    return !evaluateNode(child as Condition, context, index);
+    result =
+      typeof child === 'object' && child !== null ? !evaluateNode(child as Condition, context, index, memo) : false;
+  } else {
+    result = evaluateLeaf(condition as ConditionLeaf, context, index);
   }
-  return evaluateLeaf(condition as ConditionLeaf, context, index);
+
+  memo.set(condition, result);
+  return result;
 }
 
 function isTargetVisible(target: Target, visible: ReadonlySet<string>): boolean {
@@ -89,15 +78,6 @@ function isTargetVisible(target: Target, visible: ReadonlySet<string>): boolean 
   }
 }
 
-function hasOtherText(answers: Answers, id: string): boolean {
-  const raw = answers[`${id}.other`];
-  return typeof raw === 'string' && raw.trim() !== '';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 type AnsweredValue = { answered: boolean; value: unknown };
 
 function unanswered(): AnsweredValue {
@@ -110,88 +90,30 @@ function answered(value: unknown): AnsweredValue {
 
 function targetAnsweredAndValue(target: Target, context: EvaluationContext): AnsweredValue {
   if (target.kind === 'hidden') {
-    const raw = context.hidden?.[target.id];
+    const raw = ownProp(context.hidden, target.id);
     return typeof raw === 'string' && raw.length > 0 ? answered(raw) : unanswered();
   }
   if (target.kind === 'other') {
-    const question = target.question;
-    const base = context.answers[question.id];
-    let selects: boolean;
-    if (question.type === 'single') selects = base === 'other' && question.other === true;
-    else if (question.type === 'multi')
-      selects = Array.isArray(base) && base.includes('other') && question.other === true;
-    else selects = false;
-    if (!selects) return unanswered();
-    const raw = context.answers[`${question.id}.other`];
-    if (typeof raw !== 'string') return unanswered();
-    const trimmed = raw.trim();
-    return trimmed === '' ? unanswered() : answered(trimmed);
+    const baseState = questionAnswerState(target.question, context.answers, context);
+    if (!baseState.answered) return unanswered();
+    const selectsOther =
+      target.question.type === 'single'
+        ? baseState.value === 'other'
+        : target.question.type === 'multi' && Array.isArray(baseState.value) && baseState.value.includes('other');
+    if (!selectsOther) return unanswered();
+    const text = otherTextValue(context.answers, target.question.id);
+    return text === undefined ? unanswered() : answered(text);
   }
   if (target.kind === 'grid-row') {
-    const raw = context.answers[target.grid.id];
-    if (!isRecord(raw)) return unanswered();
-    const rowValue = raw[target.rowValue];
-    if (target.grid.mode === 'single') {
-      return typeof rowValue === 'string' && rowValue !== '' ? answered(rowValue) : unanswered();
-    }
-    return Array.isArray(rowValue) && rowValue.length > 0 ? answered(rowValue) : unanswered();
+    const rowState = gridRowAnswerState(target.grid, target.rowValue, context.answers);
+    return rowState.answered ? answered(rowState.value) : unanswered();
   }
-
-  const question = target.question;
-  if (!BUILTIN_TYPE_NAMES.has(question.type)) {
-    return isQuestionAnswered(question, context.answers, context)
-      ? answered(context.answers[question.id])
-      : unanswered();
-  }
-  const raw = context.answers[question.id];
-  switch (question.type) {
-    case 'info':
-      return unanswered();
-    case 'single':
-      if (typeof raw !== 'string' || raw === '') return unanswered();
-      if (raw === 'other' && question.other === true && !hasOtherText(context.answers, question.id)) {
-        return unanswered();
-      }
-      return answered(raw);
-    case 'multi':
-      if (!Array.isArray(raw) || raw.length === 0) return unanswered();
-      if (question.other === true && raw.includes('other') && !hasOtherText(context.answers, question.id)) {
-        return unanswered();
-      }
-      return answered(raw);
-    case 'grid':
-      return gridAnswered(question.rows, question.mode, raw) ? answered(raw) : unanswered();
-    case 'agree':
-      return raw !== undefined && raw !== null && raw !== '' ? answered(raw) : unanswered();
-    case 'number':
-    case 'slider':
-    case 'nps':
-    case 'rating':
-      return typeof raw === 'number' && Number.isFinite(raw) ? answered(raw) : unanswered();
-    case 'boolean':
-      return typeof raw === 'boolean' ? answered(raw) : unanswered();
-    case 'date':
-      return typeof raw === 'string' && raw !== '' ? answered(raw) : unanswered();
-    case 'text':
-    case 'longtext':
-      return typeof raw === 'string' && raw.trim() !== '' ? answered(raw) : unanswered();
-    case 'ranking':
-      return Array.isArray(raw) && raw.length > 0 ? answered(raw) : unanswered();
-    case 'dropdown':
-      return typeof raw === 'string' && raw !== '' ? answered(raw) : unanswered();
-  }
-}
-
-function gridAnswered(rows: { value: string }[], mode: 'single' | 'multi', raw: unknown): boolean {
-  if (!isRecord(raw)) return false;
-  return rows.some((row) => {
-    const value = raw[row.value];
-    if (mode === 'single') return typeof value === 'string' && value !== '';
-    return Array.isArray(value) && value.length > 0;
-  });
+  const state = questionAnswerState(target.question, context.answers, context);
+  return state.answered ? answered(state.value) : unanswered();
 }
 
 function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: DefinitionIndex): boolean {
+  if (typeof leaf !== 'object' || leaf === null) return false;
   const parsed = getOperator(leaf);
   if (!parsed) return false;
   const { operator, value: literal } = parsed;
@@ -203,6 +125,8 @@ function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: De
     return false;
   }
   const target = resolved.target;
+  if (!isOperatorCompatible(target, operator)) return false;
+
   const visible = isTargetVisible(target, context.visible);
   const targetState = targetAnsweredAndValue(target, context);
   const isAnswered = visible && targetState.answered;
@@ -213,13 +137,12 @@ function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: De
     return false;
   }
   if (!visible || !targetState.answered) return false;
-  if (target.kind === 'question' && !BUILTIN_TYPE_NAMES.has(target.question.type)) return false;
   return applyOperator(target, operator, literal, targetState.value);
 }
 
 function applyOperator(target: Target, operator: Operator, literal: unknown, value: unknown): boolean {
   if (operator === 'contains') {
-    if (!isContainsCompatible(target) || target.kind !== 'question') return false;
+    if (target.kind !== 'question') return false;
     if (target.question.type === 'multi') {
       return Array.isArray(value) && value.some((item) => item === literal);
     }
@@ -228,7 +151,6 @@ function applyOperator(target: Target, operator: Operator, literal: unknown, val
     }
     return false;
   }
-  if (!isOperatorCompatible(target, operator)) return false;
 
   if (ORDERING_OPERATORS.has(operator)) {
     if (typeof value !== 'number' || typeof literal !== 'number') return false;
@@ -251,20 +173,19 @@ function applyOperator(target: Target, operator: Operator, literal: unknown, val
     (target.kind === 'grid-row' && target.grid.mode === 'multi');
 
   if (isArrayTarget) {
-    const values = Array.isArray(value) ? value : [];
+    const values = value as unknown[];
     switch (operator) {
       case 'eq':
         return values.some((item) => item === literal);
       case 'ne':
-        return values.length > 0 && !values.some((item) => item === literal);
+        return !values.some((item) => item === literal);
       case 'in':
-        return Array.isArray(literal) && values.some((item) => literal.some((candidate) => item === candidate));
-      case 'notIn':
-        return (
-          values.length > 0 &&
-          Array.isArray(literal) &&
-          !values.some((item) => literal.some((candidate) => item === candidate))
-        );
+      case 'notIn': {
+        if (!Array.isArray(literal)) return false;
+        const literalSet = new Set(literal);
+        const includes = values.some((item) => literalSet.has(item));
+        return operator === 'in' ? includes : !includes;
+      }
       default:
         return false;
     }
@@ -276,9 +197,12 @@ function applyOperator(target: Target, operator: Operator, literal: unknown, val
     case 'ne':
       return value !== literal;
     case 'in':
-      return Array.isArray(literal) && literal.some((candidate) => value === candidate);
-    case 'notIn':
-      return Array.isArray(literal) && !literal.some((candidate) => value === candidate);
+    case 'notIn': {
+      if (!Array.isArray(literal)) return false;
+      const literalSet = new Set(literal);
+      const includes = literalSet.has(value);
+      return operator === 'in' ? includes : !includes;
+    }
     default:
       return false;
   }

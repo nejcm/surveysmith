@@ -293,8 +293,9 @@ createSurvey(def, { answers?, hidden?, locale?, types?, seed? }): Survey
 //   Survey: getState(), subscribe(fn), on(event, fn) -> unsubscribe, setAnswer(id, value), next(), back(), toSubmission(hash, { client? })
 //   events: "step-changed" { from, to, direction }, "answer-committed" { id, value }
 //   State:  status, page { sections, questions }, answers, errors, progress, canGoBack, isLastPage
-evaluate(condition, answers, hidden): boolean
-resolvePath(def, answers, hidden): { sections: string[], visible: Set<string>, end: "complete" | "screen-out" }
+evaluate(condition, { def, answers, hidden?, visible, types? }): boolean
+resolvePath(def, answers, hidden?, types?): { sections: string[], visible: Set<string>, end: "complete" | "screen-out" }
+cutPages(def, path): Page[]
 validateSubmission(def, submission): { ok: true, clean } | { ok: false, issues: Issue[] }
 hashDefinition(def): Promise<string>
 defineQuestionType({ type, validate, isEmpty?, csvColumns? })

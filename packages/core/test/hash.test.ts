@@ -54,6 +54,20 @@ describe('hashDefinition', () => {
     expect(canonicalJson({ Z: 1, a: 2, A: 3 })).toBe('{"A":3,"Z":1,"a":2}');
     expect(canonicalJson({ $schema: 'x', schemaVersion: 1 }, true)).toBe('{"schemaVersion":1}');
     expect(canonicalJson({ nested: { $schema: 'x' } }, true)).toBe('{"nested":{"$schema":"x"}}');
+    expect(canonicalJson({ a: 1, b: () => 1, c: Symbol('x') })).toBe('{"a":1}');
+    const sparse: unknown[] = [];
+    sparse[0] = 1;
+    sparse[2] = 3;
+    expect(canonicalJson(sparse)).toBe('[1,null,3]');
+  });
+
+  test('cyclic values throw instead of overflowing the stack', async () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    expect(() => canonicalJson(cyclic)).toThrow(TypeError);
+    expect(() => canonicalJson(cyclic)).toThrow('circular');
+    await expect(hashDefinition(cyclic as unknown as SurveyDefinition)).rejects.toThrow(TypeError);
+    await expect(hashDefinition(cyclic as unknown as SurveyDefinition)).rejects.toThrow('circular');
   });
 
   test('golden hashes for every fixture and the sample survey stay stable', async () => {

@@ -118,6 +118,18 @@ describe('cutPages', () => {
     ]);
   });
 
+  test('an empty section override does not split a single-page run', () => {
+    const def = definition('single-page', [
+      section('s1', [text('q1')]),
+      section('s2', [text('q2')], 'section'),
+      section('s3', [text('q3')], 'question'),
+      section('s4', [text('q4')]),
+    ]);
+    expect(cutPages(def, path(['s1', 's2', 's3', 's4'], ['q1', 'q4']))).toEqual([
+      { sections: ['s1', 's4'], questions: ['q1', 'q4'] },
+    ]);
+  });
+
   test('sample survey section pagination follows resolved paths', () => {
     const sample = Bun.YAML.parse(
       readFileSync(join(import.meta.dir, '../../../examples/sample-survey/survey.yaml'), 'utf8'),

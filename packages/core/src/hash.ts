@@ -6,27 +6,45 @@ function compareKeys(left: string, right: string): number {
   return 0;
 }
 
-function serializeValue(value: unknown, stripRootSchema: boolean): string {
-  if (value === undefined) return 'null';
-  if (value === null) return 'null';
+function serializeValue(value: unknown, stripRootSchema: boolean, ancestors: Set<object>): string {
+  if (value === undefined || value === null) return 'null';
   const kind = typeof value;
   if (kind === 'string' || kind === 'number' || kind === 'boolean') return JSON.stringify(value);
+  if (kind === 'function' || kind === 'symbol') return 'null';
   if (Array.isArray(value)) {
-    return `[${value.map((item) => serializeValue(item, false)).join(',')}]`;
+    if (ancestors.has(value)) throw new TypeError('canonicalJson: circular structure');
+    ancestors.add(value);
+    const parts: string[] = [];
+    for (let index = 0; index < value.length; index += 1) {
+      parts.push(serializeValue(value[index], false, ancestors));
+    }
+    ancestors.delete(value);
+    return `[${parts.join(',')}]`;
   }
   if (kind === 'object') {
+    if (ancestors.has(value)) throw new TypeError('canonicalJson: circular structure');
+    ancestors.add(value);
     const object = value as Record<string, unknown>;
     const keys = Object.keys(object)
-      .filter((key) => object[key] !== undefined && !(stripRootSchema && key === '$schema'))
+      .filter((key) => {
+        const entry = object[key];
+        return (
+          entry !== undefined &&
+          typeof entry !== 'function' &&
+          typeof entry !== 'symbol' &&
+          !(stripRootSchema && key === '$schema')
+        );
+      })
       .toSorted(compareKeys);
-    const entries = keys.map((key) => `${JSON.stringify(key)}:${serializeValue(object[key], false)}`);
+    const entries = keys.map((key) => `${JSON.stringify(key)}:${serializeValue(object[key], false, ancestors)}`);
+    ancestors.delete(value);
     return `{${entries.join(',')}}`;
   }
-  return JSON.stringify(value) ?? 'null';
+  return 'null';
 }
 
 export function canonicalJson(value: unknown, stripRootSchema = false): string {
-  return serializeValue(value, stripRootSchema);
+  return serializeValue(value, stripRootSchema, new Set<object>());
 }
 
 type SubtleLike = {

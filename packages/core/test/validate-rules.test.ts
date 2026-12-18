@@ -4,7 +4,7 @@ import type { Issue } from '../src/types';
 import { validateDefinition } from '../src/validate';
 
 function conditionIssues(target: Question, condition: Condition, hidden?: SurveyDefinition['hidden']): Issue[] {
-  const targetQuestion = { ...target, required: true } as Question;
+  const targetQuestion = (target.type === 'info' ? target : { ...target, required: true }) as Question;
   const def: SurveyDefinition = {
     schemaVersion: 1,
     id: 'rules',
@@ -191,6 +191,47 @@ describe('validateDefinition literal and operator rules', () => {
     expect(summary(conditionIssues(info, { q: 'target', eq: 'x' }))).toEqual([
       ['type/operator-incompatible', '/sections/0/questions/1/visibleIf/eq'],
     ]);
+    expect(summary(conditionIssues(info, { q: 'target', answered: true }))).toEqual([
+      ['type/operator-incompatible', '/sections/0/questions/1/visibleIf/answered'],
+    ]);
+  });
+
+  test('numeric literal defaults and step tolerance', () => {
+    const rating: Question = { id: 'target', type: 'rating', title: 'Rating' };
+    expect(conditionIssues(rating, { q: 'target', eq: 5 })).toEqual([]);
+    expect(summary(conditionIssues(rating, { q: 'target', eq: 6 }))[0]?.[0]).toBe('type/unknown-option');
+
+    const slider: Question = { id: 'target', type: 'slider', title: 'Slider', min: 0, max: 10 };
+    expect(conditionIssues(slider, { q: 'target', eq: 2 })).toEqual([]);
+    expect(summary(conditionIssues(slider, { q: 'target', eq: 1.5 }))[0]?.[0]).toBe('type/unknown-option');
+
+    const number: Question = { id: 'target', type: 'number', title: 'Number', min: 1, step: 2 };
+    expect(conditionIssues(number, { q: 'target', eq: 3 })).toEqual([]);
+    expect(summary(conditionIssues(number, { q: 'target', eq: 2 }))[0]?.[0]).toBe('type/unknown-option');
+
+    const precise: Question = { id: 'target', type: 'number', title: 'Precise', step: 0.1 };
+    expect(conditionIssues(precise, { q: 'target', eq: 0.1 })).toEqual([]);
+    expect(summary(conditionIssues(precise, { q: 'target', eq: 0.1000005 }))[0]?.[0]).toBe('type/unknown-option');
+  });
+
+  test('in-list literal validation does not rescan options per item', () => {
+    const optionValues = Array.from({ length: 50 }, (_, index) => ({
+      value: `v${index}`,
+      label: `V${index}`,
+    }));
+    let mapReads = 0;
+    const options = new Proxy(optionValues, {
+      get(target, property, receiver) {
+        if (property === 'map') mapReads += 1;
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const issues = conditionIssues(
+      { ...multi, options },
+      { q: 'target', in: optionValues.map((option) => option.value) },
+    );
+    expect(issues).toEqual([]);
+    expect(mapReads).toBe(1);
   });
 
   test('forward references, section ownership, rule never fires and depth', () => {
@@ -289,5 +330,65 @@ describe('validateDefinition literal and operator rules', () => {
       ],
     };
     expect(summary(validateDefinition(deepDef))).toEqual([['logic/too-deep', '/sections/0/questions/1/visibleIf']]);
+  });
+
+  test('dead goto rules do not make sections reachable', () => {
+    const deadRuleDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'dead-rule',
+      title: 'Dead rule',
+      sections: [
+        {
+          id: 's0',
+          questions: [{ id: 'q1', type: 'text', title: 'Q1' }],
+          next: [{ end: 'complete' }, { goto: 's1' }],
+        },
+        { id: 's1', questions: [{ id: 'q2', type: 'text', title: 'Q2' }] },
+      ],
+    };
+    expect(summary(validateDefinition(deadRuleDef))).toEqual([
+      ['logic/rule-never-fires', '/sections/0/next/1'],
+      ['logic/unreachable-section', '/sections/1'],
+    ]);
+  });
+
+  test('null conditions are ignored and DAG conditions validate once', () => {
+    const nullDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'null-condition',
+      title: 'Null condition',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            { id: 'q1', type: 'text', title: 'Q1', visibleIf: null as unknown as Condition },
+            { id: 'q2', type: 'text', title: 'Q2', visibleIf: { all: [null] } as unknown as Condition },
+          ],
+        },
+      ],
+    };
+    expect(validateDefinition(nullDef)).toEqual([]);
+
+    const target: Question = {
+      id: 'target',
+      type: 'single',
+      title: 'Target',
+      required: true,
+      options: [{ value: 'a', label: 'A' }],
+    };
+    let dag: Condition = { q: 'target', eq: 'a' };
+    for (let index = 0; index < 31; index += 1) dag = { all: [dag, dag] };
+    const dagDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'dag',
+      title: 'DAG',
+      sections: [
+        {
+          id: 's',
+          questions: [target, { id: 'q2', type: 'text', title: 'Q2', visibleIf: dag }],
+        },
+      ],
+    };
+    expect(validateDefinition(dagDef)).toEqual([]);
   });
 });

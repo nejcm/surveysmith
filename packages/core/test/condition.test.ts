@@ -161,6 +161,19 @@ describe('condition truth table', () => {
     expect(check({ q: 'multi', contains: 'a' }, { multi: [] })).toBe(false);
   });
 
+  test('array membership uses set lookup instead of nested scans', () => {
+    let someReads = 0;
+    const literal = new Proxy(['a', 'b', 'c'], {
+      get(target, property, receiver) {
+        if (property === 'some') someReads += 1;
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    expect(check({ q: 'multi', in: literal }, { multi: ['x', 'y'] })).toBe(false);
+    expect(check({ q: 'multi', notIn: literal }, { multi: ['x', 'y'] })).toBe(true);
+    expect(someReads).toBe(0);
+  });
+
   test('other text and grid rows', () => {
     expect(check({ q: 'single.other', eq: 'hi' }, { single: 'other', 'single.other': '  hi  ' })).toBe(true);
     expect(check({ q: 'single.other', answered: true }, { single: 'other', 'single.other': 'hi' })).toBe(true);
@@ -262,6 +275,111 @@ describe('condition truth table', () => {
     expect(check(anyWithDeep, { single: 'a' })).toBe(true);
     const anyWithTooDeep: Condition = { any: [{ q: 'single', eq: 'a' }, depth33] };
     expect(check(anyWithTooDeep, { single: 'a' })).toBe(false);
+  });
+
+  test('agree answered requires an integer 1-5 or na with naOption', () => {
+    const agreeDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'agree-check',
+      title: 'Agree check',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            { id: 'strict', type: 'agree', title: 'Strict' },
+            { id: 'with_na', type: 'agree', title: 'With NA', naOption: { label: 'N/A' } },
+            { id: 'info', type: 'info', title: 'Info' },
+          ],
+        },
+      ],
+    };
+    const visible = new Set(['strict', 'with_na', 'info']);
+    const checkAgree = (condition: Condition, answers: Record<string, unknown>): boolean =>
+      evaluate(condition, { def: agreeDef, answers, hidden: {}, visible });
+    expect(checkAgree({ q: 'strict', answered: true }, { strict: 1 })).toBe(true);
+    expect(checkAgree({ q: 'strict', answered: true }, { strict: 5 })).toBe(true);
+    for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, true, {}, 'banana', 'na', 0, 6, 3.5]) {
+      expect(checkAgree({ q: 'strict', answered: true }, { strict: invalid })).toBe(false);
+      expect(checkAgree({ q: 'strict', answered: false }, { strict: invalid })).toBe(true);
+      expect(checkAgree({ q: 'strict', ne: 3 }, { strict: invalid })).toBe(false);
+    }
+    expect(checkAgree({ q: 'with_na', answered: true }, { with_na: 'na' })).toBe(true);
+    expect(checkAgree({ q: 'with_na', ne: 3 }, { with_na: 'na' })).toBe(true);
+    expect(checkAgree({ q: 'with_na', gt: 2 }, { with_na: 'na' })).toBe(false);
+    for (const invalid of [Number.NaN, true, {}, 'banana', 6, 3.5, 0]) {
+      expect(checkAgree({ q: 'with_na', answered: true }, { with_na: invalid })).toBe(false);
+    }
+  });
+
+  test('info accepts no operator, including answered false', () => {
+    const infoDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'info-check',
+      title: 'Info check',
+      sections: [{ id: 's', questions: [{ id: 'intro', type: 'info', title: 'Intro' }] }],
+    };
+    const visible = new Set(['intro']);
+    const checkInfo = (condition: Condition, answers: Record<string, unknown> = {}): boolean =>
+      evaluate(condition, { def: infoDef, answers, hidden: {}, visible });
+    expect(checkInfo({ q: 'intro', answered: false })).toBe(false);
+    expect(checkInfo({ q: 'intro', answered: true })).toBe(false);
+    expect(checkInfo({ q: 'intro', answered: false }, { intro: 'x' })).toBe(false);
+    expect(checkInfo({ q: 'intro', eq: 'x' }, { intro: 'x' })).toBe(false);
+    expect(checkInfo({ q: 'intro', contains: 'x' }, { intro: 'x' })).toBe(false);
+  });
+
+  test('malformed primitive conditions return false without throwing', () => {
+    expect(check(null as unknown as Condition)).toBe(false);
+    expect(check({ all: [null] } as unknown as Condition)).toBe(false);
+    expect(check({ any: [null, { q: 'single', eq: 'a' }] } as unknown as Condition, { single: 'a' })).toBe(true);
+    expect(check({ not: null } as unknown as Condition)).toBe(false);
+  });
+
+  test('prototype properties are not read from answers, hidden or grid maps', () => {
+    const protoDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'proto-check',
+      title: 'Proto check',
+      hidden: [{ id: 'src' }],
+      sections: [
+        {
+          id: 's',
+          questions: [
+            { id: 'constructor', type: 'agree', title: 'Agree' },
+            { id: 'single', type: 'single', title: 'Single', options: [{ value: 'a', label: 'A' }] },
+            {
+              id: 'grid',
+              type: 'grid',
+              title: 'Grid',
+              mode: 'single',
+              rows: [{ value: 'r1', label: 'R1' }],
+              columns: [{ value: 'c1', label: 'C1' }],
+            },
+          ],
+        },
+      ],
+    };
+    const visible = new Set(['constructor', 'single', 'grid']);
+    const hidden = Object.create({ src: 'x' }) as Record<string, string>;
+    const makeContext = (answers: Record<string, unknown>) => ({
+      def: protoDef,
+      answers,
+      hidden,
+      visible,
+    });
+    expect(evaluate({ q: 'constructor', answered: true }, makeContext({}))).toBe(false);
+    const inheritedAnswers = Object.create({ single: 'a', grid: { r1: 'c1' } }) as Record<string, unknown>;
+    expect(evaluate({ q: 'single', eq: 'a' }, makeContext(inheritedAnswers))).toBe(false);
+    expect(evaluate({ q: 'single', answered: true }, makeContext(inheritedAnswers))).toBe(false);
+    expect(evaluate({ q: 'hidden.src', eq: 'x' }, makeContext({}))).toBe(false);
+    expect(evaluate({ q: 'hidden.src', answered: true }, makeContext({}))).toBe(false);
+    expect(evaluate({ q: 'grid.r1', eq: 'c1' }, makeContext(inheritedAnswers))).toBe(false);
+  });
+
+  test('shared-reference DAG conditions evaluate with linear work', () => {
+    let dag: Condition = { q: 'single', eq: 'a' };
+    for (let index = 0; index < 31; index += 1) dag = { all: [dag, dag] };
+    expect(check(dag, { single: 'a' })).toBe(true);
   });
 
   test('custom types answer through validate and reject non-answered operators', () => {

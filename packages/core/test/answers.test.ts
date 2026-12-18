@@ -86,6 +86,10 @@ describe('first-type answer validators', () => {
     expect(pairs(validateQuestionValue(single, { q: 'other', 'q.other': 'a'.repeat(5001) }))).toEqual([
       ['submission/too-long', '/answers/q.other'],
     ]);
+    expect(validateQuestionValue(single, { q: 'other', 'q.other': '😀'.repeat(5000) })).toEqual([]);
+    expect(pairs(validateQuestionValue(single, { q: 'other', 'q.other': '😀'.repeat(5001) }))).toEqual([
+      ['submission/too-long', '/answers/q.other'],
+    ]);
     expect(pairs(validateQuestionValue(single, { q: 'a', 'q.other': 'hi' }))).toEqual([
       ['submission/other-not-selected', '/answers/q.other'],
     ]);
@@ -136,6 +140,10 @@ describe('first-type answer validators', () => {
     expect(pairs(validateQuestionValue(grid, { g: { r1: 'c3' } }))).toEqual([
       ['submission/option-not-in-list', '/answers/g/r1'],
     ]);
+    expect(validateQuestionValue(grid, { g: { r1: undefined } })).toEqual([]);
+    for (const badGrid of [new Date(), new Map(), /abc/]) {
+      expect(pairs(validateQuestionValue(grid, { g: badGrid }))).toEqual([['submission/wrong-shape', '/answers/g']]);
+    }
   });
 
   test('multi grid values', () => {
@@ -167,6 +175,9 @@ describe('first-type answer validators', () => {
       ['submission/option-not-in-list', '/answers/q'],
     ]);
     expect(pairs(validateQuestionValue(agree, { q: true }))).toEqual([['submission/wrong-shape', '/answers/q']]);
+    expect(pairs(validateQuestionValue(agree, { q: Number.NaN }))).toEqual([['submission/out-of-range', '/answers/q']]);
+    expect(pairs(validateQuestionValue(agree, { q: {} }))).toEqual([['submission/wrong-shape', '/answers/q']]);
+    expect(pairs(validateQuestionValue(agree, { q: 'banana' }))).toEqual([['submission/wrong-shape', '/answers/q']]);
   });
 
   test('text and longtext length, whitespace and email rules', () => {
@@ -175,6 +186,7 @@ describe('first-type answer validators', () => {
     expect(validateQuestionValue(text, { q: '' })).toEqual([]);
     expect(validateQuestionValue(text, { q: '   ' })).toEqual([]);
     expect(validateQuestionValue(text, { q: '😀😀' })).toEqual([]);
+    expect(validateQuestionValue(text, { q: '😀😀😀' })).toEqual([]);
     expect(pairs(validateQuestionValue(text, { q: 5 }))).toEqual([['submission/wrong-shape', '/answers/q']]);
     expect(pairs(validateQuestionValue(text, { q: 'a' }))).toEqual([['submission/too-short', '/answers/q']]);
     expect(pairs(validateQuestionValue(text, { q: 'abcdef' }))).toEqual([['submission/too-long', '/answers/q']]);
@@ -201,6 +213,45 @@ describe('first-type answer validators', () => {
   test('info rejects any answer key', () => {
     expect(validateQuestionValue(info, {})).toEqual([]);
     expect(pairs(validateQuestionValue(info, { q: 'anything' }))).toEqual([['submission/unknown-id', '/answers/q']]);
+    expect(pairs(validateQuestionValue(info, { q: '' }))).toEqual([['submission/unknown-id', '/answers/q']]);
+  });
+
+  test('prototype properties and inherited answer keys are ignored', () => {
+    const agreeConstructor: QuestionAgree = { ...agree, id: 'constructor' };
+    const requiredAgreeConstructor: QuestionAgree = { ...agreeConstructor, required: true };
+    expect(isQuestionAnswered(agreeConstructor, {})).toBe(false);
+    expect(validateQuestionValue(agreeConstructor, {})).toEqual([]);
+    expect(pairs(validateRequiredAnswer(requiredAgreeConstructor, {}))).toEqual([
+      ['submission/missing-required', '/answers/constructor'],
+    ]);
+
+    const infoToString: QuestionInfo = { ...info, id: 'toString' };
+    expect(validateQuestionValue(infoToString, {})).toEqual([]);
+
+    const requiredGridToString: QuestionGrid = { ...grid, id: 'toString', required: true };
+    expect(pairs(validateRequiredAnswer(requiredGridToString, {}))).toEqual([
+      ['submission/missing-required', '/answers/toString'],
+    ]);
+
+    const requiredGridRowConstructor: QuestionGrid = {
+      ...grid,
+      id: 'g',
+      required: true,
+      rows: [{ value: 'constructor', label: 'Constructor' }],
+    };
+    expect(pairs(validateRequiredAnswer(requiredGridRowConstructor, { g: {} }))).toEqual([
+      ['submission/missing-required', '/answers/g'],
+    ]);
+
+    const inheritedAnswers = Object.create({ q: 'a' }) as Record<string, unknown>;
+    expect(isQuestionAnswered(single, inheritedAnswers)).toBe(false);
+    expect(pairs(validateRequiredAnswer({ ...single, required: true }, inheritedAnswers))).toEqual([
+      ['submission/missing-required', '/answers/q'],
+    ]);
+
+    expect(pairs(validateQuestionValue(grid, { g: Object.create({ r1: 'c1' }) }))).toEqual([
+      ['submission/wrong-shape', '/answers/g'],
+    ]);
   });
 });
 
@@ -260,6 +311,9 @@ describe('required answers', () => {
       ['submission/missing-required', '/answers/g'],
     ]);
     expect(validateRequiredAnswer(requiredMultiGrid, { g: { r1: ['c1'], r2: ['c2'] } })).toEqual([]);
+    expect(pairs(validateRequiredAnswer(requiredGrid, { g: { r1: undefined, r2: 'c2' } }))).toEqual([
+      ['submission/missing-required', '/answers/g'],
+    ]);
   });
 });
 
@@ -280,6 +334,13 @@ describe('isQuestionAnswered', () => {
     expect(isQuestionAnswered(agree, { q: 3 })).toBe(true);
     expect(isQuestionAnswered(agree, { q: 'na' })).toBe(true);
     expect(isQuestionAnswered(agree, {})).toBe(false);
+    expect(isQuestionAnswered(agreeNoNa, { q: 'na' })).toBe(false);
+    expect(isQuestionAnswered(agree, { q: Number.NaN })).toBe(false);
+    expect(isQuestionAnswered(agree, { q: true })).toBe(false);
+    expect(isQuestionAnswered(agree, { q: {} })).toBe(false);
+    expect(isQuestionAnswered(agree, { q: 'banana' })).toBe(false);
+    expect(isQuestionAnswered(agree, { q: 0 })).toBe(false);
+    expect(isQuestionAnswered(agree, { q: 3.5 })).toBe(false);
     expect(isQuestionAnswered(text, { q: 'a' })).toBe(true);
     expect(isQuestionAnswered(text, { q: '   ' })).toBe(false);
     expect(isQuestionAnswered(longtext, { q: 'a' })).toBe(true);

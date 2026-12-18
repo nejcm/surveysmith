@@ -1,7 +1,7 @@
 import type { Question, SurveyDefinition } from './types.generated';
 import type { Answers, HiddenValues, QuestionType } from './types';
 import { BUILTIN_TYPE_NAMES } from './types';
-import { validateQuestionValue } from './answers';
+import { isEmptyValue, validateQuestionValue } from './answers';
 
 function builtinMessages(
   value: unknown,
@@ -10,58 +10,46 @@ function builtinMessages(
 ): string[] | null {
   const answers: Answers = { ...context.answers, [question.id]: value };
   const issues = validateQuestionValue(question, answers);
-  return issues.length === 0 ? null : issues.map((issue) => issue.message);
+  return issues.length === 0 ? null : issues.map((issue) => issue.code);
 }
 
-function isEmptyTextValue(value: unknown): boolean {
-  return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
-}
-
-function isEmptyGridValue(value: unknown): boolean {
-  if (value === undefined || value === null) return true;
-  if (typeof value !== 'object' || Array.isArray(value)) return false;
-  return Object.values(value).every(
-    (row) => row === undefined || row === null || row === '' || (Array.isArray(row) && row.length === 0),
-  );
-}
-
-export const builtinTypes: QuestionType[] = [
+export const builtinTypes: readonly QuestionType[] = Object.freeze([
   {
     type: 'single',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => value === undefined || value === null || value === '',
+    isEmpty: (value) => isEmptyValue('single', value),
   },
   {
     type: 'multi',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => value === undefined || value === null || (Array.isArray(value) && value.length === 0),
+    isEmpty: (value) => isEmptyValue('multi', value),
   },
   {
     type: 'grid',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: isEmptyGridValue,
+    isEmpty: (value) => isEmptyValue('grid', value),
   },
   {
     type: 'agree',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => value === undefined || value === null || value === '',
+    isEmpty: (value) => isEmptyValue('agree', value),
   },
   {
     type: 'text',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: isEmptyTextValue,
+    isEmpty: (value) => isEmptyValue('text', value),
   },
   {
     type: 'longtext',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: isEmptyTextValue,
+    isEmpty: (value) => isEmptyValue('longtext', value),
   },
   {
     type: 'info',
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: () => true,
+    isEmpty: (value) => isEmptyValue('info', value),
   },
-];
+]);
 
 function assertQuestionTypeShape(definition: QuestionType): void {
   if (typeof definition !== 'object' || definition === null) {

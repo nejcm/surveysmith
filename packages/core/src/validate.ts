@@ -1,8 +1,8 @@
-import type { Condition, ConditionLeaf, SurveyDefinition } from './types.generated';
+import type { Condition, ConditionLeaf, Option, SurveyDefinition } from './types.generated';
 import type { Issue } from './types';
 import { indexDefinition, resolveReference, type Target } from './references';
-import { conditionDepthExceeds } from './condition';
 import {
+  conditionDepthExceeds,
   getOperator,
   isContainsCompatible,
   isOperatorCompatible,
@@ -167,11 +167,16 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
         );
       }
 
-      if ('options' in question && Array.isArray(question.options)) {
-        const hasOther = 'other' in question && question.other === true;
+      const rawOptions = Object.hasOwn(question, 'options')
+        ? (question as unknown as { options?: unknown }).options
+        : undefined;
+      if (Array.isArray(rawOptions)) {
+        const options = rawOptions as Option[];
+        const hasOther =
+          Object.hasOwn(question, 'other') && (question as unknown as { other?: unknown }).other === true;
         const seenOptionValues = new Set<string>();
-        for (let optionIndex = 0; optionIndex < question.options.length; optionIndex += 1) {
-          const option = question.options[optionIndex];
+        for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
+          const option = options[optionIndex];
           if (!option) continue;
           const optionPath = `${questionPath}/options/${optionIndex}`;
           if (option.exclusive === true && question.type !== 'multi') {
@@ -318,7 +323,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       }
     }
 
-    if (entry && entry.question.required !== true) {
+    if (entry && entry.question.type !== 'info' && entry.question.required !== true) {
       add(
         'logic/branch-on-optional-question',
         `${leafPath}/q`,
@@ -328,24 +333,27 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     }
   };
 
-  const walkCondition = (condition: Condition, path: string, ownerLimit: number): void => {
+  const walkCondition = (condition: Condition, path: string, ownerLimit: number, visited: WeakSet<object>): void => {
+    if (typeof condition !== 'object' || condition === null) return;
+    if (visited.has(condition)) return;
+    visited.add(condition);
     const node = condition as unknown as Record<string, unknown>;
     if (Object.hasOwn(node, 'all') && Array.isArray(node.all)) {
       node.all.forEach((child, childIndex) => {
-        walkCondition(child as Condition, `${path}/all/${childIndex}`, ownerLimit);
+        walkCondition(child as Condition, `${path}/all/${childIndex}`, ownerLimit, visited);
       });
       return;
     }
     if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
       node.any.forEach((child, childIndex) => {
-        walkCondition(child as Condition, `${path}/any/${childIndex}`, ownerLimit);
+        walkCondition(child as Condition, `${path}/any/${childIndex}`, ownerLimit, visited);
       });
       return;
     }
     if (Object.hasOwn(node, 'not')) {
       const child = node.not;
       if (typeof child === 'object' && child !== null) {
-        walkCondition(child as Condition, `${path}/not`, ownerLimit);
+        walkCondition(child as Condition, `${path}/not`, ownerLimit, visited);
       }
       return;
     }
@@ -362,7 +370,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       );
       return;
     }
-    walkCondition(condition, rootPath, ownerLimit);
+    walkCondition(condition, rootPath, ownerLimit, new WeakSet<object>());
   };
 
   for (let sectionIndex = 0; sectionIndex < def.sections.length; sectionIndex += 1) {
@@ -444,13 +452,18 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       const section = def.sections[sectionIndex];
       if (!section) continue;
       const rules = section.next ?? [];
-      const hasUnconditional = rules.some((rule) => rule.if === undefined);
+      let hasUnconditional = false;
       for (const rule of rules) {
-        if (rule.goto === undefined) continue;
-        const targetIndex = index.sectionsById.get(rule.goto)?.index;
-        if (targetIndex !== undefined && !reachable.has(targetIndex)) {
-          reachable.add(targetIndex);
-          changed = true;
+        if (rule.goto !== undefined) {
+          const targetIndex = index.sectionsById.get(rule.goto)?.index;
+          if (targetIndex !== undefined && !reachable.has(targetIndex)) {
+            reachable.add(targetIndex);
+            changed = true;
+          }
+        }
+        if (rule.if === undefined) {
+          hasUnconditional = true;
+          break;
         }
       }
       if (!hasUnconditional && sectionIndex + 1 < def.sections.length && !reachable.has(sectionIndex + 1)) {

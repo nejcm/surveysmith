@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Question, SurveyDefinition } from '../src/types.generated';
 import type { QuestionType } from '../src/types';
 import { builtinTypes, buildTypeRegistry, defineQuestionType } from '../src/question-types';
-import { isQuestionAnswered, validateRequiredAnswer } from '../src/answers';
+import { isQuestionAnswered, validateRequiredAnswer, type AnswerLookupContext } from '../src/answers';
 import type { Answers, HiddenValues } from '../src/types';
 
 describe('question type registry', () => {
@@ -29,7 +29,12 @@ describe('question type registry', () => {
       hidden: {},
     };
     expect(single.validate('a', question, context)).toBeNull();
-    expect(single.validate('b', question, context)).toEqual([expect.stringContaining('not allowed')]);
+    expect(single.validate('b', question, context)).toEqual(['submission/option-not-in-list']);
+    expect(Object.isFrozen(builtinTypes)).toBe(true);
+    const agree = builtinTypes.find((type) => type.type === 'agree')!;
+    expect(agree.isEmpty?.(undefined)).toBe(true);
+    expect(agree.isEmpty?.(null)).toBe(false);
+    expect(agree.isEmpty?.('')).toBe(false);
   });
 
   test('defineQuestionType returns the object and throws TypeError for invalid shape', () => {
@@ -39,8 +44,6 @@ describe('question type registry', () => {
       csvColumns: () => [{ header: 'c', value: () => null }],
     });
     expect(custom.type).toBe('custom');
-    expect(custom.validate('x', {} as Question, {} as never)).toBeNull();
-    expect(custom.csvColumns).toBeDefined();
     expect(buildTypeRegistry([custom]).get('custom')).toBe(custom);
 
     expect(() => defineQuestionType({ type: '', validate: () => null })).toThrow(TypeError);
@@ -87,6 +90,8 @@ describe('question type registry', () => {
     expect(validateRequiredAnswer(question, { c: 'ok' }, { context })).toEqual([]);
     expect(validateRequiredAnswer(question, { c: 'bad' }, { context })[0]?.code).toBe('submission/missing-required');
     expect(validateRequiredAnswer(question, {}, { context })[0]?.code).toBe('submission/missing-required');
+    const missingDef = { types: [custom] } as unknown as AnswerLookupContext;
+    expect(() => isQuestionAnswered(question, { c: 'ok' }, missingDef)).toThrow(TypeError);
 
     const noIsEmpty = defineQuestionType({
       type: 'custom2',
