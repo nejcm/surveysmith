@@ -38,3 +38,23 @@ test('fails on non-empty dependencies in core, dom or server', async () => {
     }
   }
 });
+
+test('allows only the approved cli runtime dependencies', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'surveysmith-deps-'));
+  try {
+    for (const pkg of ['core', 'dom', 'server']) await writeManifest(root, pkg, {});
+    await writeManifest(root, 'cli', {
+      dependencies: { '@surveysmith/core': 'workspace:*', ajv: '^8.20.0', yaml: '^2.9.1' },
+    });
+    expect(await findDependencyViolations(root)).toEqual([]);
+
+    await writeManifest(root, 'cli', {
+      dependencies: { '@surveysmith/core': 'workspace:*', 'left-pad': '1.3.0' },
+    });
+    const violations = await findDependencyViolations(root);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('cli: disallowed runtime dependencies left-pad');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

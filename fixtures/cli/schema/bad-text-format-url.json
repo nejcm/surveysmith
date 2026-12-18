@@ -8,8 +8,8 @@
       "path": "/sections/0/questions/0/format",
       "line": 10,
       "column": 17,
-      "message": "Value must be one of: .",
-      "hint": "Use one of: "
+      "message": "Value must be one of: email.",
+      "hint": "Use one of: email"
     }
   ]
 }

@@ -227,7 +227,7 @@ function mapAjvError(error: ErrorObject, fullPath: string, context: ErrorContext
   const property = lastPointerSegment(fullPath);
   const missingProperty = typeof params.missingProperty === 'string' ? params.missingProperty : '';
   const additionalProperty = typeof params.additionalProperty === 'string' ? params.additionalProperty : '';
-  const allowed = Array.isArray(params.allowed) ? params.allowed : [];
+  const allowedValues = Array.isArray(params.allowedValues) ? params.allowedValues : [];
   const limit = typeof params.limit === 'number' ? params.limit : undefined;
 
   let message = error.message ?? 'Invalid value.';
@@ -255,14 +255,17 @@ function mapAjvError(error: ErrorObject, fullPath: string, context: ErrorContext
       break;
     }
     case 'enum': {
-      message = `Value must be one of: ${formatList(allowed)}.`;
-      hint = `Use one of: ${formatList(allowed)}`;
+      message = `Value must be one of: ${formatList(allowedValues)}.`;
+      hint = `Use one of: ${formatList(allowedValues)}`;
       break;
     }
     case 'const': {
-      const expected = params.allowed;
-      message = `Value must be ${JSON.stringify(expected)}.`;
-      hint = property ? `Set "${property}" to ${JSON.stringify(expected)}` : `Use ${JSON.stringify(expected)}`;
+      const expected = Object.hasOwn(params, 'allowedValue')
+        ? JSON.stringify(params.allowedValue)
+        : 'the required value';
+      const rendered = expected ?? 'the required value';
+      message = `Value must be ${rendered}.`;
+      hint = property ? `Set "${property}" to ${rendered}` : `Use ${rendered}`;
       break;
     }
     case 'pattern': {
@@ -392,7 +395,9 @@ function addAjvIssues(
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 function validateLocalized(value: unknown, path: string, issues: Issue[]): void {
@@ -448,34 +453,35 @@ function validateNextRule(value: unknown, path: string, issues: Issue[]): void {
 
 function validateQuestion(value: unknown, path: string, issues: Issue[]): void {
   if (!isPlainObject(value)) return;
-  if (typeof value.type === 'string') {
-    const validate = questionValidator(value.type);
-    if (validate) addAjvIssues(validate, value, path, issues);
-  }
+  if (typeof value.type !== 'string') return;
+  const validate = questionValidator(value.type);
+  if (!validate) return;
+  addAjvIssues(validate, value, path, issues);
+
   if (Object.hasOwn(value, 'title')) validateLocalized(value.title, `${path}/title`, issues);
   if (Object.hasOwn(value, 'description')) validateLocalized(value.description, `${path}/description`, issues);
-  if (Array.isArray(value.options)) {
+  if (['single', 'multi', 'dropdown', 'ranking'].includes(value.type) && Array.isArray(value.options)) {
     value.options.forEach((option, index) => {
       if (isPlainObject(option) && Object.hasOwn(option, 'label')) {
         validateLocalized(option.label, `${path}/options/${index}/label`, issues);
       }
     });
   }
-  if (Array.isArray(value.rows)) {
+  if (value.type === 'grid' && Array.isArray(value.rows)) {
     value.rows.forEach((row, index) => {
       if (isPlainObject(row) && Object.hasOwn(row, 'label')) {
         validateLocalized(row.label, `${path}/rows/${index}/label`, issues);
       }
     });
   }
-  if (Array.isArray(value.columns)) {
+  if (value.type === 'grid' && Array.isArray(value.columns)) {
     value.columns.forEach((column, index) => {
       if (isPlainObject(column) && Object.hasOwn(column, 'label')) {
         validateLocalized(column.label, `${path}/columns/${index}/label`, issues);
       }
     });
   }
-  if (isPlainObject(value.naOption) && Object.hasOwn(value.naOption, 'label')) {
+  if (value.type === 'agree' && isPlainObject(value.naOption) && Object.hasOwn(value.naOption, 'label')) {
     validateLocalized(value.naOption.label, `${path}/naOption/label`, issues);
   }
   if (Object.hasOwn(value, 'visibleIf')) {

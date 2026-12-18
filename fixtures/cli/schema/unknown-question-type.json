@@ -8,8 +8,8 @@
       "path": "/sections/0/questions/0/type",
       "line": 8,
       "column": 15,
-      "message": "Value must be one of: .",
-      "hint": "Use one of: "
+      "message": "Value must be one of: single, multi, grid, agree, text, longtext, info, dropdown, number, boolean, nps, rating, date, slider, ranking.",
+      "hint": "Use one of: single, multi, grid, agree, text, longtext, info, dropdown, number, boolean, nps, rating, date, slider, ranking"
     }
   ]
 }

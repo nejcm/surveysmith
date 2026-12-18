@@ -144,6 +144,7 @@ function parseErrorDiagnostic(message: string, position: SourcePosition): Diagno
 }
 
 function cleanParserMessage(message: string): string {
+  if (/maximum call stack size exceeded/i.test(message)) return 'Input is nested too deeply.';
   const firstLine = message.split('\n')[0] ?? message;
   return firstLine
     .replace(/ at line \d+, column \d+:?$/, '')

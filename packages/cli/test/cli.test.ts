@@ -1,7 +1,7 @@
 import { hashDefinition } from '@surveysmith/core';
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { readdirSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { lstatSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MAX_INPUT_BYTES } from '../src/loader';
@@ -58,7 +58,15 @@ describe('validate golden files', () => {
         const parsed = JSON.parse(result.stdout) as {
           file: string;
           ok: boolean;
-          issues: { code: string; severity: string; path: string; line: number; column: number; message: string }[];
+          issues: {
+            code: string;
+            severity: string;
+            path: string;
+            line: number;
+            column: number;
+            message: string;
+            hint?: string;
+          }[];
         };
         const hasError = parsed.issues.some((issue) => issue.severity === 'error');
         expect(result.code).toBe(hasError ? 1 : 0);
@@ -71,10 +79,33 @@ describe('validate golden files', () => {
           expect(issue.line).toBeGreaterThanOrEqual(1);
           expect(issue.column).toBeGreaterThanOrEqual(1);
           expect(typeof issue.message).toBe('string');
+          expect(issue.message).not.toContain('undefined');
+          expect(issue.message.endsWith(': .')).toBe(false);
+          expect(issue.hint ?? '').not.toContain('undefined');
+          expect((issue.hint ?? '').endsWith(': ')).toBe(false);
         }
       }
     });
   }
+
+  test('enum and const diagnostics list the allowed values', async () => {
+    const typeResult = await runCli(['validate', 'fixtures/invalid/schema/unknown-question-type.yaml', '--json'], {
+      cwd: rootDir,
+    });
+    const typeIssues = (JSON.parse(typeResult.stdout) as { issues: { message: string; hint: string }[] }).issues;
+    expect(typeIssues[0]?.message).toContain('single');
+    expect(typeIssues[0]?.message).toContain('ranking');
+    expect(typeIssues[0]?.hint).toContain('single');
+    expect(typeIssues[0]?.hint).toContain('ranking');
+
+    const versionResult = await runCli(['validate', 'fixtures/invalid/schema/schema-version-2.yaml', '--json'], {
+      cwd: rootDir,
+    });
+    const versionIssues = (JSON.parse(versionResult.stdout) as { issues: { message: string; hint: string }[] }).issues;
+    expect(versionIssues[0]?.message).toContain('1');
+    expect(versionIssues[0]?.hint).toContain('1');
+    expect(versionIssues[0]?.message).not.toContain('undefined');
+  });
 
   test('every valid fixture and the sample survey validate with 0 errors', async () => {
     const validDir = join(rootDir, 'fixtures/valid');
@@ -129,6 +160,8 @@ describe('validate command', () => {
       ['validate', 'fixtures/valid/basic.json', 'extra.json'],
       ['validate', 'does-not-exist.yaml'],
       ['validate', 'fixtures/valid/basic.json', '--out'],
+      ['validate', 'fixtures/valid/basic.json', '--out', '--json'],
+      ['validate', 'fixtures/valid/basic.json', '--out', ''],
     ]) {
       const result = await runCli(args, { cwd: rootDir });
       expect(result.code).toBe(2);
@@ -317,6 +350,23 @@ describe('validate command', () => {
       const input = JSON.parse(await readFile(join(rootDir, 'fixtures/valid/basic.json'), 'utf8')) as unknown;
       expect(parsed.hash).toBe(await hashDefinition(input as Parameters<typeof hashDefinition>[0]));
 
+      const schemaOut = join(dir, 'schema.json');
+      const schemaResult = await runCli(['validate', 'fixtures/valid/schema-reference.json', '--out', schemaOut], {
+        cwd: rootDir,
+      });
+      expect(schemaResult.code).toBe(0);
+      const schemaWritten = JSON.parse(await readFile(schemaOut, 'utf8')) as Record<string, unknown>;
+      expect(Object.hasOwn(schemaWritten, '$schema')).toBe(false);
+      expect(schemaResult.stdout.trim()).toBe(
+        await hashDefinition(schemaWritten as unknown as Parameters<typeof hashDefinition>[0]),
+      );
+      const schemaInput = JSON.parse(
+        await readFile(join(rootDir, 'fixtures/valid/schema-reference.json'), 'utf8'),
+      ) as unknown;
+      expect(schemaResult.stdout.trim()).toBe(
+        await hashDefinition(schemaInput as Parameters<typeof hashDefinition>[0]),
+      );
+
       const sampleOut = join(dir, 'sample.json');
       const textResult = await runCli(['validate', 'examples/sample-survey/survey.yaml', '--out', sampleOut], {
         cwd: rootDir,
@@ -326,6 +376,308 @@ describe('validate command', () => {
       const sampleWritten = JSON.parse(await readFile(sampleOut, 'utf8')) as unknown;
       expect(textResult.stdout.trim()).toBe(
         await hashDefinition(sampleWritten as Parameters<typeof hashDefinition>[0]),
+      );
+    });
+  });
+
+  test('--out refuses to overwrite the input file, replaces atomically, and cleans temp files', async () => {
+    await withTempDir(async (dir) => {
+      const original = await readFile(join(rootDir, 'fixtures/valid/basic.json'), 'utf8');
+      const selfPath = join(dir, 'self.json');
+      await writeFile(selfPath, original);
+      const same = await runCli(['validate', 'self.json', '--out', 'self.json'], { cwd: dir });
+      expect(same.code).toBe(2);
+      expect(same.stderr).toContain('refusing to overwrite input file');
+      expect(await readFile(selfPath, 'utf8')).toBe(original);
+
+      const targetPath = join(dir, 'target.json');
+      await writeFile(targetPath, original);
+      const linkName = 'link.json';
+      symlinkSync('target.json', join(dir, linkName));
+      const linked = await runCli(['validate', 'target.json', '--out', linkName], { cwd: dir });
+      expect(linked.code).toBe(2);
+      expect(linked.stderr).toContain('refusing to overwrite input file');
+      expect(await readFile(targetPath, 'utf8')).toBe(original);
+      expect(lstatSync(join(dir, linkName)).isSymbolicLink()).toBe(true);
+
+      const existingOut = join(dir, 'existing.json');
+      await writeFile(existingOut, 'old content\n');
+      const replaced = await runCli(['validate', 'fixtures/valid/basic.json', '--out', existingOut], {
+        cwd: rootDir,
+      });
+      expect(replaced.code).toBe(0);
+      expect(JSON.parse(await readFile(existingOut, 'utf8'))).toMatchObject({ id: 'basic-json' });
+      expect((await readdir(dir)).filter((name) => name.startsWith('.surveysmith-'))).toEqual([]);
+
+      const outDir = join(dir, 'outdir');
+      await mkdir(outDir);
+      const failed = await runCli(['validate', 'fixtures/valid/basic.json', '--out', outDir], { cwd: rootDir });
+      expect(failed.code).toBe(2);
+      expect((await readdir(dir)).filter((name) => name.startsWith('.surveysmith-'))).toEqual([]);
+      expect((await readdir(outDir)).length).toBe(0);
+    });
+  });
+
+  test('question type diagnostics do not leak child errors', async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        join(dir, 'invalid-type.yaml'),
+        [
+          'schemaVersion: 1',
+          'id: invalid-type',
+          'title: Invalid type',
+          'sections:',
+          '  - id: main',
+          '    questions:',
+          '      - id: q1',
+          '        type: bogus',
+          '        title: 123',
+          '        options:',
+          '          - value: a',
+          '            label: 456',
+          '        visibleIf: { q: q1, foo: bar }',
+          '',
+        ].join('\n'),
+      );
+      const invalid = await runCli(['validate', 'invalid-type.yaml', '--json'], { cwd: dir });
+      expect(invalid.code).toBe(1);
+      const invalidParsed = JSON.parse(invalid.stdout) as {
+        issues: { code: string; path: string }[];
+      };
+      expect(invalidParsed.issues).toHaveLength(1);
+      expect(invalidParsed.issues[0]).toMatchObject({
+        code: 'schema/enum',
+        path: '/sections/0/questions/0/type',
+      });
+
+      await writeFile(
+        join(dir, 'missing-type.yaml'),
+        [
+          'schemaVersion: 1',
+          'id: missing-type',
+          'title: Missing type',
+          'sections:',
+          '  - id: main',
+          '    questions:',
+          '      - id: q1',
+          '        title: 123',
+          '',
+        ].join('\n'),
+      );
+      const missing = await runCli(['validate', 'missing-type.yaml', '--json'], { cwd: dir });
+      expect(missing.code).toBe(1);
+      const missingParsed = JSON.parse(missing.stdout) as {
+        issues: { code: string; path: string }[];
+      };
+      expect(missingParsed.issues).toHaveLength(1);
+      expect(missingParsed.issues[0]).toMatchObject({
+        code: 'schema/required',
+        path: '/sections/0/questions/0',
+      });
+
+      await writeFile(
+        join(dir, 'mismatched.yaml'),
+        [
+          'schemaVersion: 1',
+          'id: mismatched',
+          'title: Mismatched',
+          'sections:',
+          '  - id: main',
+          '    questions:',
+          '      - id: q1',
+          '        type: text',
+          '        title: Fine',
+          '        options:',
+          '          - { value: a, label: 456 }',
+          '',
+        ].join('\n'),
+      );
+      const mismatched = await runCli(['validate', 'mismatched.yaml', '--json'], { cwd: dir });
+      expect(mismatched.code).toBe(1);
+      const mismatchedParsed = JSON.parse(mismatched.stdout) as {
+        issues: { code: string; path: string; message: string }[];
+      };
+      expect(mismatchedParsed.issues).toHaveLength(1);
+      expect(mismatchedParsed.issues[0]).toMatchObject({
+        code: 'schema/additional-properties',
+        path: '/sections/0/questions/0',
+      });
+      expect(mismatchedParsed.issues[0]?.message).toContain('options');
+    });
+  });
+
+  test('text output escapes control characters in filenames, keys, messages and usage errors', async () => {
+    await withTempDir(async (dir) => {
+      const evilName = 'evil\u001b[31m\r\nspoof.yaml';
+      await writeFile(
+        join(dir, evilName),
+        [
+          'schemaVersion: 1',
+          'id: escape',
+          'title: Escape',
+          '"bad\\u001b[31m\\r\\nspoof": 1',
+          'sections:',
+          '  - id: main',
+          '    questions:',
+          '      - id: q1',
+          '        type: text',
+          '        title: Q',
+          '',
+        ].join('\n'),
+      );
+
+      const text = await runCli(['validate', evilName], { cwd: dir });
+      expect(text.code).toBe(1);
+      expect(text.stdout).not.toContain('\u001b');
+      expect(text.stdout).not.toContain('\r');
+      expect(text.stdout.split('\n')).toHaveLength(3);
+      expect(text.stdout).toContain('\\x1b');
+      expect(text.stdout).toContain('\\r');
+      expect(text.stdout).toContain('\\n');
+
+      const missingName = 'missing\u001b[31m\r\nfile.yaml';
+      const usage = await runCli(['validate', missingName], { cwd: dir });
+      expect(usage.code).toBe(2);
+      expect(usage.stderr).not.toContain('\u001b');
+      expect(usage.stderr).not.toContain('\r');
+      expect(usage.stderr.split('\n')).toHaveLength(2);
+      expect(usage.stderr).toContain('\\x1b');
+
+      const json = await runCli(['validate', evilName, '--json'], { cwd: dir });
+      expect(json.code).toBe(1);
+      expect(json.stdout).not.toContain('\u001b');
+      expect(json.stdout).not.toContain('\r');
+      expect(json.stdout).toContain('\\u001b');
+      const parsed = JSON.parse(json.stdout) as { file: string; issues: { message: string }[] };
+      expect(parsed.file).toBe(evilName);
+      expect(parsed.issues[0]?.message).toContain('\u001b');
+    });
+  });
+
+  test('condition depth cap handles depth 33, cyclic aliases and depth 10,000', async () => {
+    await withTempDir(async (dir) => {
+      const cyclic = [
+        'schemaVersion: 1',
+        'id: cyclic',
+        'title: Cyclic',
+        'sections:',
+        '  - id: main',
+        '    questions:',
+        '      - id: q1',
+        '        type: text',
+        '        title: First',
+        '      - id: q2',
+        '        type: text',
+        '        title: Second',
+        '        visibleIf: &c { not: *c }',
+        '',
+      ].join('\n');
+      await writeFile(join(dir, 'cyclic.yaml'), cyclic);
+      const cyclicResult = await runCli(['validate', 'cyclic.yaml', '--json'], { cwd: dir });
+      expect(cyclicResult.code).toBe(1);
+      const cyclicParsed = JSON.parse(cyclicResult.stdout) as {
+        issues: { code: string; path: string }[];
+      };
+      expect(cyclicParsed.issues.some((issue) => issue.code === 'schema/parse-error')).toBe(false);
+      expect(cyclicParsed.issues).toContainEqual(
+        expect.objectContaining({
+          code: 'logic/too-deep',
+          path: '/sections/0/questions/1/visibleIf',
+        }),
+      );
+
+      const nestedNot = `${'{ not: '.repeat(32)}{ q: q1, foo: bar }${' }'.repeat(32)}`;
+      const depth33 = [
+        'schemaVersion: 1',
+        'id: depth33',
+        'title: Depth 33',
+        'sections:',
+        '  - id: main',
+        '    questions:',
+        '      - id: q1',
+        '        type: text',
+        '        title: First',
+        '      - id: q2',
+        '        type: text',
+        '        title: Second',
+        `        visibleIf: ${nestedNot}`,
+        '',
+      ].join('\n');
+      await writeFile(join(dir, 'depth33.yaml'), depth33);
+      const depth33Result = await runCli(['validate', 'depth33.yaml', '--json'], { cwd: dir });
+      expect(depth33Result.code).toBe(1);
+      const depth33Parsed = JSON.parse(depth33Result.stdout) as {
+        issues: { code: string; path: string }[];
+      };
+      expect(depth33Parsed.issues).toHaveLength(1);
+      expect(depth33Parsed.issues[0]).toMatchObject({
+        code: 'logic/too-deep',
+        path: '/sections/0/questions/1/visibleIf',
+      });
+
+      const deep10000 = `${'{ not: '.repeat(10000)}{ q: q1, answered: true }${' }'.repeat(10000)}`;
+      const depth10000 = [
+        'schemaVersion: 1',
+        'id: depth10000',
+        'title: Depth 10000',
+        'sections:',
+        '  - id: main',
+        '    questions:',
+        '      - id: q1',
+        '        type: text',
+        '        title: First',
+        '      - id: q2',
+        '        type: text',
+        '        title: Second',
+        `        visibleIf: ${deep10000}`,
+        '',
+      ].join('\n');
+      await writeFile(join(dir, 'depth10000.yaml'), depth10000);
+      const started = performance.now();
+      const depth10000Result = await runCli(['validate', 'depth10000.yaml', '--json'], { cwd: dir });
+      expect(performance.now() - started).toBeLessThan(5000);
+      expect(depth10000Result.code).toBe(1);
+      const depth10000Parsed = JSON.parse(depth10000Result.stdout) as {
+        issues: { code: string; message: string }[];
+      };
+      expect(depth10000Parsed.issues.length).toBeGreaterThan(0);
+      expect(
+        depth10000Parsed.issues.some((issue) => issue.code === 'logic/too-deep' || issue.code === 'schema/parse-error'),
+      ).toBe(true);
+      expect(depth10000Parsed.issues.some((issue) => /stack/i.test(issue.message))).toBe(false);
+    });
+  });
+
+  test('YAML merge keys are disabled and rejected as unknown properties', async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        join(dir, 'merge.yaml'),
+        [
+          'schemaVersion: 1',
+          'id: merge',
+          'title: Merge',
+          '<<: &base',
+          '  description: from base',
+          'sections:',
+          '  - id: main',
+          '    questions:',
+          '      - id: q1',
+          '        type: text',
+          '        title: Q1',
+          '',
+        ].join('\n'),
+      );
+      const result = await runCli(['validate', 'merge.yaml', '--json'], { cwd: dir });
+      expect(result.code).toBe(1);
+      const parsed = JSON.parse(result.stdout) as {
+        issues: { code: string; path: string; message: string }[];
+      };
+      expect(parsed.issues).toContainEqual(
+        expect.objectContaining({
+          code: 'schema/additional-properties',
+          path: '',
+          message: expect.stringContaining('<<'),
+        }),
       );
     });
   });

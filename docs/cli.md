@@ -31,7 +31,7 @@ survey.yaml:41:15 error logic/unknown-question Condition references "team_sise",
   hint: Use an existing question id (check spelling)
 ```
 
-Warnings use the same format with `warning` in place of `error`. A clean file with no issues prints nothing unless `--out` is used.
+Warnings use the same format with `warning` in place of `error`. Text output (including filenames and usage errors on stderr) escapes C0/C1 control characters and ESC as visible `\n`, `\r`, `\t`, `\xNN` or `\uNNNN` sequences; `--json` uses JSON string escaping. A clean file with no issues prints nothing unless `--out` is used.
 
 ## JSON output
 
@@ -69,7 +69,7 @@ The loader uses the `yaml` package for both YAML and JSON (YAML 1.2 is a JSON su
 - **Duplicate keys are rejected.** `yaml` reports `DUPLICATE_KEY`; the CLI emits `schema/duplicate-key` at the mapping's JSON pointer with the duplicate key's line and column. This applies to YAML and JSON object syntax through the same parser.
 - **Input size cap: 1 MiB (`1048576` bytes).** Files larger than the cap are rejected without parsing, with `schema/parse-error` and exit 1. Input is decoded with fatal UTF-8; invalid bytes also give `schema/parse-error` exit 1.
 - **Source positions:** the loader parses a `yaml` `Document` with a `LineCounter` and keeps a pointer-to-range map for every node, including duplicate-key mapping paths. Every issue's JSON pointer is mapped back to its line and column; missing pointers fall back to the nearest ancestor node.
-- **Anchors and aliases:** allowed for ordinary reuse, but `toJS` runs with `maxAliasCount: 100` (the `yaml` default). An alias expansion bomb that exceeds the cap is rejected as `schema/parse-error` (exit 1) instead of expanding. Self-referential/cyclic aliases that fail to resolve are parse errors.
+- **Anchors and aliases:** allowed for ordinary reuse, but `toJS` runs with `maxAliasCount: 100` (the `yaml` default). An alias expansion bomb that exceeds the cap is rejected as `schema/parse-error` (exit 1) instead of expanding. Dangling/unknown aliases (`*missing`) are parse errors; self-referential aliases resolve to cyclic values and are rejected by validation (`logic/too-deep` for cyclic conditions).
 - **Merge keys (`<<`) are disabled.** The parser runs with `merge: false`, matching YAML 1.2 core. A `<<` key is treated as an ordinary property, so the schema rejects it as an unknown property (or `schema/parse-error` for an invalid value) rather than silently merging mappings. Authors should repeat fields or use explicit aliases instead of YAML 1.1 merge keys.
 - **Empty files and multiple documents** are `schema/parse-error`. Parser errors are single-line messages at the parser-reported line and column with the hint `Fix syntax at line/column shown`.
 
@@ -85,8 +85,8 @@ To avoid unreadable union errors (risk R10), the CLI validates the schema discri
 - **Localized text:** non-plain-object values (strings, numbers, booleans, null, arrays) are validated against the string branch only, so a non-string reports `schema/type` at the value with the hint `Use a string; quote YAML strings`, and `""` reports `schema/min-length`. Plain objects are validated against the object branch (locale key pattern and string values).
 - **`anyOf` scalar literals and `propertyNames`:** a failed `anyOf` reports only `schema/any-of` at the value; a bad locale key reports only `schema/property-names` at the object. `schema/one-of` and `schema/if` remain Ajv-level codes in the spec catalogue and are not emitted by the CLI.
 
-Nesting conditions are walked iteratively with a depth cap of 32 (leaf depth 1; each `all`/`any`/`not` adds 1) so hostile deeply nested documents cannot overflow the stack. The core `validateDefinition` check still reports `logic/too-deep` at the condition root for depth over 32, matching the spec.
+Conditions are walked recursively with a depth cap of 32 (leaf depth 1; each `all`/`any`/`not` adds 1) so hostile deeply nested documents cannot overflow the stack. The core `validateDefinition` check still reports `logic/too-deep` at the condition root for depth over 32, matching the spec.
 
 ## `--out`
 
-`surveysmith validate survey.yaml --out survey.json` is only written when validation has no errors. The output is normalized JSON: every object's keys are recursively sorted by UTF-16 code unit order (the same order as canonical JSON), formatted with 2-space indentation and a trailing newline. Root `$schema` is preserved in the file; `hashDefinition` ignores it. The printed `sha256:` hash is `hashDefinition` of the parsed object, so it equals the hash of the written JSON after re-parsing. In text mode the hash is printed on stdout; with `--json` it is the top-level `hash` field and no separate line is printed.
+`surveysmith validate survey.yaml --out survey.json` is only written when validation has no errors. Root `$schema` is stripped from the normalized output to match hashing rules (nested `$schema` keys are preserved, as in canonical serialization). The output is normalized JSON: every object's keys are recursively sorted by UTF-16 code unit order (the same order as canonical JSON), formatted with 2-space indentation and a trailing newline. The printed `sha256:` hash is computed before writing with core `hashDefinition`, so it equals the hash of the written JSON after re-parsing. The output path must not be the input file (same resolved path or an existing symlink/hardlink with the same device and inode); that is refused as a usage error with exit 2. Writes are atomic: the content is written to a unique sibling temp file and renamed into place, with temp cleanup on failure. In text mode the hash is printed on stdout; with `--json` it is the top-level `hash` field and no separate line is printed.

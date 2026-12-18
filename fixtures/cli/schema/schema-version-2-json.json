@@ -8,8 +8,8 @@
       "path": "/schemaVersion",
       "line": 2,
       "column": 20,
-      "message": "Value must be undefined.",
-      "hint": "Set \"schemaVersion\" to undefined"
+      "message": "Value must be 1.",
+      "hint": "Set \"schemaVersion\" to 1"
     }
   ]
 }

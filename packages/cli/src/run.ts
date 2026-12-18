@@ -1,6 +1,7 @@
 import { hashDefinition, type SurveyDefinition } from '@surveysmith/core';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { MAX_INPUT_BYTES, sizeLimitDiagnostic } from './loader';
 import { stableJson } from './normalize';
 import type { Diagnostic } from './types';
@@ -52,8 +53,32 @@ function helpText(): string {
   ].join('\n');
 }
 
+function sanitizeText(value: string): string {
+  let sanitized = '';
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code === 0x0a) sanitized += '\\n';
+    else if (code === 0x0d) sanitized += '\\r';
+    else if (code === 0x09) sanitized += '\\t';
+    else if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
+      sanitized +=
+        code <= 0xff ? `\\x${code.toString(16).padStart(2, '0')}` : `\\u${code.toString(16).padStart(4, '0')}`;
+    } else {
+      sanitized += character;
+    }
+  }
+  return sanitized;
+}
+
+function jsonOutput(value: unknown): string {
+  return JSON.stringify(value, null, 2).replace(
+    /[\u007f-\u009f]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
 function usageError(message: string): RunResult {
-  return { code: 2, stdout: '', stderr: `surveysmith: ${message}\n` };
+  return { code: 2, stdout: '', stderr: `surveysmith: ${sanitizeText(message)}\n` };
 }
 
 function parseValidateArgs(args: string[]): ValidateArgs | string {
@@ -70,12 +95,12 @@ function parseValidateArgs(args: string[]): ValidateArgs | string {
       help = true;
     } else if (arg === '--out') {
       const value = args[index + 1];
-      if (value === undefined) return 'option --out requires a file path';
+      if (value === undefined || value === '' || value.startsWith('-')) return 'option --out requires a file path';
       out = value;
       index += 1;
     } else if (arg.startsWith('--out=')) {
       const value = arg.slice('--out='.length);
-      if (value === '') return 'option --out requires a file path';
+      if (value === '' || value.startsWith('-')) return 'option --out requires a file path';
       out = value;
     } else if (arg.startsWith('-') && arg !== '-') {
       return `unknown option "${arg}"`;
@@ -91,18 +116,31 @@ function parseValidateArgs(args: string[]): ValidateArgs | string {
 }
 
 function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
-  const head = `${file}:${diagnostic.line}:${diagnostic.column} ${diagnostic.severity} ${diagnostic.code} ${diagnostic.message}`;
-  return diagnostic.hint === undefined ? head : `${head}\n  hint: ${diagnostic.hint}`;
+  const head = `${sanitizeText(file)}:${diagnostic.line}:${diagnostic.column} ${diagnostic.severity} ${sanitizeText(diagnostic.code)} ${sanitizeText(diagnostic.message)}`;
+  return diagnostic.hint === undefined ? head : `${head}\n  hint: ${sanitizeText(diagnostic.hint)}`;
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function sameExistingFile(leftPath: string, rightPath: string): boolean {
+  let same = false;
+  try {
+    const leftStats = statSync(leftPath);
+    const rightStats = statSync(rightPath);
+    same = leftStats.dev === rightStats.dev && leftStats.ino === rightStats.ino;
+  } catch {
+    same = false;
+  }
+  return same;
+}
+
 function validateInput(source: string): ValidationOutcome {
   try {
     return validateSource(source);
   } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
     return {
       ok: false,
       diagnostics: [
@@ -112,7 +150,7 @@ function validateInput(source: string): ValidationOutcome {
           path: '',
           line: 1,
           column: 1,
-          message: `Could not parse or validate input: ${errorMessage(error)}`,
+          message: `Input is nested too deeply: ${errorMessage(error)}`,
           hint: 'Check YAML/JSON syntax and nesting depth',
         },
       ],
@@ -173,11 +211,32 @@ async function runValidate(args: string[], cwd: string): Promise<RunResult> {
 async function finishValidate(parsed: ValidateArgs, outcome: ValidationOutcome, cwd: string): Promise<RunResult> {
   let hash: string | undefined;
   if (outcome.ok && parsed.out !== undefined) {
+    const inputPath = resolve(cwd, parsed.file);
+    const outputPath = resolve(cwd, parsed.out);
+    if (inputPath === outputPath || sameExistingFile(inputPath, outputPath)) {
+      return usageError(`refusing to overwrite input file "${parsed.file}" with --out`);
+    }
     try {
       const definition = outcome.definition as SurveyDefinition;
-      const outputPath = resolve(cwd, parsed.out);
-      writeFileSync(outputPath, stableJson(definition), 'utf8');
+      const content = stableJson(definition);
       hash = await hashDefinition(definition);
+      const tempPath = join(dirname(outputPath), `.surveysmith-${process.pid}-${randomBytes(6).toString('hex')}.tmp`);
+      let tempCreated = false;
+      try {
+        writeFileSync(tempPath, content, { encoding: 'utf8', flag: 'wx' });
+        tempCreated = true;
+        renameSync(tempPath, outputPath);
+        tempCreated = false;
+      } catch (error) {
+        if (tempCreated) {
+          try {
+            unlinkSync(tempPath);
+          } catch (cleanupError) {
+            void cleanupError;
+          }
+        }
+        throw error;
+      }
     } catch (error) {
       return usageError(`cannot write "${parsed.out}": ${errorMessage(error)}`);
     }
@@ -190,7 +249,7 @@ async function finishValidate(parsed: ValidateArgs, outcome: ValidationOutcome, 
       issues: outcome.diagnostics,
     };
     if (hash !== undefined) payload.hash = hash;
-    return { code: outcome.ok ? 0 : 1, stdout: `${JSON.stringify(payload, null, 2)}\n`, stderr: '' };
+    return { code: outcome.ok ? 0 : 1, stdout: `${jsonOutput(payload)}\n`, stderr: '' };
   }
 
   const lines = outcome.diagnostics.map((diagnostic) => formatDiagnostic(parsed.file, diagnostic));

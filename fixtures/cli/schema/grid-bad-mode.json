@@ -8,8 +8,8 @@
       "path": "/sections/0/questions/0/mode",
       "line": 9,
       "column": 15,
-      "message": "Value must be one of: .",
-      "hint": "Use one of: "
+      "message": "Value must be one of: single, multi.",
+      "hint": "Use one of: single, multi"
     }
   ]
 }

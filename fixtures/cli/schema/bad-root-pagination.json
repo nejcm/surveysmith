@@ -8,8 +8,8 @@
       "path": "/pagination",
       "line": 4,
       "column": 13,
-      "message": "Value must be one of: .",
-      "hint": "Use one of: "
+      "message": "Value must be one of: single-page, section, question.",
+      "hint": "Use one of: single-page, section, question"
     }
   ]
 }
