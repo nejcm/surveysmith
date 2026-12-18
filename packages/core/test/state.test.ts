@@ -665,3 +665,175 @@ describe('createSurvey custom types', () => {
     expect(validateSubmission(def, submission, { types: [custom] }).ok).toBe(true);
   });
 });
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Object.getOwnPropertyNames(value)) {
+      deepFreeze((value as Record<string, unknown>)[key]);
+    }
+  }
+  return value;
+}
+
+function exclusiveDef(): SurveyDefinition {
+  return {
+    schemaVersion: 1,
+    id: 'excl',
+    title: 'Exclusive',
+    sections: [
+      {
+        id: 's',
+        questions: [
+          {
+            id: 'multi',
+            type: 'multi',
+            title: 'Multi',
+            options: [
+              { value: 'a', label: 'A' },
+              { value: 'none', label: 'None', exclusive: true },
+              { value: 'dk', label: 'DK', exclusive: true },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe('state review-round fixes', () => {
+  test('setAnswer can switch between two exclusive multi options', () => {
+    const survey = createSurvey(exclusiveDef());
+    survey.setAnswer('multi', ['none']);
+    expect(survey.getState().answers.multi).toEqual(['none']);
+    survey.setAnswer('multi', ['none', 'dk']);
+    expect(survey.getState().answers.multi).toEqual(['dk']);
+    survey.setAnswer('multi', ['dk', 'none']);
+    expect(survey.getState().answers.multi).toEqual(['none']);
+    survey.setAnswer('multi', ['none', 'a']);
+    expect(survey.getState().answers.multi).toEqual(['a']);
+    survey.setAnswer('multi', ['none', 'dk']);
+    expect(survey.getState().answers.multi).toEqual(['none']);
+  });
+
+  test('re-entrant next and setAnswer from answer-committed listeners are ignored', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'reentrant',
+      title: 'Reentrant',
+      pagination: 'section',
+      sections: [
+        {
+          id: 'p0',
+          questions: [
+            {
+              id: 'q0',
+              type: 'single',
+              title: 'Q0',
+              required: true,
+              options: [
+                { value: 'a', label: 'A' },
+                { value: 'b', label: 'B' },
+              ],
+            },
+          ],
+        },
+        {
+          id: 'p1',
+          questions: [
+            {
+              id: 'q1',
+              type: 'single',
+              title: 'Q1',
+              required: true,
+              options: [
+                { value: 'a', label: 'A' },
+                { value: 'b', label: 'B' },
+              ],
+            },
+          ],
+        },
+        { id: 'p2', questions: [{ id: 'q2', type: 'text', title: 'Q2' }] },
+      ],
+    };
+    const survey = createSurvey(def, { answers: { q0: 'a' } });
+    survey.setAnswer('q0', 'b');
+    const events: string[] = [];
+    survey.on('answer-committed', (event) => {
+      events.push(`commit:${event.id}:${String(event.value)}`);
+      survey.next();
+      survey.setAnswer('q0', '');
+    });
+    survey.on('step-changed', (event) => events.push(`step:${event.from}->${event.to}`));
+    survey.next();
+    expect(events).toEqual(['commit:q0:b', 'step:0->1']);
+    const afterFirst = survey.getState();
+    expect(afterFirst.page.sections).toEqual(['p1']);
+    expect(afterFirst.answers).toEqual({ q0: 'b' });
+    expect(afterFirst.errors).toEqual({});
+
+    survey.next();
+    expect(survey.getState().page.sections).toEqual(['p1']);
+    expect(survey.getState().errors.q1?.[0]?.code).toBe('submission/missing-required');
+    expect(events).toHaveLength(2);
+  });
+
+  test('re-entrant setAnswer inside a subscriber does not double-deliver to other subscribers', () => {
+    const def = metaDef();
+    const survey = createSurvey(def);
+    const seen: string[] = [];
+    let triggered = false;
+    survey.subscribe((state) => {
+      if (!triggered && state.answers.choice === 'a') {
+        triggered = true;
+        survey.setAnswer('note', 'a@b.co');
+      }
+    });
+    survey.subscribe((state) => seen.push(JSON.stringify(state.answers)));
+    survey.setAnswer('choice', 'a');
+    expect(seen).toEqual(['{"choice":"a"}', '{"choice":"a","note":"a@b.co"}']);
+    expect(survey.getState().answers).toEqual({ choice: 'a', note: 'a@b.co' });
+  });
+
+  test('initial undefined answers emit no answer-committed events', () => {
+    const def = metaDef();
+    const survey = createSurvey(def, { answers: { choice: undefined } });
+    const committed: unknown[] = [];
+    survey.on('answer-committed', (event) => committed.push(event));
+    expect(survey.getState().answers).toEqual({});
+    survey.next();
+    expect(committed).toEqual([]);
+  });
+
+  test('prefilled and initial answer snapshots are deep copies', () => {
+    const def = metaDef();
+    const prefilled = { multi: ['a'] };
+    const answers = { choice: 'a' };
+    const survey = createSurvey(def, { prefilled, answers });
+    prefilled.multi.push('b');
+    answers.choice = 'b';
+    expect(survey.getState().answers).toEqual({ choice: 'a', multi: ['a'] });
+    expect(survey.toSubmission('sha256:abc').meta.prefilled).toEqual({ multi: ['a'] });
+  });
+
+  test('frozen definitions, answers, hidden, prefilled and client run without mutation', () => {
+    const def = deepFreeze(metaDef());
+    const answers = deepFreeze({ choice: 'a' });
+    const hidden = deepFreeze({ src: 'web' });
+    const prefilled = deepFreeze({ multi: ['a'] });
+    const client = deepFreeze({ screen: 1 });
+    const survey = createSurvey(def, { answers, hidden, prefilled, seed: 3 });
+    let submission: ReturnType<typeof survey.toSubmission> | undefined;
+    expect(() => {
+      survey.setAnswer('choice', 'b');
+      survey.setAnswer('multi', ['b']);
+      survey.next();
+      submission = survey.toSubmission('sha256:abc', { client });
+    }).not.toThrow();
+    expect(submission).toBeDefined();
+    if (!submission) return;
+    const frozenSubmission = deepFreeze(submission);
+    const result = validateSubmission(def, frozenSubmission);
+    expect(result.ok).toBe(true);
+  });
+});

@@ -1,24 +1,15 @@
 import type {
   Question,
   QuestionAgree,
-  QuestionBoolean,
-  QuestionDate,
-  QuestionDropdown,
   QuestionGrid,
   QuestionLongtext,
   QuestionMulti,
-  QuestionNumber,
-  QuestionNps,
-  QuestionRanking,
-  QuestionRating,
   QuestionSingle,
-  QuestionSlider,
   QuestionText,
   SurveyDefinition,
 } from './types.generated';
 import type { Answers, HiddenValues, Issue, QuestionType } from './types';
 import { BUILTIN_TYPE_NAMES } from './types';
-import { isNearInteger, isValidDateString } from './operators';
 
 export type AnswerLookupContext = {
   def: SurveyDefinition;
@@ -37,9 +28,18 @@ export type AnswerState = {
   missing: boolean;
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTHER_LIMIT = 5000;
 const DEFAULT_TEXT_LIMIT = 5000;
+const VALIDATION_ISSUE_LIMIT = 101;
+
+function isValidEmail(value: string): boolean {
+  if (/\s/.test(value)) return false;
+  const at = value.indexOf('@');
+  if (at <= 0 || value.indexOf('@', at + 1) !== -1) return false;
+  const domain = value.slice(at + 1);
+  if (domain.length < 3) return false;
+  return domain.slice(1, -1).includes('.');
+}
 
 export function escapePointerSegment(segment: string): string {
   return segment.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -62,21 +62,42 @@ export function deleteKey(object: Record<string, unknown>, key: string): void {
 }
 
 export function answerIssue(code: string, path: string, message: string, hint?: string): Issue {
-  const issue: Issue = { code, severity: 'error', path, message };
-  if (hint !== undefined) issue.hint = hint;
-  return issue;
+  return hint === undefined
+    ? { code, severity: 'error', path, message }
+    : { code, severity: 'error', path, message, hint };
+}
+
+function issue(code: string, path: string, hint?: string): Issue {
+  return answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint);
 }
 
 export function ownProp(object: unknown, key: string): unknown {
   if (typeof object !== 'object' || object === null) return undefined;
-  const descriptor = Object.getOwnPropertyDescriptor(object, key);
-  return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function isAccessor(object: unknown, key: string): boolean {
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(object, key);
+    return descriptor !== undefined && !('value' in descriptor);
+  } catch {
+    return true;
+  }
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
+  } catch {
+    return false;
+  }
 }
 
 export function defaultIsEmpty(value: unknown): boolean {
@@ -102,7 +123,7 @@ export function isEmptyValue(type: string, value: unknown): boolean {
     case 'grid':
       if (value === undefined) return true;
       if (!isPlainObject(value)) return false;
-      return Object.values(value).every(isEmptyGridRowValue);
+      return Object.keys(value).every((key) => isEmptyGridRowValue(ownProp(value, key)));
     case 'agree':
     case 'number':
     case 'boolean':
@@ -139,6 +160,16 @@ export function findCustomType(
 ): QuestionType | undefined {
   if (!types || !isCustomType(question)) return undefined;
   return types.find((type) => type.type === question.type);
+}
+
+export function declaredHidden(def: SurveyDefinition, source: HiddenValues | undefined): HiddenValues {
+  const out: HiddenValues = {};
+  if (typeof source !== 'object' || source === null) return out;
+  for (const field of def.hidden ?? []) {
+    const value = ownProp(source, field.id);
+    if (typeof value === 'string' && value.length > 0) setOwn(out, field.id, value);
+  }
+  return out;
 }
 
 function missingState(value: unknown): AnswerState {
@@ -193,12 +224,23 @@ function customAnswerState(
 ): AnswerState {
   const custom = findCustomType(question, context?.types);
   if (!custom) return missingState(raw);
-  const empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
+  let empty: boolean;
+  try {
+    empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
+  } catch {
+    return missingState(raw);
+  }
   if (empty) return missingState(raw);
   const def = context?.def;
-  if (!def) throw new TypeError('Type needs a context');
-  const messages = custom.validate(raw, question, { def, answers, hidden: context?.hidden ?? {} });
-  return messages === null || messages.length === 0 ? answeredState(raw) : missingState(raw);
+  if (!def) throw new TypeError('Needs context');
+  try {
+    const messages = custom.validate(raw, question, { def, answers, hidden: context?.hidden ?? {} });
+    if (messages === null) return answeredState(raw);
+    if (!Array.isArray(messages)) return missingState(raw);
+    return messages.length === 0 ? answeredState(raw) : missingState(raw);
+  } catch {
+    return missingState(raw);
+  }
 }
 
 export function questionAnswerState(question: Question, answers: Answers, context?: AnswerLookupContext): AnswerState {
@@ -262,11 +304,11 @@ export function isQuestionAnswered(question: Question, answers: Answers, context
 }
 
 function wrongShape(path: string, expected: string, id: string): Issue {
-  return answerIssue('submission/wrong-shape', path, 'Wrong shape.', `Send ${expected} for ${id}`);
+  return issue('submission/wrong-shape', path, `${expected} for ${id}`);
 }
 
 function optionNotInList(path: string): Issue {
-  return answerIssue('submission/option-not-in-list', path, 'Bad option.', 'Listed option');
+  return issue('submission/option-not-in-list', path, 'Options');
 }
 
 export function codePointLength(value: string): number {
@@ -286,12 +328,12 @@ function validateOtherKey(id: string, selected: boolean, answers: Answers, other
   const raw = ownProp(answers, `${id}.other`);
   if (!selected) {
     if (raw !== undefined && !(typeof raw === 'string' && raw.trim() === '')) {
-      issues.push(answerIssue('submission/other-not-selected', otherPath, 'Other not selected.', `Clear ${id}.other`));
+      issues.push(issue('submission/other-not-selected', otherPath, `Clear ${id}`));
     }
     return;
   }
   if (raw === undefined) {
-    issues.push(answerIssue('submission/missing-other', otherPath, 'Missing Other text.', `Add ${id}.other`));
+    issues.push(issue('submission/missing-other', otherPath, `Add ${id}`));
     return;
   }
   if (typeof raw !== 'string') {
@@ -300,21 +342,21 @@ function validateOtherKey(id: string, selected: boolean, answers: Answers, other
   }
   const trimmed = raw.trim();
   if (trimmed === '') {
-    issues.push(answerIssue('submission/missing-other', otherPath, 'Empty Other text.', `Add ${id}.other`));
+    issues.push(issue('submission/missing-other', otherPath, `Add ${id}`));
     return;
   }
   if (codePointLength(trimmed) > OTHER_LIMIT) {
-    issues.push(answerIssue('submission/too-long', otherPath, 'Other text too long.', `Max ${OTHER_LIMIT} chars`));
+    issues.push(issue('submission/too-long', otherPath, `Max ${OTHER_LIMIT}`));
   }
 }
 
-function validateChoice(question: QuestionSingle | QuestionDropdown, answers: Answers, root: string): Issue[] {
+function validateChoice(question: QuestionSingle, answers: Answers, root: string): Issue[] {
   const issues: Issue[] = [];
   const id = question.id;
   const path = basePath(root, id);
   const raw = ownProp(answers, id);
   const validOptions = new Set(question.options.map((option) => option.value));
-  const otherEnabled = question.type === 'single' && isOtherEnabled(question);
+  const otherEnabled = isOtherEnabled(question);
   let selectedOther = false;
 
   if (raw !== undefined && raw !== '') {
@@ -346,7 +388,8 @@ function validateMulti(question: QuestionMulti, answers: Answers, root: string):
       issues.push(wrongShape(path, 'an array', id));
     } else {
       for (let index = 0; index < raw.length; index += 1) {
-        const value = raw[index];
+        if (issues.length >= VALIDATION_ISSUE_LIMIT) return issues;
+        const value = ownProp(raw, String(index));
         const elementPath = `${path}/${index}`;
         if (typeof value !== 'string') {
           issues.push(wrongShape(elementPath, 'a string', id));
@@ -364,10 +407,11 @@ function validateMulti(question: QuestionMulti, answers: Answers, root: string):
         if (!validOptions.has(value)) issues.push(optionNotInList(elementPath));
       }
       if (
+        issues.length < VALIDATION_ISSUE_LIMIT &&
         selected.size > 1 &&
         question.options.some((option) => option.exclusive === true && selected.has(option.value))
       ) {
-        issues.push(answerIssue('submission/exclusive-conflict', path, 'Exclusive conflict.', 'Exclusive alone'));
+        issues.push(issue('submission/exclusive-conflict', path, 'Exclusive'));
       }
     }
   }
@@ -389,11 +433,23 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
   const rowValues = new Set(question.rows.map((row) => row.value));
   const columnValues = new Set(question.columns.map((column) => column.value));
 
-  for (const [rowKey, rowValue] of Object.entries(raw)) {
-    if (rowValue === undefined) continue;
+  let rowKeys: string[];
+  try {
+    rowKeys = Object.keys(raw);
+  } catch {
+    issues.push(wrongShape(path, 'an object', id));
+    return issues;
+  }
+  for (const rowKey of rowKeys) {
+    if (issues.length >= VALIDATION_ISSUE_LIMIT) return issues;
     const rowPath = `${path}/${escapePointerSegment(rowKey)}`;
+    const rowValue = ownProp(raw, rowKey);
+    if (rowValue === undefined) {
+      if (isAccessor(raw, rowKey)) issues.push(wrongShape(rowPath, 'a string', `${id}.${rowKey}`));
+      continue;
+    }
     if (!rowValues.has(rowKey)) {
-      issues.push(answerIssue('submission/unknown-row-key', rowPath, 'Unknown row.', 'Declared rows'));
+      issues.push(issue('submission/unknown-row-key', rowPath, 'Rows'));
       continue;
     }
     if (question.mode === 'single') {
@@ -412,7 +468,8 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
     if (rowValue.length === 0) continue;
     const seen = new Set<string>();
     for (let index = 0; index < rowValue.length; index += 1) {
-      const columnValue = rowValue[index];
+      if (issues.length >= VALIDATION_ISSUE_LIMIT) return issues;
+      const columnValue = ownProp(rowValue, String(index));
       const elementPath = `${rowPath}/${index}`;
       if (typeof columnValue !== 'string') {
         issues.push(wrongShape(elementPath, 'a string', `${id}.${rowKey}`));
@@ -429,91 +486,19 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
   return issues;
 }
 
-function validateIntegerDomain(
-  question: QuestionAgree | QuestionNps | QuestionRating,
-  answers: Answers,
-  root: string,
-  min: number,
-  max: number,
-  allowNa: boolean,
-): Issue[] {
+function validateAgree(question: QuestionAgree, answers: Answers, root: string): Issue[] {
   const id = question.id;
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   const path = basePath(root, id);
-  if (allowNa && raw === 'na') {
-    return question.type === 'agree' && Object.hasOwn(question, 'naOption') && question.naOption !== undefined
-      ? []
-      : [optionNotInList(path)];
+  if (raw === 'na') {
+    return Object.hasOwn(question, 'naOption') && question.naOption !== undefined ? [] : [optionNotInList(path)];
   }
   if (typeof raw !== 'number') return [wrongShape(path, 'an integer', id)];
-  if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < min || raw > max) {
-    return [
-      answerIssue('submission/out-of-range', path, 'Out of range.', `In ${min}..${max}${allowNa ? ' or na' : ''}`),
-    ];
+  if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 1 || raw > 5) {
+    return [issue('submission/out-of-range', path, '1..5/na')];
   }
   return [];
-}
-
-function validateNumberLike(question: QuestionNumber | QuestionSlider, answers: Answers, root: string): Issue[] {
-  const id = question.id;
-  const raw = ownProp(answers, id);
-  if (raw === undefined) return [];
-  const path = basePath(root, id);
-  if (typeof raw !== 'number') return [wrongShape(path, 'a finite number', id)];
-  if (
-    !Number.isFinite(raw) ||
-    (question.min !== undefined && raw < question.min) ||
-    (question.max !== undefined && raw > question.max)
-  ) {
-    return [
-      answerIssue(
-        'submission/out-of-range',
-        path,
-        'Out of range.',
-        `In ${question.min ?? '-∞'}..${question.max ?? '∞'}`,
-      ),
-    ];
-  }
-  const step = question.type === 'slider' ? (question.step ?? 1) : question.step;
-  if (step !== undefined) {
-    const base = question.min ?? 0;
-    if (!(step > 0) || !isNearInteger((raw - base) / step)) {
-      return [answerIssue('submission/step-mismatch', path, 'Off step.', `Step ${step} from ${base}`)];
-    }
-  }
-  return [];
-}
-
-function validateBoolean(question: QuestionBoolean, answers: Answers, root: string): Issue[] {
-  const raw = ownProp(answers, question.id);
-  if (raw === undefined || typeof raw === 'boolean') return [];
-  return [wrongShape(basePath(root, question.id), 'a boolean', question.id)];
-}
-
-function validateDate(question: QuestionDate, answers: Answers, root: string): Issue[] {
-  const id = question.id;
-  const raw = ownProp(answers, id);
-  if (raw === undefined || raw === '') return [];
-  const path = basePath(root, id);
-  if (typeof raw !== 'string') return [wrongShape(path, 'a date', id)];
-  return isValidDateString(raw)
-    ? []
-    : [answerIssue('submission/invalid-date', path, 'Invalid date.', 'Use YYYY-MM-DD')];
-}
-
-function validateRanking(question: QuestionRanking, answers: Answers, root: string): Issue[] {
-  const id = question.id;
-  const raw = ownProp(answers, id);
-  if (raw === undefined || (Array.isArray(raw) && raw.length === 0)) return [];
-  const path = basePath(root, id);
-  if (!Array.isArray(raw)) return [wrongShape(path, 'an array', id)];
-  const optionValues = new Set(question.options.map((option) => option.value));
-  const valid =
-    raw.length === optionValues.size &&
-    new Set(raw).size === raw.length &&
-    raw.every((value) => typeof value === 'string' && optionValues.has(value));
-  return valid ? [] : [answerIssue('submission/invalid-ranking', path, 'Invalid ranking.', 'Full permutation')];
 }
 
 function validateText(question: QuestionText | QuestionLongtext, answers: Answers, root: string): Issue[] {
@@ -531,15 +516,19 @@ function validateText(question: QuestionText | QuestionLongtext, answers: Answer
   const length = codePointLength(raw);
   const maxLength = Math.min(question.maxLength ?? DEFAULT_TEXT_LIMIT, DEFAULT_TEXT_LIMIT);
   if (question.minLength !== undefined && length < question.minLength) {
-    issues.push(answerIssue('submission/too-short', path, 'Text too short.', `Min ${question.minLength} chars`));
+    issues.push(issue('submission/too-short', path, `Min ${question.minLength}`));
   }
   if (length > maxLength) {
-    issues.push(answerIssue('submission/too-long', path, 'Text too long.', `Max ${maxLength} chars`));
+    issues.push(issue('submission/too-long', path, `Max ${maxLength}`));
   }
-  if (question.type === 'text' && Object.hasOwn(question, 'format') && question.format === 'email') {
-    if (!EMAIL_PATTERN.test(raw)) {
-      issues.push(answerIssue('submission/invalid-format', path, 'Invalid email.', 'Use an email'));
-    }
+  if (
+    length <= maxLength &&
+    question.type === 'text' &&
+    Object.hasOwn(question, 'format') &&
+    question.format === 'email' &&
+    !isValidEmail(raw)
+  ) {
+    issues.push(issue('submission/invalid-format', path, 'Email'));
   }
   return issues;
 }
@@ -555,24 +544,29 @@ function validateCustom(
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   const custom = findCustomType(question, context?.types);
-  if (!custom) {
-    return [answerIssue('submission/invalid-value', path, 'No validator.', `Fix ${id}`)];
-  }
-  const empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
-  if (empty) return [];
-  let messages: string[] | null;
+  if (!custom) return [issue('submission/invalid-value', path, `Fix ${id}`)];
+  if (!context) return [issue('submission/invalid-value', path, `Fix ${id}`)];
   try {
-    if (!context) {
-      return [answerIssue('submission/invalid-value', path, 'No context.', `Fix ${id}`)];
+    const empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
+    if (empty) return [];
+    const messages = custom.validate(raw, question, { def: context.def, answers, hidden: context.hidden ?? {} });
+    if (messages === null) return [];
+    if (!Array.isArray(messages)) {
+      return [issue('submission/invalid-value', path, `Fix ${id}`)];
     }
-    messages = custom.validate(raw, question, { def: context.def, answers, hidden: context.hidden ?? {} });
+    return messages
+      .slice(0, VALIDATION_ISSUE_LIMIT)
+      .map((message) =>
+        answerIssue(
+          'submission/invalid-value',
+          path,
+          typeof message === 'string' ? message : String(message),
+          `Fix ${id}`,
+        ),
+      );
   } catch {
-    return [answerIssue('submission/invalid-value', path, 'Validator failed.', `Fix ${id}`)];
+    return [issue('submission/invalid-value', path, `Fix ${id}`)];
   }
-  if (messages === null || messages.length === 0) return [];
-  return messages.map((message) =>
-    answerIssue('submission/invalid-value', path, typeof message === 'string' ? message : String(message), `Fix ${id}`),
-  );
 }
 
 export function validateQuestionValue(
@@ -585,33 +579,19 @@ export function validateQuestionValue(
 
   switch (question.type) {
     case 'single':
-    case 'dropdown':
       return validateChoice(question, answers, root);
     case 'multi':
       return validateMulti(question, answers, root);
     case 'grid':
       return validateGrid(question, answers, root);
     case 'agree':
-      return validateIntegerDomain(question, answers, root, 1, 5, true);
-    case 'nps':
-      return validateIntegerDomain(question, answers, root, 0, 10, false);
-    case 'rating':
-      return validateIntegerDomain(question, answers, root, 1, question.max ?? 5, false);
-    case 'number':
-    case 'slider':
-      return validateNumberLike(question, answers, root);
-    case 'boolean':
-      return validateBoolean(question, answers, root);
-    case 'date':
-      return validateDate(question, answers, root);
-    case 'ranking':
-      return validateRanking(question, answers, root);
+      return validateAgree(question, answers, root);
     case 'text':
     case 'longtext':
       return validateText(question, answers, root);
     case 'info':
       if (ownProp(answers, question.id) === undefined) return [];
-      return [answerIssue('submission/unknown-id', path, 'Info is not answerable.', 'Use a question id')];
+      return [issue('submission/unknown-id', path, 'Question id')];
     default:
       return validateCustom(question, answers, root, options.context);
   }
@@ -626,5 +606,5 @@ export function validateRequiredAnswer(
   if (!questionAnswerState(question, answers, options.context).missing) return [];
   const root = options.root ?? '/answers';
   const path = basePath(root, question.id);
-  return [answerIssue('submission/missing-required', path, 'Required question.', `Answer ${question.id}`)];
+  return [issue('submission/missing-required', path, `Answer ${question.id}`)];
 }

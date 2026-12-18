@@ -12,7 +12,7 @@ function serializeValue(value: unknown, stripRootSchema: boolean, ancestors: Set
   if (kind === 'string' || kind === 'number' || kind === 'boolean') return JSON.stringify(value);
   if (kind === 'function' || kind === 'symbol') return 'null';
   if (Array.isArray(value)) {
-    if (ancestors.has(value)) throw new TypeError('canonical: circular');
+    if (ancestors.has(value)) throw new TypeError('circular');
     ancestors.add(value);
     const parts: string[] = [];
     for (let index = 0; index < value.length; index += 1) {
@@ -22,7 +22,7 @@ function serializeValue(value: unknown, stripRootSchema: boolean, ancestors: Set
     return `[${parts.join(',')}]`;
   }
   if (kind === 'object') {
-    if (ancestors.has(value)) throw new TypeError('canonical: circular');
+    if (ancestors.has(value)) throw new TypeError('circular');
     ancestors.add(value);
     const object = value as Record<string, unknown>;
     const keys = Object.keys(object)
@@ -55,9 +55,11 @@ declare const TextEncoder: { new (): { encode(input: string): Uint8Array } };
 
 export async function hashDefinition(def: SurveyDefinition): Promise<string> {
   const subtle = (globalThis as unknown as { crypto?: { subtle?: SubtleLike } }).crypto?.subtle;
-  if (!subtle) throw new Error('hash: no Web Crypto');
+  if (!subtle) throw new Error('No Web Crypto');
+  if (typeof TextEncoder === 'undefined') throw new Error('No TextEncoder');
   const bytes = new TextEncoder().encode(canonicalJson(def, true));
   const digest = await subtle.digest('SHA-256', bytes);
-  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  let hex = '';
+  for (const byte of new Uint8Array(digest)) hex += byte.toString(16).padStart(2, '0');
   return `sha256:${hex}`;
 }

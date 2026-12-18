@@ -65,3 +65,30 @@ test('in-list literal validation scans options per leaf and reports exact items'
   };
   expect(validateDefinition(cleanDef)).toEqual([]);
 });
+
+test('large in and notIn leaves use a per-leaf option set and validate linearly', () => {
+  const count = 20000;
+  const options = Array.from({ length: count }, (_, index) => ({ value: `o${index}`, label: `O${index}` }));
+  const literals = options.map((option) => option.value);
+  const target: Question = { id: 'target', type: 'single', title: 'Target', required: true, options };
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'linear-lists',
+    title: 'Linear lists',
+    sections: [
+      {
+        id: 'main',
+        questions: [
+          target,
+          { id: 'in_q', type: 'text', title: 'In', visibleIf: { q: 'target', in: literals } },
+          { id: 'not_in_q', type: 'text', title: 'NotIn', visibleIf: { q: 'target', notIn: literals } },
+        ],
+      },
+    ],
+  };
+  const started = performance.now();
+  const issues = validateDefinition(def);
+  const elapsed = performance.now() - started;
+  expect(issues).toEqual([]);
+  expect(elapsed).toBeLessThan(400);
+});

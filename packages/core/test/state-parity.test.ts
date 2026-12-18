@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Question, SurveyDefinition } from '../src/types.generated';
+import type { Answers } from '../src/types';
 import { createSurvey, hashDefinition, resolvePath, validateSubmission } from '../src/index';
 
 const PARITY_SEED = 20261218;
@@ -185,9 +186,10 @@ function runSequence(
 ): {
   status: string;
   hiddenTamper: boolean;
-  optionTamper: boolean;
-  hiddenQuestionCount: number;
-  optionQuestionCount: number;
+  optionTampers: number;
+  optionTamperTypes: Record<string, number>;
+  backRevisions: number;
+  hiddenRetained: number;
 } {
   const survey = createSurvey(def, {
     seed: randomInt(random, 1000000),
@@ -199,6 +201,7 @@ function runSequence(
   }
   const decided = new Map<string, Decision>();
   const answered = new Set<string>();
+  let backRevisions = 0;
 
   function decide(question: Question): Decision {
     const existing = decided.get(question.id);
@@ -211,7 +214,7 @@ function runSequence(
   let guard = 0;
   while (survey.getState().status === 'in-progress') {
     guard += 1;
-    if (guard > 200) throw new Error(`parity: too many pages for ${def.id}`);
+    if (guard > 500) throw new Error(`parity: too many pages for ${def.id}`);
     for (let answerGuard = 0; answerGuard < 200; answerGuard += 1) {
       const state = survey.getState();
       let acted = false;
@@ -227,6 +230,32 @@ function runSequence(
         break;
       }
       if (!acted) break;
+    }
+    if (survey.getState().canGoBack && random() < 0.4) {
+      survey.back();
+      const backState = survey.getState();
+      const candidates = backState.page.questions.filter((id) => {
+        const question = questionsById.get(id);
+        return question !== undefined && question.type !== 'info';
+      });
+      if (candidates.length > 0) {
+        const question = questionsById.get(pick(random, candidates))!;
+        let decision = generateAnswer(question, random, true);
+        if (decision !== 'skip' && question.type === 'single' && question.options.length > 0) {
+          const current = backState.answers[question.id];
+          if (decision.base === current) {
+            const alternatives = question.options.filter((option) => option.value !== current);
+            if (alternatives.length > 0) decision = { base: pick(random, alternatives).value };
+          }
+        }
+        if (decision !== 'skip') {
+          survey.setAnswer(question.id, decision.base);
+          if (decision.other !== undefined) survey.setAnswer(`${question.id}.other`, decision.other);
+          decided.set(question.id, decision);
+          answered.add(question.id);
+          backRevisions += 1;
+        }
+      }
     }
     const beforePage = JSON.stringify(survey.getState().page);
     const beforeProgress = JSON.stringify(survey.getState().progress);
@@ -246,6 +275,7 @@ function runSequence(
     }
   }
 
+  const finalAnswers = survey.getState().answers;
   const submission = survey.toSubmission(hash, index % 5 === 0 ? { client: { sequence: index } } : undefined);
   const validated = validateSubmission(def, submission);
   expect({ ok: validated.ok, def: def.id, index, issues: validated.ok ? [] : validated.issues }).toEqual({
@@ -256,32 +286,53 @@ function runSequence(
   });
 
   let hiddenTamper = false;
-  let optionTamper = false;
-  let hiddenQuestionCount = 0;
-  let optionQuestionCount = 0;
+  let hiddenRetained = 0;
+  const optionTamperTypes: Record<string, number> = {};
+  let optionTampers = 0;
   const path = resolvePath(def, submission.answers, submission.hidden);
   let hiddenCandidate: Question | undefined;
-  let optionCandidate: Question | undefined;
   for (const section of def.sections) {
     for (const question of section.questions) {
       if (question.type === 'info') continue;
       if (!path.visible.has(question.id)) {
-        hiddenQuestionCount += 1;
         hiddenCandidate ??= question;
+        if (Object.hasOwn(finalAnswers, question.id) || Object.hasOwn(finalAnswers, `${question.id}.other`)) {
+          hiddenRetained += 1;
+        }
         continue;
       }
-      if (
-        optionCandidate === undefined &&
-        (question.type === 'single' ||
-          question.type === 'dropdown' ||
-          question.type === 'multi' ||
-          question.type === 'grid')
-      ) {
-        if (question.type !== 'grid' || question.rows.length > 0) {
-          optionQuestionCount += 1;
-          optionCandidate = question;
-        }
+      if (question.type !== 'single' && question.type !== 'multi' && question.type !== 'grid') continue;
+      let tamperedAnswers: Answers | undefined;
+      let expectedPath: string | undefined;
+      if (question.type === 'single') {
+        tamperedAnswers = { ...submission.answers, [question.id]: '__not_an_option__' };
+        expectedPath = `/answers/${question.id}`;
+      } else if (question.type === 'multi') {
+        tamperedAnswers = { ...submission.answers, [question.id]: ['__not_an_option__'] };
+        expectedPath = `/answers/${question.id}/0`;
+      } else if (question.rows.length > 0) {
+        const row = question.rows[0]!;
+        tamperedAnswers = {
+          ...submission.answers,
+          [question.id]:
+            question.mode === 'single' ? { [row.value]: '__not_an_option__' } : { [row.value]: ['__not_an_option__'] },
+        };
+        expectedPath =
+          question.mode === 'single'
+            ? `/answers/${question.id}/${row.value}`
+            : `/answers/${question.id}/${row.value}/0`;
       }
+      if (!tamperedAnswers || !expectedPath) continue;
+      const result = validateSubmission(def, { ...submission, answers: tamperedAnswers });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.issues.map((issue) => [issue.code, issue.path])).toContainEqual([
+          'submission/option-not-in-list',
+          expectedPath,
+        ]);
+      }
+      optionTampers += 1;
+      optionTamperTypes[question.type] = (optionTamperTypes[question.type] ?? 0) + 1;
     }
   }
   if (hiddenCandidate) {
@@ -299,67 +350,13 @@ function runSequence(
     }
     hiddenTamper = true;
   }
-  if (optionCandidate) {
-    if (optionCandidate.type === 'single' || optionCandidate.type === 'dropdown') {
-      const tampered = {
-        ...submission,
-        answers: { ...submission.answers, [optionCandidate.id]: '__not_an_option__' },
-      };
-      const result = validateSubmission(def, tampered);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.issues.map((issue) => [issue.code, issue.path])).toContainEqual([
-          'submission/option-not-in-list',
-          `/answers/${optionCandidate.id}`,
-        ]);
-      }
-      optionTamper = true;
-    } else if (optionCandidate.type === 'multi') {
-      const tampered = {
-        ...submission,
-        answers: { ...submission.answers, [optionCandidate.id]: ['__not_an_option__'] },
-      };
-      const result = validateSubmission(def, tampered);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.issues.map((issue) => [issue.code, issue.path])).toContainEqual([
-          'submission/option-not-in-list',
-          `/answers/${optionCandidate.id}/0`,
-        ]);
-      }
-      optionTamper = true;
-    } else if (optionCandidate.type === 'grid') {
-      const row = optionCandidate.rows[0];
-      if (row !== undefined) {
-        const invalid = '__not_an_option__';
-        const value = optionCandidate.mode === 'single' ? invalid : [invalid];
-        const tampered = {
-          ...submission,
-          answers: {
-            ...submission.answers,
-            [optionCandidate.id]: { [row.value]: value },
-          },
-        };
-        const result = validateSubmission(def, tampered);
-        expect(result.ok).toBe(false);
-        if (!result.ok) {
-          expect(result.issues.map((issue) => [issue.code, issue.path])).toContainEqual([
-            'submission/option-not-in-list',
-            optionCandidate.mode === 'single'
-              ? `/answers/${optionCandidate.id}/${row.value}`
-              : `/answers/${optionCandidate.id}/${row.value}/0`,
-          ]);
-        }
-        optionTamper = true;
-      }
-    }
-  }
   return {
     status: survey.getState().status,
     hiddenTamper,
-    optionTamper,
-    hiddenQuestionCount,
-    optionQuestionCount,
+    optionTampers,
+    optionTamperTypes,
+    backRevisions,
+    hiddenRetained,
   };
 }
 
@@ -370,7 +367,10 @@ test('parity: state-machine submissions are accepted and tampered submissions re
     `parity seed=${PARITY_SEED} fixtures=${fixtures.length} iterationsPerFixture=${ITERATIONS_PER_FIXTURE} totalIterations=${totalIterations}`,
   );
   let totalHiddenTampered = 0;
-  let totalOptionTampered = 0;
+  let totalOptionTampers = 0;
+  const optionTamperTypes: Record<string, number> = { single: 0, multi: 0, grid: 0 };
+  let totalBackRevisions = 0;
+  let totalHiddenRetained = 0;
   let totalSequences = 0;
   for (let fixtureIndex = 0; fixtureIndex < fixtures.length; fixtureIndex += 1) {
     const path = fixtures[fixtureIndex]!;
@@ -381,15 +381,25 @@ test('parity: state-machine submissions are accepted and tampered submissions re
       const random = seededRandom(seed);
       const result = runSequence(def, random, hash, iteration);
       if (result.hiddenTamper) totalHiddenTampered += 1;
-      if (result.optionTamper) totalOptionTampered += 1;
+      totalOptionTampers += result.optionTampers;
+      for (const [type, count] of Object.entries(result.optionTamperTypes)) {
+        optionTamperTypes[type] = (optionTamperTypes[type] ?? 0) + count;
+      }
+      totalBackRevisions += result.backRevisions;
+      totalHiddenRetained += result.hiddenRetained;
       totalSequences += 1;
     }
   }
   console.log(
-    `parity completed sequences=${totalSequences} hiddenTampered=${totalHiddenTampered} optionTampered=${totalOptionTampered}`,
+    `parity completed sequences=${totalSequences} hiddenTampered=${totalHiddenTampered} optionTampers=${totalOptionTampers} optionTamperTypes=${JSON.stringify(optionTamperTypes)} backRevisions=${totalBackRevisions} hiddenRetainedInState=${totalHiddenRetained}`,
   );
   expect(totalSequences).toBe(totalIterations);
   expect(totalSequences).toBeGreaterThanOrEqual(2000);
   expect(totalHiddenTampered).toBeGreaterThan(0);
-  expect(totalOptionTampered).toBeGreaterThan(0);
+  expect(totalOptionTampers).toBeGreaterThan(0);
+  expect(optionTamperTypes.single).toBeGreaterThan(0);
+  expect(optionTamperTypes.multi).toBeGreaterThan(0);
+  expect(optionTamperTypes.grid).toBeGreaterThan(0);
+  expect(totalBackRevisions).toBeGreaterThan(0);
+  expect(totalHiddenRetained).toBeGreaterThan(0);
 });

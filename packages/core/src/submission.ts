@@ -3,6 +3,7 @@ import type { Answers, HiddenValues, Issue, QuestionType, Submission, Submission
 import {
   answerIssue,
   codePointLength,
+  declaredHidden,
   defaultIsEmpty,
   escapePointerSegment,
   findCustomType,
@@ -15,7 +16,7 @@ import {
   validateRequiredAnswer,
   type AnswerLookupContext,
 } from './answers';
-import { buildTypeRegistry } from './question-types';
+import { buildTypeRegistry, builtinTypes } from './question-types';
 import { indexDefinition, type DefinitionIndex } from './references';
 import { resolvePath } from './path';
 
@@ -24,12 +25,16 @@ export type ValidateSubmissionOptions = {
   types?: readonly QuestionType[];
 };
 
-export type SubmissionValidationResult = { ok: true; clean: Submission } | { ok: false; issues: Issue[] };
+export type SubmissionValidationResult =
+  | { ok: true; clean: Submission }
+  | { ok: false; issues: Issue[]; truncated?: true };
 
 type KeyTarget = { kind: 'question'; question: Question } | { kind: 'other'; question: Question };
 
 declare const TextEncoder: { new (): { encode(input: string): Uint8Array } };
 
+const MAX_SUBMISSION_ISSUES = 100;
+const SUPPORTED_TYPES = new Set(builtinTypes.map((type) => type.type));
 const TOP_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'schemaVersion',
   'surveyId',
@@ -38,7 +43,6 @@ const TOP_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'hidden',
   'meta',
 ]);
-
 const META_KEYS: ReadonlySet<string> = new Set(['outcome', 'prefilled', 'startToken', 'client']);
 
 function classifyKey(key: string, index: DefinitionIndex): KeyTarget | null {
@@ -74,14 +78,16 @@ function validatePrefilledEntry(
   key: string,
   target: KeyTarget,
   types: readonly QuestionType[] | undefined,
-  add: (code: string, path: string, message: string, hint?: string) => void,
+  add: (code: string, path: string, hint?: string) => void,
 ): void {
   const keyPath = `/meta/prefilled/${escapePointerSegment(key)}`;
   const value = ownProp(prefilled, key);
+  if (value === undefined) {
+    add('submission/invalid-metadata', keyPath, 'Edit meta');
+    return;
+  }
   if (target.kind === 'other') {
-    if (!validOtherText(value)) {
-      add('submission/invalid-metadata', keyPath, 'Bad prefilled.', 'Fix meta field');
-    }
+    if (!validOtherText(value)) add('submission/invalid-metadata', keyPath, 'Edit meta');
     return;
   }
   const question = target.question;
@@ -91,9 +97,7 @@ function validatePrefilledEntry(
   const issues = validateQuestionValue(question, temp, { root: '/meta/prefilled', context }).filter(
     (issue) => issue.code !== 'submission/missing-other' && issue.code !== 'submission/other-not-selected',
   );
-  if (issues.length > 0) {
-    add('submission/invalid-metadata', keyPath, 'Bad prefilled.', 'Fix meta field');
-  }
+  if (issues.length > 0) add('submission/invalid-metadata', keyPath, 'Edit meta');
 }
 
 function orderMulti(question: QuestionMulti, values: readonly unknown[]): string[] {
@@ -171,26 +175,12 @@ function normalizeQuestionAnswer(
       return;
     }
     case 'agree':
-    case 'number':
-    case 'boolean':
-    case 'nps':
-    case 'rating':
-    case 'slider':
       setOwn(out, id, raw);
       return;
     case 'text':
     case 'longtext':
       if (typeof raw !== 'string' || raw.trim() === '') return;
       setOwn(out, id, raw);
-      return;
-    case 'dropdown':
-    case 'date':
-      if (typeof raw !== 'string' || raw === '') return;
-      setOwn(out, id, raw);
-      return;
-    case 'ranking':
-      if (!Array.isArray(raw) || raw.length === 0) return;
-      setOwn(out, id, [...raw]);
       return;
     case 'info':
       return;
@@ -232,7 +222,6 @@ function normalizePrefilled(meta: Record<string, unknown>, index: DefinitionInde
     }
     let normalized = value;
     if (target.question.type === 'multi' && Array.isArray(value)) normalized = orderMulti(target.question, value);
-    else if (target.question.type === 'ranking' && Array.isArray(value)) normalized = [...value];
     else if (target.question.type === 'grid' && isPlainObject(value))
       normalized = normalizeGrid(target.question, value) ?? {};
     setOwn(out, key, normalized);
@@ -240,35 +229,37 @@ function normalizePrefilled(meta: Record<string, unknown>, index: DefinitionInde
   return out;
 }
 
-function copyPlainObject(source: unknown): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  if (typeof source !== 'object' || source === null) return out;
-  for (const key of Object.keys(source)) setOwn(out, key, ownProp(source, key));
-  return out;
-}
-
-export function validateSubmission(
+function validateSubmissionChecked(
   def: SurveyDefinition,
   submission: unknown,
-  options: ValidateSubmissionOptions = {},
+  options: ValidateSubmissionOptions,
+  types: readonly QuestionType[] | undefined,
 ): SubmissionValidationResult {
-  const types = options.types;
-  buildTypeRegistry(types ?? []);
   const issues: Issue[] = [];
-  const add = (code: string, path: string, message: string, hint?: string): void => {
-    issues.push(answerIssue(code, path, message, hint));
+  let truncated = false;
+  const record = (issue: Issue): void => {
+    if (issues.length >= MAX_SUBMISSION_ISSUES) {
+      truncated = true;
+      return;
+    }
+    issues.push(issue);
   };
-  const shape = (path: string, message = 'Invalid shape.'): void => {
-    add('submission/invalid-shape', path, message, 'Bad submission shape');
+  const add = (code: string, path: string, hint?: string): void => {
+    record(answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint));
+  };
+  const fail = (): SubmissionValidationResult =>
+    truncated ? { ok: false, issues, truncated: true } : { ok: false, issues };
+  const shape = (path: string, hint = 'Bad shape'): void => {
+    add('submission/invalid-shape', path, hint);
   };
 
   if (!isPlainObject(submission)) {
     shape('');
-    return { ok: false, issues };
+    return fail();
   }
 
   for (const key of Object.keys(submission)) {
-    if (!TOP_LEVEL_KEYS.has(key)) shape('', 'Unknown field.');
+    if (!TOP_LEVEL_KEYS.has(key)) shape('', 'Unknown');
   }
   const readMap = (key: string): Record<string, unknown> | null => {
     if (!Object.hasOwn(submission, key)) {
@@ -284,11 +275,11 @@ export function validateSubmission(
   };
   if (!Object.hasOwn(submission, 'schemaVersion')) shape('/schemaVersion');
   else if (ownProp(submission, 'schemaVersion') !== 1) {
-    add('submission/schema-version', '/schemaVersion', 'Expected 1.', 'Use 1');
+    add('submission/schema-version', '/schemaVersion', '1');
   }
   if (!Object.hasOwn(submission, 'surveyId')) shape('/surveyId');
   else if (ownProp(submission, 'surveyId') !== def.id) {
-    add('submission/survey-mismatch', '/surveyId', `Expected "${def.id}".`, `Submit for ${def.id}`);
+    add('submission/survey-mismatch', '/surveyId', def.id);
   }
   if (!Object.hasOwn(submission, 'definitionHash')) shape('/definitionHash');
   else if (typeof ownProp(submission, 'definitionHash') !== 'string') shape('/definitionHash');
@@ -297,29 +288,26 @@ export function validateSubmission(
   const hidden = readMap('hidden');
   const meta = readMap('meta');
   const index = indexDefinition(def);
+  let clientJson: string | undefined;
 
   if (meta) {
     for (const key of Object.keys(meta)) {
-      if (!META_KEYS.has(key)) shape(`/meta/${escapePointerSegment(key)}`, 'Unknown field.');
+      if (!META_KEYS.has(key)) shape(`/meta/${escapePointerSegment(key)}`, 'Unknown');
     }
     const outcome = ownProp(meta, 'outcome');
     if (outcome !== 'complete' && outcome !== 'screen-out') {
-      add('submission/invalid-metadata', '/meta/outcome', 'Invalid outcome.', 'Fix meta field');
+      add('submission/invalid-metadata', '/meta/outcome', 'Edit meta');
     }
     if (Object.hasOwn(meta, 'prefilled')) {
       const prefilled = ownProp(meta, 'prefilled');
       if (!isPlainObject(prefilled)) {
-        add('submission/invalid-metadata', '/meta/prefilled', 'Expected object.', 'Fix meta field');
+        add('submission/invalid-metadata', '/meta/prefilled', 'Edit meta');
       } else {
         for (const key of Object.keys(prefilled)) {
+          if (truncated) break;
           const target = classifyKey(key, index);
           if (!target) {
-            add(
-              'submission/invalid-metadata',
-              `/meta/prefilled/${escapePointerSegment(key)}`,
-              'Unknown key.',
-              'Fix meta field',
-            );
+            add('submission/invalid-metadata', `/meta/prefilled/${escapePointerSegment(key)}`, 'Edit meta');
             continue;
           }
           validatePrefilledEntry(def, prefilled, key, target, types, add);
@@ -327,12 +315,12 @@ export function validateSubmission(
       }
     }
     if (Object.hasOwn(meta, 'startToken') && typeof ownProp(meta, 'startToken') !== 'string') {
-      add('submission/invalid-metadata', '/meta/startToken', 'Expected string.', 'Fix meta field');
+      add('submission/invalid-metadata', '/meta/startToken', 'Edit meta');
     }
     if (Object.hasOwn(meta, 'client')) {
       const client = ownProp(meta, 'client');
       if (!isPlainObject(client)) {
-        add('submission/wrong-shape', '/meta/client', 'Expected object.', 'Use a JSON object');
+        add('submission/wrong-shape', '/meta/client', 'Object');
       } else {
         let serialized: string | undefined;
         try {
@@ -340,12 +328,14 @@ export function validateSubmission(
         } catch {
           serialized = undefined;
         }
-        if (typeof serialized !== 'string') {
-          add('submission/wrong-shape', '/meta/client', 'Expected JSON.', 'Use a JSON object');
+        if (typeof serialized !== 'string' || !serialized.startsWith('{')) {
+          add('submission/wrong-shape', '/meta/client', 'Object');
         } else {
           const limit = options.maxClientBytes ?? 4096;
           if (utf8Bytes(serialized) > limit) {
-            add('submission/client-too-large', '/meta/client', `Over ${limit} bytes.`, 'Shrink meta.client');
+            add('submission/client-too-large', '/meta/client', 'Shrink');
+          } else {
+            clientJson = serialized;
           }
         }
       }
@@ -354,19 +344,27 @@ export function validateSubmission(
 
   if (hidden) {
     for (const key of Object.keys(hidden)) {
+      if (truncated) break;
       const keyPath = `/hidden/${escapePointerSegment(key)}`;
       const field = index.hiddenById.get(key);
       if (!field) {
-        add('submission/unknown-hidden', keyPath, 'Unknown hidden.', 'Hidden fields only');
+        add('submission/unknown-hidden', keyPath, 'Declared');
         continue;
       }
       const value = ownProp(hidden, key);
       if (typeof value !== 'string' || value.length === 0) {
-        add('submission/wrong-shape', keyPath, 'Empty string.', 'Empty string');
+        record(
+          answerIssue(
+            'submission/wrong-shape',
+            keyPath,
+            'Expected non-empty string.',
+            `Send a non-empty string for ${key}`,
+          ),
+        );
         continue;
       }
       if (field.values !== undefined && !(Array.isArray(field.values) && field.values.includes(value))) {
-        add('submission/unknown-hidden-value', keyPath, 'Bad hidden value.', `Allowed: ${key}`);
+        add('submission/unknown-hidden-value', keyPath, 'Allowed');
       }
     }
   }
@@ -375,53 +373,73 @@ export function validateSubmission(
   if (answers && hidden) {
     const path = resolvePath(def, answers, hidden as HiddenValues, types);
     visible = path.visible;
+    if (meta) {
+      const outcome = ownProp(meta, 'outcome');
+      if ((outcome === 'complete' || outcome === 'screen-out') && outcome !== path.end) {
+        add('submission/invalid-metadata', '/meta/outcome', 'Edit meta');
+      }
+    }
     for (const key of Object.keys(answers)) {
+      if (truncated) break;
       const keyPath = `/answers/${escapePointerSegment(key)}`;
       const target = classifyKey(key, index);
       if (!target) {
-        add('submission/unknown-id', keyPath, 'Unknown answer key.', 'Use a question id');
+        add('submission/unknown-id', keyPath, 'Question');
         continue;
       }
       if (!path.visible.has(target.question.id)) {
-        add('submission/hidden-answer', keyPath, 'Hidden answer.', 'Not visible');
+        add('submission/hidden-answer', keyPath, 'Hidden');
       }
     }
     const context: AnswerLookupContext = { def, hidden: hidden as HiddenValues, types };
     for (const entry of index.questionsById.values()) {
+      if (truncated) break;
       const question = entry.question;
       if (!path.visible.has(question.id) || question.type === 'info') continue;
-      issues.push(...validateQuestionValue(question, answers, { root: '/answers', context }));
-      issues.push(...validateRequiredAnswer(question, answers, { root: '/answers', context }));
+      if (!SUPPORTED_TYPES.has(question.type) && !findCustomType(question, types)) {
+        add('submission/invalid-value', `/answers/${escapePointerSegment(question.id)}`, `Fix ${question.id}`);
+        continue;
+      }
+      for (const issue of validateQuestionValue(question, answers, { root: '/answers', context })) record(issue);
+      if (truncated) break;
+      for (const issue of validateRequiredAnswer(question, answers, { root: '/answers', context })) record(issue);
     }
   }
 
-  if (issues.length > 0 || !answers || !hidden || !meta || !visible) {
-    return { ok: false, issues };
-  }
+  if (issues.length > 0 || !answers || !hidden || !meta || !visible) return fail();
 
   const cleanAnswers = buildVisibleAnswers(def, visible, answers, types);
-  const cleanHidden: HiddenValues = {};
-  for (const field of def.hidden ?? []) {
-    const value = ownProp(hidden, field.id);
-    if (typeof value === 'string' && value.length > 0) setOwn(cleanHidden, field.id, value);
-  }
-  const cleanPrefilled = normalizePrefilled(meta, index);
-  const cleanClient = Object.hasOwn(meta, 'client') ? copyPlainObject(ownProp(meta, 'client')) : {};
-  const cleanMeta: SubmissionMeta = {
+  const cleanHidden = declaredHidden(def, hidden as HiddenValues);
+  const metaClean: SubmissionMeta = {
     outcome: ownProp(meta, 'outcome') as 'complete' | 'screen-out',
-    prefilled: cleanPrefilled,
-    client: cleanClient,
+    prefilled: normalizePrefilled(meta, index),
+    client: clientJson === undefined ? {} : (JSON.parse(clientJson) as Record<string, unknown>),
   };
-  if (Object.hasOwn(meta, 'startToken')) {
-    cleanMeta.startToken = ownProp(meta, 'startToken') as string;
-  }
+  if (Object.hasOwn(meta, 'startToken')) metaClean.startToken = ownProp(meta, 'startToken') as string;
   const clean: Submission = {
     schemaVersion: 1,
     surveyId: def.id,
     definitionHash: ownProp(submission, 'definitionHash') as string,
     answers: cleanAnswers,
     hidden: cleanHidden,
-    meta: cleanMeta,
+    meta: metaClean,
   };
   return { ok: true, clean };
+}
+
+export function validateSubmission(
+  def: SurveyDefinition,
+  submission: unknown,
+  options: ValidateSubmissionOptions = {},
+): SubmissionValidationResult {
+  const types = options.types;
+  buildTypeRegistry(types ?? []);
+  try {
+    return validateSubmissionChecked(def, submission, options, types);
+  } catch {
+    return {
+      ok: false,
+      issues: [answerIssue('submission/invalid-shape', '', 'Invalid.', 'Bad shape')],
+    };
+  }
 }

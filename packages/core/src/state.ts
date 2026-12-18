@@ -2,7 +2,6 @@ import type { Question, SurveyDefinition } from './types.generated';
 import type {
   AnswerCommittedEvent,
   Answers,
-  HiddenValues,
   Issue,
   QuestionType,
   State,
@@ -16,6 +15,7 @@ import type {
   ToSubmissionOptions,
 } from './types';
 import {
+  declaredHidden,
   defaultIsEmpty,
   deleteKey,
   findCustomType,
@@ -33,16 +33,17 @@ import { cutPages, resolvePath } from './path';
 import { indexDefinition, type DefinitionIndex } from './references';
 import { buildVisibleAnswers } from './submission';
 
-function copyMap(source: Answers | undefined): Answers {
-  return source ? { ...source } : {};
+function cloneAnswer(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  return JSON.parse(JSON.stringify(value));
 }
 
-function declaredHidden(def: SurveyDefinition, source: HiddenValues | undefined): HiddenValues {
-  const out: HiddenValues = {};
-  if (typeof source !== 'object' || source === null) return out;
-  for (const field of def.hidden ?? []) {
-    const value = ownProp(source, field.id);
-    if (typeof value === 'string' && value.length > 0) setOwn(out, field.id, value);
+function copyMap(source: Answers | undefined, deep = false): Answers {
+  const out: Answers = {};
+  if (!source || typeof source !== 'object') return out;
+  for (const key of Object.keys(source)) {
+    const value = ownProp(source, key);
+    if (value !== undefined) setOwn(out, key, deep ? cloneAnswer(value) : value);
   }
   return out;
 }
@@ -56,7 +57,7 @@ function seededShuffle(values: string[], seed: string | number, questionId: stri
   const out = [...values];
   for (let index = out.length - 1; index > 0; index -= 1) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    const swapIndex = state % (index + 1);
+    const swapIndex = (state >>> 16) % (index + 1);
     const current = out[index]!;
     out[index] = out[swapIndex]!;
     out[swapIndex] = current;
@@ -77,10 +78,8 @@ function sameAnswer(left: unknown, right: unknown): boolean {
 function isClearValue(question: Question, value: unknown, types: readonly QuestionType[] | undefined): boolean {
   if (value === undefined || value === null) return true;
   const type = question.type;
-  if (type === 'single' || type === 'text' || type === 'longtext' || type === 'dropdown' || type === 'date') {
-    return value === '';
-  }
-  if (type === 'multi' || type === 'ranking') return Array.isArray(value) && value.length === 0;
+  if (type === 'single' || type === 'text' || type === 'longtext') return value === '';
+  if (type === 'multi') return Array.isArray(value) && value.length === 0;
   if (type === 'grid') return isPlainObject(value) && Object.keys(value).length === 0;
   const custom = findCustomType(question, types);
   return custom ? (custom.isEmpty ? custom.isEmpty(value) : defaultIsEmpty(value)) : defaultIsEmpty(value);
@@ -116,15 +115,17 @@ function applyBaseAnswer(
     );
     const currentRaw = ownProp(currentAnswers, id);
     const currentValues = Array.isArray(currentRaw) ? currentRaw : [];
-    const incomingExclusive = value.find((item) => typeof item === 'string' && exclusiveValues.has(item));
-    const nonExclusiveIncoming = value.some((item) => !(typeof item === 'string' && exclusiveValues.has(item)));
-    if (incomingExclusive !== undefined) {
-      const wasSelected = currentValues.includes(incomingExclusive);
-      if (!nonExclusiveIncoming || !wasSelected) {
-        setOwn(target, id, [incomingExclusive]);
-        deleteKey(target, otherKey);
-        return;
-      }
+    const chosen = value.find((item) => typeof item === 'string' && exclusiveValues.has(item));
+    const fresh = value.find(
+      (item) => typeof item === 'string' && exclusiveValues.has(item) && !currentValues.includes(item),
+    );
+    if (
+      fresh !== undefined ||
+      (chosen !== undefined && value.every((item) => typeof item === 'string' && exclusiveValues.has(item)))
+    ) {
+      setOwn(target, id, [fresh ?? chosen]);
+      deleteKey(target, otherKey);
+      return;
     }
     const result: unknown[] = [];
     for (const item of value) {
@@ -166,8 +167,8 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     }
   }
 
-  const prefilledInput = copyMap({ ...options.prefill, ...options.prefilled });
-  let answers = { ...prefilledInput, ...copyMap(options.answers) };
+  const prefilledInput = copyMap({ ...options.prefill, ...options.prefilled }, true);
+  let answers = { ...prefilledInput, ...copyMap(options.answers, true) };
   let hidden = declaredHidden(def, options.hidden);
   const startToken = options.startToken;
   let path = resolvePath(def, answers, hidden, suppliedTypes);
@@ -176,7 +177,10 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
   let status: SurveyStatus = pages.length === 0 ? path.end : 'in-progress';
   let errors: Record<string, Issue[]> = {};
   const committed = new Map<string, unknown>();
-  for (const key of Object.keys(answers)) committed.set(key, answers[key]);
+  for (const key of Object.keys(answers)) {
+    const value = ownProp(answers, key);
+    if (value !== undefined) committed.set(key, cloneAnswer(value));
+  }
   const subscribers = new Set<(state: State) => void>();
   const eventListeners: { [K in keyof SurveyEventMap]: Set<(payload: SurveyEventMap[K]) => void> } = {
     'step-changed': new Set(),
@@ -209,9 +213,25 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
   }
 
   let state = buildState();
+  let notifying = false;
+  let notifyAgain = false;
+  let transitioning = false;
 
   function notify(): void {
-    for (const listener of Array.from(subscribers)) listener(state);
+    if (notifying) {
+      notifyAgain = true;
+      return;
+    }
+    notifying = true;
+    try {
+      do {
+        notifyAgain = false;
+        const snapshot = state;
+        for (const listener of Array.from(subscribers)) listener(snapshot);
+      } while (notifyAgain);
+    } finally {
+      notifying = false;
+    }
   }
 
   function emit<E extends keyof SurveyEventMap>(event: E, payload: SurveyEventMap[E]): void {
@@ -239,7 +259,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
         const prior = committed.get(key);
         const changed = present !== had || (present && !sameAnswer(current, prior));
         if (!changed) continue;
-        if (present) committed.set(key, current);
+        if (present) committed.set(key, cloneAnswer(current));
         else committed.delete(key);
         const payload: AnswerCommittedEvent = { id: key, value: present ? current : null };
         emit('answer-committed', payload);
@@ -283,31 +303,38 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
   }
 
   function next(): void {
-    if (status !== 'in-progress' || pages.length === 0 || !leavePage(true)) return;
-    const from = activeIndex;
-    const oldTotal = pages.length;
-    if (activeIndex >= pages.length - 1) {
-      status = path.end;
+    if (transitioning || status !== 'in-progress' || pages.length === 0) return;
+    transitioning = true;
+    try {
+      if (!leavePage(true)) return;
+      const from = activeIndex;
+      const last = activeIndex >= pages.length - 1;
+      const oldTotal = pages.length;
+      if (last) status = path.end;
+      else activeIndex += 1;
       refreshPath();
       state = buildState();
-      emit('step-changed', { from, to: oldTotal, direction: 'next' } satisfies StepChangedEvent);
-    } else {
-      activeIndex += 1;
-      refreshPath();
-      state = buildState();
-      emit('step-changed', { from, to: activeIndex, direction: 'next' } satisfies StepChangedEvent);
+      emit('step-changed', { from, to: last ? oldTotal : activeIndex, direction: 'next' } satisfies StepChangedEvent);
+      notify();
+    } finally {
+      transitioning = false;
     }
-    notify();
   }
 
   function back(): void {
-    if (status !== 'in-progress' || activeIndex <= 0 || pages.length === 0 || !leavePage(false)) return;
-    const from = activeIndex;
-    activeIndex -= 1;
-    refreshPath();
-    state = buildState();
-    emit('step-changed', { from, to: activeIndex, direction: 'back' } satisfies StepChangedEvent);
-    notify();
+    if (transitioning || status !== 'in-progress' || activeIndex <= 0 || pages.length === 0) return;
+    transitioning = true;
+    try {
+      if (!leavePage(false)) return;
+      const from = activeIndex;
+      activeIndex -= 1;
+      refreshPath();
+      state = buildState();
+      emit('step-changed', { from, to: activeIndex, direction: 'back' } satisfies StepChangedEvent);
+      notify();
+    } finally {
+      transitioning = false;
+    }
   }
 
   function commitAnswers(nextAnswers: Answers): void {
@@ -319,7 +346,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
   }
 
   function setAnswer(id: string, value: unknown): void {
-    if (status !== 'in-progress') return;
+    if (transitioning || status !== 'in-progress') return;
     const direct = index.questionsById.get(id);
     if (direct) {
       const question = direct.question;
@@ -351,7 +378,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     const submissionAnswers = buildVisibleAnswers(def, currentPath.visible, answers, suppliedTypes);
     const meta: SubmissionMeta = {
       outcome: currentPath.end,
-      prefilled: copyMap(prefilledInput),
+      prefilled: copyMap(prefilledInput, true),
       client: submissionOptions.client ?? {},
     };
     const token = submissionOptions.startToken !== undefined ? submissionOptions.startToken : startToken;

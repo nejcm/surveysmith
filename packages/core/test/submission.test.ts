@@ -75,30 +75,6 @@ function baseDefinition(): SurveyDefinition {
           { id: 'email', type: 'text', title: 'Email', format: 'email' },
           { id: 'info', type: 'info', title: 'Info' },
           {
-            id: 'dropdown',
-            type: 'dropdown',
-            title: 'Dropdown',
-            options: [
-              { value: 'a', label: 'A' },
-              { value: 'b', label: 'B' },
-            ],
-          },
-          { id: 'number', type: 'number', title: 'Number', min: 0, max: 10, step: 2 },
-          { id: 'boolean', type: 'boolean', title: 'Boolean' },
-          { id: 'nps', type: 'nps', title: 'NPS' },
-          { id: 'rating', type: 'rating', title: 'Rating', max: 5 },
-          { id: 'date', type: 'date', title: 'Date' },
-          { id: 'slider', type: 'slider', title: 'Slider', min: 0, max: 10, step: 1 },
-          {
-            id: 'ranking',
-            type: 'ranking',
-            title: 'Ranking',
-            options: [
-              { value: 'a', label: 'A' },
-              { value: 'b', label: 'B' },
-            ],
-          },
-          {
             id: 'hidden_q',
             type: 'single',
             title: 'Hidden',
@@ -147,20 +123,12 @@ describe('validateSubmission clean normalization', () => {
         agree: 'na',
         text: ' hi ',
         longtext: '   ',
-        dropdown: 'a',
-        number: 4,
-        boolean: false,
-        nps: 0,
-        rating: 5,
-        date: '2024-02-29',
-        slider: 5,
-        ranking: ['b', 'a'],
         req: 'ok',
         email: '',
       },
       hidden: { src: 'web', skin: 'dark' },
       meta: {
-        outcome: 'screen-out',
+        outcome: 'complete',
         prefilled: {
           multi: ['b', 'a'],
           'multi.other': '  hi  ',
@@ -193,19 +161,11 @@ describe('validateSubmission clean normalization', () => {
         mgrid: { r1: ['c1', 'c2'] },
         agree: 'na',
         text: ' hi ',
-        dropdown: 'a',
-        number: 4,
-        boolean: false,
-        nps: 0,
-        rating: 5,
-        date: '2024-02-29',
-        slider: 5,
-        ranking: ['b', 'a'],
         req: 'ok',
       },
       hidden: { src: 'web', skin: 'dark' },
       meta: {
-        outcome: 'screen-out',
+        outcome: 'complete',
         prefilled: {
           multi: ['a', 'b'],
           'multi.other': 'hi',
@@ -523,16 +483,6 @@ describe('validateSubmission answer and path rules', () => {
       [{ email: 'nope' }, 'submission/invalid-format', '/answers/email'],
       [{ agree: 6 }, 'submission/out-of-range', '/answers/agree'],
       [{ agree: 3.5 }, 'submission/out-of-range', '/answers/agree'],
-      [{ number: 3 }, 'submission/step-mismatch', '/answers/number'],
-      [{ number: 12 }, 'submission/out-of-range', '/answers/number'],
-      [{ slider: 2.5 }, 'submission/step-mismatch', '/answers/slider'],
-      [{ nps: 11 }, 'submission/out-of-range', '/answers/nps'],
-      [{ rating: 0 }, 'submission/out-of-range', '/answers/rating'],
-      [{ date: '2023-02-30' }, 'submission/invalid-date', '/answers/date'],
-      [{ ranking: ['a'] }, 'submission/invalid-ranking', '/answers/ranking'],
-      [{ ranking: ['a', 'a'] }, 'submission/invalid-ranking', '/answers/ranking'],
-      [{ boolean: 'true' }, 'submission/wrong-shape', '/answers/boolean'],
-      [{ dropdown: 'z' }, 'submission/option-not-in-list', '/answers/dropdown'],
     ];
     for (const [override, code, path] of cases) {
       const result = validation(def, {
@@ -695,10 +645,6 @@ describe('validateSubmission hostile input', () => {
       { ...validSubmission(), meta: { outcome: 'complete', client: { x: 'a'.repeat(100000) } } },
       {
         ...validSubmission(),
-        answers: { single: 'a', agree: 3, req: 'ok', ranking: Array.from({ length: 10000 }, () => 'a') },
-      },
-      {
-        ...validSubmission(),
         meta: {
           outcome: 'complete',
           prefilled: {
@@ -712,7 +658,7 @@ describe('validateSubmission hostile input', () => {
       },
       {
         ...validSubmission(),
-        answers: { single: new Date(), multi: new Map(), grid: /x/, ranking: new Set(['a']) },
+        answers: { single: new Date(), multi: new Map(), grid: /x/ },
       },
     ];
 
@@ -779,5 +725,293 @@ describe('validateSubmission hostile input', () => {
     });
     expect(result.ok).toBe(true);
     if (result.ok) expect((result.clean.answers.m as string[]).slice(0, 2)).toEqual(['o0', 'o1']);
+  });
+});
+
+describe('validateSubmission review-round fixes', () => {
+  test('unsupported phase-8 types fail with one invalid-value issue per question', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'unsupported',
+      title: 'Unsupported',
+      sections: [
+        {
+          id: 's',
+          questions: [{ id: 'num', type: 'number', title: 'Number', required: true }],
+        },
+      ],
+    };
+    for (const answers of [{}, { num: 5 }]) {
+      const result = validation(def, {
+        schemaVersion: 1,
+        surveyId: 'unsupported',
+        definitionHash: 'sha256:abc',
+        answers,
+        hidden: {},
+        meta: { outcome: 'complete' },
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.truncated).toBeUndefined();
+        expect(pairs(result.issues)).toEqual([['submission/invalid-value', '/answers/num']]);
+      }
+    }
+  });
+
+  test('long email input is length-gated and checked in linear time', () => {
+    const def = baseDefinition();
+    const longEmail = `a@${'.'.repeat(240000)} `;
+    const started = performance.now();
+    const result = validation(def, {
+      ...validSubmission(),
+      answers: { single: 'a', agree: 3, req: 'ok', email: longEmail },
+    });
+    const elapsed = performance.now() - started;
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(pairs(result.issues)).toContainEqual(['submission/too-long', '/answers/email']);
+    expect(elapsed).toBeLessThan(100);
+  });
+
+  test('huge and sparse arrays are bounded, never throw, and report truncation', () => {
+    const def = baseDefinition();
+    const dense = Array.from({ length: 1_000_000 }, () => 'a');
+    let denseResult: ReturnType<typeof validateSubmission> | undefined;
+    expect(() => {
+      denseResult = validation(def, {
+        ...validSubmission(),
+        answers: { single: 'a', agree: 3, req: 'ok', multi: dense },
+      });
+    }).not.toThrow();
+    expect(denseResult?.ok).toBe(false);
+    if (denseResult && !denseResult.ok) {
+      expect(denseResult.issues).toHaveLength(100);
+      expect(denseResult.truncated).toBe(true);
+    }
+
+    const sparse: unknown[] = [];
+    sparse.length = 1_000_000;
+    sparse[0] = 'a';
+    let sparseResult: ReturnType<typeof validateSubmission> | undefined;
+    expect(() => {
+      sparseResult = validation(def, {
+        ...validSubmission(),
+        answers: { single: 'a', agree: 3, req: 'ok', multi: sparse },
+      });
+    }).not.toThrow();
+    expect(sparseResult?.ok).toBe(false);
+    if (sparseResult && !sparseResult.ok) {
+      expect(sparseResult.issues).toHaveLength(100);
+      expect(sparseResult.truncated).toBe(true);
+      expect(sparseResult.issues.map((issue) => [issue.code, issue.path])).toContainEqual([
+        'submission/wrong-shape',
+        '/answers/multi/1',
+      ]);
+    }
+  });
+
+  test('throwing getters and proxies produce issues instead of throwing', () => {
+    const def = baseDefinition();
+    const gridGetter = {};
+    Object.defineProperty(gridGetter, 'r1', {
+      enumerable: true,
+      get() {
+        throw new Error('grid boom');
+      },
+    });
+    const gridResult = validation(def, {
+      ...validSubmission(),
+      answers: { single: 'a', agree: 3, req: 'ok', grid: gridGetter },
+    });
+    expect(gridResult.ok).toBe(false);
+    if (!gridResult.ok) {
+      expect(pairs(gridResult.issues)).toContainEqual(['submission/wrong-shape', '/answers/grid/r1']);
+    }
+
+    const arrayGetter: unknown[] = [];
+    Object.defineProperty(arrayGetter, 0, {
+      enumerable: true,
+      get() {
+        throw new Error('array boom');
+      },
+    });
+    arrayGetter.length = 1;
+    const arrayResult = validation(def, {
+      ...validSubmission(),
+      answers: { single: 'a', agree: 3, req: 'ok', multi: arrayGetter },
+    });
+    expect(arrayResult.ok).toBe(false);
+    if (!arrayResult.ok) {
+      expect(pairs(arrayResult.issues)).toContainEqual(['submission/wrong-shape', '/answers/multi/0']);
+    }
+
+    const proxyAnswers = new Proxy(
+      { single: 'a', agree: 3, req: 'ok' },
+      {
+        ownKeys() {
+          throw new Error('proxy ownKeys');
+        },
+      },
+    );
+    let proxyResult: ReturnType<typeof validateSubmission> | undefined;
+    expect(() => {
+      proxyResult = validation(def, { ...validSubmission(), answers: proxyAnswers });
+    }).not.toThrow();
+    expect(proxyResult?.ok).toBe(false);
+
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    let revokedResult: ReturnType<typeof validateSubmission> | undefined;
+    expect(() => {
+      revokedResult = validation(def, { ...validSubmission(), answers: revoked.proxy });
+    }).not.toThrow();
+    expect(revokedResult?.ok).toBe(false);
+  });
+
+  test('throwing custom validators and isEmpty never throw or leak error text', () => {
+    const throwing = defineQuestionType({
+      type: 'custom',
+      validate: () => {
+        throw new Error('secret boom');
+      },
+    });
+    const def = customDef();
+    const result = validation(def, customSubmission('x'), { types: [throwing] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(pairs(result.issues)).toContainEqual(['submission/invalid-value', '/answers/c']);
+      const serialized = JSON.stringify(result.issues);
+      expect(serialized.includes('secret')).toBe(false);
+      expect(serialized.includes('boom')).toBe(false);
+    }
+
+    const weirdEmpty = defineQuestionType({
+      type: 'custom',
+      validate: () => null,
+      isEmpty: () => {
+        throw new Error('isEmpty boom');
+      },
+    });
+    const emptyResult = validation(def, customSubmission('x'), { types: [weirdEmpty] });
+    expect(emptyResult.ok).toBe(false);
+    if (!emptyResult.ok) expect(JSON.stringify(emptyResult.issues).includes('boom')).toBe(false);
+
+    const nonArray = defineQuestionType({
+      type: 'custom',
+      validate: () => 'nope' as unknown as string[],
+    });
+    const nonArrayResult = validation(def, customSubmission('x'), { types: [nonArray] });
+    expect(nonArrayResult.ok).toBe(false);
+    if (!nonArrayResult.ok) {
+      expect(pairs(nonArrayResult.issues)).toContainEqual(['submission/invalid-value', '/answers/c']);
+    }
+  });
+
+  test('meta outcome must match the recomputed path outcome', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'outcome-check',
+      title: 'Outcome',
+      sections: [
+        {
+          id: 's',
+          questions: [
+            {
+              id: 'q',
+              type: 'single',
+              title: 'Q',
+              required: true,
+              options: [
+                { value: 'a', label: 'A' },
+                { value: 'b', label: 'B' },
+              ],
+            },
+          ],
+          next: [{ if: { q: 'q', eq: 'b' }, end: 'screen-out' }],
+        },
+      ],
+    };
+    const base = {
+      schemaVersion: 1,
+      surveyId: 'outcome-check',
+      definitionHash: 'sha256:abc',
+      answers: { q: 'b' },
+      hidden: {},
+    };
+    const forged = validation(def, { ...base, meta: { outcome: 'complete' } });
+    expect(forged.ok).toBe(false);
+    if (!forged.ok) {
+      expect(pairs(forged.issues)).toEqual([['submission/invalid-metadata', '/meta/outcome']]);
+    }
+    const honest = validation(def, { ...base, meta: { outcome: 'screen-out' } });
+    expect(honest.ok).toBe(true);
+    if (honest.ok) expect(honest.clean.meta.outcome).toBe('screen-out');
+  });
+
+  test('meta.client rejects non-object toJSON and returns a deep, unaliased JSON copy', () => {
+    const def = baseDefinition();
+    const toJsonResult = validation(def, {
+      ...validSubmission(),
+      meta: { outcome: 'complete', client: { toJSON: () => 'not-an-object' } },
+    });
+    expect(toJsonResult.ok).toBe(false);
+    if (!toJsonResult.ok) {
+      expect(pairs(toJsonResult.issues)).toEqual([['submission/wrong-shape', '/meta/client']]);
+    }
+    const arrayJsonResult = validation(def, {
+      ...validSubmission(),
+      meta: { outcome: 'complete', client: { toJSON: () => [1, 2] } },
+    });
+    expect(arrayJsonResult.ok).toBe(false);
+
+    const nested = { a: { b: 1 } };
+    const nestedResult = validation(def, {
+      ...validSubmission(),
+      meta: { outcome: 'complete', client: nested },
+    });
+    expect(nestedResult.ok).toBe(true);
+    nested.a.b = 999;
+    if (nestedResult.ok) {
+      expect(nestedResult.clean.meta.client).toEqual({ a: { b: 1 } });
+      (nestedResult.clean.meta.client as { a: { b: number } }).a.b = 5;
+      expect(nested.a.b).toBe(999);
+    }
+
+    const getterClient = {};
+    Object.defineProperty(getterClient, 'x', {
+      enumerable: true,
+      get() {
+        return 5;
+      },
+    });
+    const getterResult = validation(def, {
+      ...validSubmission(),
+      meta: { outcome: 'complete', client: getterClient },
+    });
+    expect(getterResult.ok).toBe(true);
+    if (getterResult.ok) expect(getterResult.clean.meta.client).toEqual({ x: 5 });
+  });
+
+  test('prefilled undefined is rejected and hidden wrong-shape diagnostics are accurate', () => {
+    const def = baseDefinition();
+    const undefinedPrefilled = validation(def, {
+      ...validSubmission(),
+      meta: { outcome: 'complete', prefilled: { single: undefined } },
+    });
+    expect(undefinedPrefilled.ok).toBe(false);
+    if (!undefinedPrefilled.ok) {
+      expect(pairs(undefinedPrefilled.issues)).toEqual([['submission/invalid-metadata', '/meta/prefilled/single']]);
+    }
+
+    const hiddenResult = validation(def, {
+      ...validSubmission(),
+      hidden: { src: 5 },
+    });
+    expect(hiddenResult.ok).toBe(false);
+    if (!hiddenResult.ok) {
+      const issue = hiddenResult.issues.find((candidate) => candidate.code === 'submission/wrong-shape');
+      expect(issue?.path).toBe('/hidden/src');
+      expect(issue?.message).toBe('Expected non-empty string.');
+      expect(issue?.hint).toBe('Send a non-empty string for src');
+    }
   });
 });
