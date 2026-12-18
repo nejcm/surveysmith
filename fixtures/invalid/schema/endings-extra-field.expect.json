@@ -1,0 +1,7 @@
+{
+  "path": "/endings",
+  "keyword": "additionalProperties",
+  "params": {
+    "additionalProperty": "extra_screen"
+  }
+}

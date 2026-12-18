@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: logic-rule-never-fires
+title: 'Invalid'
+sections:
+  - id: first
+    questions:
+      - id: q1
+        type: single
+        title: 'Q1'
+        required: true
+        options:
+          - { value: a, label: A }
+          - { value: b, label: B }
+    next:
+      - if: { q: q1, eq: a }
+        goto: second
+      - goto: second
+      - if: { q: q1, eq: b }
+        goto: second
+  - id: second
+    questions:
+      - id: q2
+        type: text
+        title: 'Q2'

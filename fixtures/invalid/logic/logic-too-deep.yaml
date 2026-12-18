@@ -1,0 +1,116 @@
+schemaVersion: 1
+id: logic-too-deep
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: single
+        title: 'First'
+        required: true
+        options:
+          - { value: a, label: A }
+      - id: q2
+        type: text
+        title: 'Second'
+        visibleIf:
+          {
+            not:
+              {
+                not:
+                  {
+                    not:
+                      {
+                        not:
+                          {
+                            not:
+                              {
+                                not:
+                                  {
+                                    not:
+                                      {
+                                        not:
+                                          {
+                                            not:
+                                              {
+                                                not:
+                                                  {
+                                                    not:
+                                                      {
+                                                        not:
+                                                          {
+                                                            not:
+                                                              {
+                                                                not:
+                                                                  {
+                                                                    not:
+                                                                      {
+                                                                        not:
+                                                                          {
+                                                                            not:
+                                                                              {
+                                                                                not:
+                                                                                  {
+                                                                                    not:
+                                                                                      {
+                                                                                        not:
+                                                                                          {
+                                                                                            not:
+                                                                                              {
+                                                                                                not:
+                                                                                                  {
+                                                                                                    not:
+                                                                                                      {
+                                                                                                        not:
+                                                                                                          {
+                                                                                                            not:
+                                                                                                              {
+                                                                                                                not:
+                                                                                                                  {
+                                                                                                                    not:
+                                                                                                                      {
+                                                                                                                        not:
+                                                                                                                          {
+                                                                                                                            not:
+                                                                                                                              {
+                                                                                                                                not:
+                                                                                                                                  {
+                                                                                                                                    not:
+                                                                                                                                      {
+                                                                                                                                        not:
+                                                                                                                                          {
+                                                                                                                                            q: q1,
+                                                                                                                                            eq: a,
+                                                                                                                                          },
+                                                                                                                                      },
+                                                                                                                                  },
+                                                                                                                              },
+                                                                                                                          },
+                                                                                                                      },
+                                                                                                                  },
+                                                                                                              },
+                                                                                                          },
+                                                                                                      },
+                                                                                                  },
+                                                                                              },
+                                                                                          },
+                                                                                      },
+                                                                                  },
+                                                                              },
+                                                                          },
+                                                                      },
+                                                                  },
+                                                              },
+                                                          },
+                                                      },
+                                                  },
+                                              },
+                                          },
+                                      },
+                                  },
+                              },
+                          },
+                      },
+                  },
+              },
+          }

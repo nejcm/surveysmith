@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: id-reserved-hidden
+title: 'Invalid'
+sections:
+  - id: hidden
+    questions:
+      - id: q1
+        type: text
+        title: 'First'

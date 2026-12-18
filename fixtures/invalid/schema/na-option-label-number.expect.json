@@ -2,6 +2,6 @@
   "path": "/sections/0/questions/0/naOption/label",
   "keyword": "type",
   "params": {
-    "type": "string"
+    "type": "object"
   }
 }

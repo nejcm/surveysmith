@@ -216,9 +216,6 @@ export interface QuestionRating {
   required?: boolean;
   visibleIf?: Condition;
   agent?: 'ask' | 'infer';
-  /**
-   * Number of rating levels; defaults to 5.
-   */
   max?: number;
 }
 export interface QuestionDate {

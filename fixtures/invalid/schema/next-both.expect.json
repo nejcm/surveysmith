@@ -1,7 +1,4 @@
 {
-  "path": "/sections/0/next/0",
-  "keyword": "oneOf",
-  "params": {
-    "passingSchemas": null
-  }
+  "path": "/sections/0/next/0/end",
+  "keyword": "false schema"
 }

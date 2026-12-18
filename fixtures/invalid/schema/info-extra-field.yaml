@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: invalid-info-extra-field
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: info
+        title: 'Info'
+        extra: true

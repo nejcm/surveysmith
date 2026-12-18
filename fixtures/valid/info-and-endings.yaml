@@ -1,0 +1,62 @@
+schemaVersion: 1
+id: info-and-endings
+title: 'Info blocks, pagination overrides and endings'
+pagination: question
+hidden:
+  - id: src
+    values: ['x', 'hn']
+sections:
+  - id: intro
+    title: { en: 'Intro', de: 'Einleitung' }
+    pagination: section
+    questions:
+      - id: consent
+        type: single
+        title: { en: 'Do you agree to take part?', de: 'Nimmst du teil?' }
+        required: true
+        options:
+          - { value: 'yes', label: { en: 'Yes', de: 'Ja' } }
+          - { value: 'no', label: { en: 'No', de: 'Nein' } }
+  - id: details
+    title: 'Details'
+    visibleIf: { q: consent, eq: 'yes' }
+    questions:
+      - id: details_intro
+        type: info
+        title: 'Details'
+      - id: pick
+        type: single
+        title: 'Pick one'
+        required: true
+        options:
+          - { value: 'a', label: 'A' }
+          - { value: 'b', label: 'B' }
+      - id: matrix
+        type: grid
+        title: 'Matrix multi'
+        mode: multi
+        required: true
+        rows:
+          - { value: 'row_one', label: 'Row one' }
+          - { value: 'row_two', label: 'Row two' }
+        columns:
+          - { value: 'x', label: 'X' }
+          - { value: 'y', label: 'Y' }
+          - { value: 'z', label: 'Z' }
+      - id: details_outro
+        type: info
+        title: 'Thanks for the details'
+    next:
+      - if: { q: pick, eq: 'b' }
+        end: screen-out
+      - goto: final
+  - id: final
+    title: 'Final'
+    questions:
+      - id: final_note
+        type: longtext
+        title: 'Final note'
+        visibleIf: { q: matrix.row_one, eq: 'x' }
+endings:
+  complete: { title: 'Done', description: 'Recorded.' }
+  screen-out: { title: 'Not eligible' }

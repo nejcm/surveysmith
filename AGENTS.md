@@ -19,20 +19,20 @@
 
 ## Commands
 
-| Purpose          | Command                         |
-| ---------------- | ------------------------------- |
-| Install          | `bun install --frozen-lockfile` |
-| Build            | `bun run build`                 |
-| Format           | `bun run format`                |
-| Format check     | `bun run format:check`          |
-| Lint             | `bun run lint`                  |
-| Generate types   | `bun run gen:types`             |
-| Types check      | `bun run gen:check`             |
-| Typecheck        | `bun run typecheck`             |
-| Test             | `bun run test`                  |
-| Size             | `bun run size`                  |
-| Dependency check | `bun run deps:check`            |
-| Verify           | `bun run check`                 |
+| Purpose               | Command                         |
+| --------------------- | ------------------------------- |
+| Install               | `bun install --frozen-lockfile` |
+| Build                 | `bun run build`                 |
+| Format                | `bun run format`                |
+| Format check          | `bun run format:check`          |
+| Lint                  | `bun run lint`                  |
+| Generate types        | `bun run gen:types`             |
+| Generated types check | `bun run gen:check`             |
+| Typecheck             | `bun run typecheck`             |
+| Test                  | `bun run test`                  |
+| Size                  | `bun run size`                  |
+| Dependency check      | `bun run deps:check`            |
+| Verify                | `bun run check`                 |
 
 ## Change workflow
 

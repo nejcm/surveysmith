@@ -1,0 +1,14 @@
+schemaVersion: 1
+id: invalid-endings-extra-field
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: text
+        title: 'First'
+endings:
+  complete:
+    title: 'Thanks'
+  extra_screen:
+    title: 'Extra'

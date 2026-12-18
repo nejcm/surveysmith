@@ -1,4 +1,7 @@
 {
   "path": "/sections/0/questions/0/options/0/label",
-  "keyword": "oneOf"
+  "keyword": "type",
+  "params": {
+    "type": "object"
+  }
 }

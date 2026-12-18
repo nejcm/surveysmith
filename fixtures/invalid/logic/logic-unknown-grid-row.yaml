@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: logic-unknown-grid-row
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: g1
+        type: grid
+        title: 'Grid'
+        required: true
+        mode: single
+        rows:
+          - { value: r1, label: R1 }
+        columns:
+          - { value: c1, label: C1 }
+      - id: q2
+        type: text
+        title: 'Second'
+        visibleIf: { q: g1.r2, eq: c1 }

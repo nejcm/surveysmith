@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: range-min-greater-than-max
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: number
+        title: 'Number'
+        min: 10
+        max: 5

@@ -1,0 +1,356 @@
+# yaml-language-server: $schema=https://nejcm.github.io/surveysmith/schema/v1.json
+schemaVersion: 1
+id: ai-team-practices
+title: 'How teams use automated coding tools'
+description: 'Anonymous, about five minutes. Synthetic fixture text that mirrors the structure of a longer research survey.'
+pagination: question
+hidden:
+  - id: src
+  - id: skin
+sections:
+  - id: background
+    title: 'About the respondent and their team'
+    pagination: section
+    questions:
+      - id: intro
+        type: info
+        title: 'Before you begin'
+        description: 'Answer for your own team over the last month. An automated coding tool edits files or runs commands without step-by-step prompting.'
+      - id: role
+        type: single
+        title: 'Which label comes closest to your position?'
+        other: true
+        options:
+          - { value: 'engineer', label: 'Solo builder' }
+          - { value: 'lead', label: 'Technical lead' }
+          - { value: 'manager', label: 'Engineering manager' }
+          - { value: 'founder', label: 'Executive sponsor' }
+          - { value: 'pm', label: 'Cross-functional partner who codes' }
+      - id: org_size
+        type: single
+        title: 'Roughly how many people are employed where you work?'
+        required: true
+        options:
+          - { value: '1', label: 'Only me' }
+          - { value: '2_10', label: '2 to 10 people' }
+          - { value: '11_50', label: '11 to 50 people' }
+          - { value: '51_250', label: '51 to 250 people' }
+          - { value: '251_1000', label: '251 to 1000 people' }
+          - { value: '1001_10k', label: '1001 to 10k people' }
+          - { value: '10k_plus', label: 'More than 10k people' }
+      - id: team_size
+        type: single
+        title: 'Counting yourself, how many engineers share your immediate team?'
+        required: true
+        options:
+          - { value: '1', label: 'Solo' }
+          - { value: '2_3', label: 'Two or three' }
+          - { value: '4_6', label: 'Four to six' }
+          - { value: '7_12', label: 'Seven to twelve' }
+          - { value: '13_25', label: 'Thirteen to twenty-five' }
+          - { value: '26_plus', label: 'Twenty-six or more' }
+      - id: org_type
+        type: single
+        title: 'Which category describes your workplace?'
+        other: true
+        options:
+          - { value: 'product', label: 'Product company' }
+          - { value: 'inhouse', label: 'In-house team outside tech' }
+          - { value: 'agency', label: 'Client consultancy' }
+          - { value: 'oss', label: 'Open source community' }
+      - id: adoption
+        type: single
+        title: 'For how long have half or more of your teammates used coding agents regularly?'
+        required: true
+        options:
+          - { value: 'not_yet_none', label: 'No regular use yet' }
+          - { value: 'not_yet_some', label: 'A few regular users' }
+          - { value: 'lt_3m', label: 'Less than a quarter' }
+          - { value: '3_5m', label: 'One to two quarters' }
+          - { value: '6_11m', label: 'Half a year to a year' }
+          - { value: '12_23m', label: 'One to two years' }
+          - { value: '2y_plus', label: 'Two years or more' }
+      - id: agent_share
+        type: single
+        title: 'Roughly how much of the code merged last month came mostly from an agent?'
+        options:
+          - { value: '0', label: 'Nothing at all' }
+          - { value: '1_10', label: 'Up to a tenth' }
+          - { value: '11_30', label: 'About a tenth to a third' }
+          - { value: '31_60', label: 'About a third to two thirds' }
+          - { value: '61_90', label: 'Most of it' }
+          - { value: '91_100', label: 'Nearly everything' }
+          - { value: 'dont_know', label: 'Unsure' }
+      - id: top_friction
+        type: single
+        title: 'Which obstacle caused the most delay in last month’s releases?'
+        other: true
+        options:
+          - { value: 'writing_code', label: 'Writing the code' }
+          - { value: 'deciding_scope', label: 'Deciding what to build' }
+          - { value: 'reviewing', label: 'Reviewing changes' }
+          - { value: 'waiting_ci', label: 'Waiting for automation' }
+          - { value: 'coordinating', label: 'Coordinating with others' }
+          - { value: 'fixing_bugs', label: 'Fixing defects' }
+          - { value: 'dont_know', label: 'Unsure' }
+    next:
+      - if: { q: adoption, eq: 'not_yet_none' }
+        goto: coworkers
+  - id: agent_workflow
+    title: 'How the team uses coding agents'
+    questions:
+      - id: run_modes
+        type: multi
+        title: 'In which modes are coding agents started? Choose all that fit.'
+        other: true
+        options:
+          - { value: 'interactive', label: 'Single live session' }
+          - { value: 'parallel_local', label: 'Parallel local sessions' }
+          - { value: 'background_cloud', label: 'Queued background sessions' }
+          - { value: 'automated_trigger', label: 'Scheduled automation' }
+      - id: work_start
+        type: multi
+        title: 'Which starting points begin most agent tasks? Choose all that fit.'
+        other: true
+        options:
+          - { value: 'chat_message', label: 'Chat thread' }
+          - { value: 'assigned_ticket', label: 'Work item owned by a person' }
+          - { value: 'agent_ticket', label: 'Work item owned by an agent' }
+          - { value: 'comment', label: 'Comment on a change' }
+          - { value: 'spec_file', label: 'Planning note in the repo' }
+          - { value: 'terminal', label: 'Editor or shell' }
+      - id: repeated_mistake
+        type: single
+        title: 'If an agent keeps making one error, what is the first remedy the team reaches for?'
+        other: true
+        options:
+          - { value: 'hand_fix', label: 'Manual correction each time' }
+          - { value: 'rule_file', label: 'Update shared instructions' }
+          - { value: 'linter_test', label: 'Add an automated check' }
+          - { value: 'refactor_docs', label: 'Refactor or rewrite docs' }
+          - { value: 'no_habit', label: 'Each person decides' }
+          - { value: 'rare', label: 'Almost never happens' }
+          - { value: 'dont_know', label: 'Unsure' }
+  - id: coworkers
+    title: 'Working with teammates'
+    visibleIf:
+      not: { q: team_size, eq: '1' }
+    questions:
+      - id: feature_parallel
+        type: single
+        title: 'How many people typically worked on the same task at a time during the last month?'
+        options:
+          - { value: '1', label: 'Single owner' }
+          - { value: '2', label: 'Two people' }
+          - { value: '3_plus', label: 'Three or more' }
+          - { value: 'no_typical', label: 'Varies' }
+          - { value: 'dont_know', label: 'Unsure' }
+      - id: coordination
+        type: multi
+        title: 'What helps teammates avoid repeating or clobbering changes made by others? Choose all that fit.'
+        other: true
+        options:
+          - { value: 'own_areas', label: 'Separate ownership areas' }
+          - { value: 'announce', label: 'Written heads-up' }
+          - { value: 'draft_plan', label: 'Draft change plan' }
+          - { value: 'merge_queue', label: 'Queue or stacked work' }
+          - { value: 'limit_tasks', label: 'Cap on active agent tasks' }
+          - { value: 'nothing_special', label: 'Nothing formal', exclusive: true }
+          - { value: 'dont_know', label: "Don't know", exclusive: true }
+      - id: duplicate_work
+        type: single
+        title: 'In the last month, how many times did teammates overlap or make conflicting changes?'
+        options:
+          - { value: 'never', label: 'Not at all' }
+          - { value: 'once_two', label: 'Once or twice' }
+          - { value: 'three_four', label: 'Three or four times' }
+          - { value: 'five_plus', label: 'Five or more times' }
+          - { value: 'dont_know', label: 'Unsure' }
+      - id: shared_context
+        type: multi
+        title: 'Which context files or resources are shared across the team? Choose all that fit.'
+        visibleIf:
+          not: { q: adoption, eq: 'not_yet_none' }
+        other: true
+        options:
+          - { value: 'rules', label: 'Repository rules files' }
+          - { value: 'skills', label: 'Reusable prompts' }
+          - { value: 'mcp', label: 'Shared tool config' }
+          - { value: 'plans', label: 'Committed plans' }
+          - { value: 'transcripts_pr', label: 'Session links on changes' }
+          - { value: 'transcripts_chat', label: 'Session links in chat' }
+          - { value: 'none', label: 'None', exclusive: true }
+          - { value: 'dont_know', label: "Don't know", exclusive: true }
+      - id: changes_since_year
+        type: grid
+        title: 'How does the amount of each practice now compare with twelve months ago?'
+        description: 'Choose one answer for every row.'
+        mode: single
+        rows:
+          - { value: 'one_feature', label: 'People on one task' }
+          - { value: 'meetings', label: 'Group meetings' }
+          - { value: 'pairing', label: 'Paired work' }
+          - { value: 'mentoring', label: 'Mentoring newer engineers' }
+          - { value: 'design_discussion', label: 'Early design talk' }
+          - { value: 'code_review', label: 'Review discussion' }
+        columns:
+          - { value: 'less', label: 'Reduced' }
+          - { value: 'same', label: 'Unchanged' }
+          - { value: 'more', label: 'Increased' }
+          - { value: 'na', label: 'Not applicable' }
+          - { value: 'dont_know', label: 'Unsure' }
+  - id: process
+    title: 'Process'
+    questions:
+      - id: process_now
+        type: single
+        title: 'Which development process best describes the team at present?'
+        other: true
+        options:
+          - { value: 'scrum', label: 'Fixed-cycle process' }
+          - { value: 'kanban', label: 'Continuous flow process' }
+          - { value: 'shape_up', label: 'Time-boxed shaping process' }
+          - { value: 'lightweight', label: 'Lightweight team process' }
+          - { value: 'none_defined', label: 'No formal process' }
+      - id: changes_since_agents
+        type: grid
+        title: 'What changed in each practice after the team started using agents?'
+        description: 'Choose one answer for every row.'
+        visibleIf:
+          q: adoption
+          notIn: ['not_yet_none', 'not_yet_some']
+        mode: single
+        rows:
+          - { value: 'fixed_cycles', label: 'Repeating time blocks' }
+          - { value: 'estimation', label: 'Sizing estimates' }
+          - { value: 'daily_sync', label: 'Short daily check-in' }
+          - { value: 'cycle_planning', label: 'Upcoming work planning' }
+          - { value: 'retrospectives', label: 'Reflection sessions' }
+          - { value: 'ticket_per_change', label: 'Work item per change' }
+          - { value: 'written_spec', label: 'Written brief before starting' }
+        columns:
+          - { value: 'never_had', label: 'Never existed' }
+          - { value: 'dropped', label: 'Removed' }
+          - { value: 'less', label: 'Reduced' }
+          - { value: 'same', label: 'Unchanged' }
+          - { value: 'more', label: 'Increased' }
+          - { value: 'new', label: 'Added' }
+          - { value: 'dont_know', label: 'Unsure' }
+      - id: approval
+        type: single
+        title: 'Before an agent-written change is merged, whose approval is required?'
+        visibleIf:
+          all:
+            - { not: { q: team_size, eq: '1' } }
+            - { not: { q: adoption, eq: 'not_yet_none' } }
+        options:
+          - { value: 'human_always', label: 'Always a person' }
+          - { value: 'ai_then_human', label: 'Automated reviewer then a person' }
+          - { value: 'risk_based', label: 'Risk-based split' }
+          - { value: 'ai_only', label: 'Automation only' }
+          - { value: 'none', label: 'No review required' }
+          - { value: 'no_prs', label: 'No change requests used' }
+          - { value: 'dont_know', label: 'Unsure' }
+  - id: tools
+    title: 'Tools'
+    visibleIf:
+      not: { q: adoption, eq: 'not_yet_none' }
+    questions:
+      - id: tools_heading
+        type: info
+        title: 'Which tools does the team use?'
+        description: 'Each group below asks about regular use; select every option that fits.'
+      - id: tools_agents
+        type: multi
+        title: 'Select the coding agent products in regular use:'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'editor_assistant', label: 'Editor Assistant' }
+          - { value: 'cli_assistant', label: 'Command-Line Assistant' }
+          - { value: 'cloud_assistant', label: 'Background Cloud Assistant' }
+          - { value: 'chat_assistant', label: 'Chat Coding Assistant' }
+          - { value: 'none', label: 'None', exclusive: true }
+      - id: tools_code_host
+        type: multi
+        title: 'Select the code hosting services in regular use:'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'forge_host', label: 'Forge Host' }
+          - { value: 'git_platform', label: 'Git Platform' }
+          - { value: 'repo_cloud', label: 'Repo Cloud' }
+          - { value: 'none', label: 'None', exclusive: true }
+      - id: tools_chat
+        type: multi
+        title: 'Select the chat products in regular use:'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'team_chat', label: 'Team Chat' }
+          - { value: 'office_chat', label: 'Office Chat' }
+          - { value: 'community_chat', label: 'Community Chat' }
+          - { value: 'none', label: 'None', exclusive: true }
+      - id: tools_tracker
+        type: multi
+        title: 'Select the work tracking products in regular use:'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'board_app', label: 'Board App' }
+          - { value: 'issue_tracker', label: 'Issue Tracker' }
+          - { value: 'work_tracker', label: 'Work Tracker' }
+          - { value: 'none', label: 'None', exclusive: true }
+      - id: tools_ai_review
+        type: multi
+        title: 'Select the review products in regular use:'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'review_bot', label: 'Review Bot' }
+          - { value: 'lint_agent', label: 'Lint Agent' }
+          - { value: 'pr_commenter', label: 'Change Request Commenter' }
+          - { value: 'none', label: 'None', exclusive: true }
+      - id: tools_docs
+        type: multi
+        title: 'Select the documentation products in regular use:'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'repo_markdown', label: 'Repository Markdown' }
+          - { value: 'wiki_space', label: 'Wiki Space' }
+          - { value: 'shared_docs', label: 'Shared Docs' }
+          - { value: 'desktop_notes', label: 'Desktop Notes' }
+          - { value: 'none', label: 'None', exclusive: true }
+  - id: understanding
+    title: 'Understanding'
+    visibleIf:
+      not: { q: adoption, eq: 'not_yet_none' }
+    questions:
+      - id: explain_change
+        type: single
+        title: 'Think of the latest agent-written change you reviewed. Could you describe how it works unaided?'
+        options:
+          - { value: 'all', label: 'Everything' }
+          - { value: 'most', label: 'Most of it' }
+          - { value: 'parts', label: 'Some of it' }
+          - { value: 'none', label: 'None of it' }
+          - { value: 'didnt_review', label: 'Did not review one' }
+  - id: open
+    title: 'Open response'
+    questions:
+      - id: open_note
+        type: longtext
+        title: 'Describe a practice that helped your team, or a problem you ran into.'
+      - id: consent
+        type: single
+        title: 'Is it okay to publish your written answers without your name?'
+        options:
+          - { value: 'yes', label: 'Yes' }
+          - { value: 'no', label: 'No' }
+endings:
+  complete:
+    title: 'Thank you'
+    description: 'Your response was recorded.'
+  screen-out:
+    title: 'Thank you'

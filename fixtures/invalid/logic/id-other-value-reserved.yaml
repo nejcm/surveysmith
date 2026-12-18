@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: id-other-value-reserved
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: single
+        title: 'Pick'
+        other: true
+        options:
+          - { value: a, label: A }
+          - { value: other, label: Other }

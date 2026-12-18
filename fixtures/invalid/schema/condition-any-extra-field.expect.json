@@ -1,0 +1,7 @@
+{
+  "path": "/sections/0/questions/1/visibleIf",
+  "keyword": "additionalProperties",
+  "params": {
+    "additionalProperty": "extra"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "path": "/endings/complete",
+  "keyword": "additionalProperties",
+  "params": {
+    "additionalProperty": "extra"
+  }
+}

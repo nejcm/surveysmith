@@ -1,0 +1,8 @@
+{
+  "path": "/sections/0/questions/0/step",
+  "keyword": "exclusiveMinimum",
+  "params": {
+    "comparison": ">",
+    "limit": 0
+  }
+}

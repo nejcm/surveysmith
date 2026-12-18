@@ -1,0 +1,21 @@
+schemaVersion: 1
+id: logic-unreachable-section
+title: 'Invalid'
+sections:
+  - id: first
+    questions:
+      - id: q1
+        type: text
+        title: 'First'
+    next:
+      - goto: third
+  - id: second
+    questions:
+      - id: q2
+        type: text
+        title: 'Second'
+  - id: third
+    questions:
+      - id: q3
+        type: text
+        title: 'Third'
