@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: invalid-grid-columns
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: grid1
+        type: grid
+        mode: single
+        title: 'Grid'
+        rows:
+          - { value: r1, label: 'Row' }

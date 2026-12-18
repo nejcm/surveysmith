@@ -1,0 +1,1080 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nejcm.github.io/surveysmith/schema/v1.json",
+  "title": "SurveyDefinition",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "title", "sections"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/definitions/surveyId"
+    },
+    "title": {
+      "$ref": "#/definitions/localizedText"
+    },
+    "description": {
+      "$ref": "#/definitions/localizedText"
+    },
+    "pagination": {
+      "enum": ["single-page", "section", "question"]
+    },
+    "hidden": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/hiddenField"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/section"
+      }
+    },
+    "endings": {
+      "$ref": "#/definitions/endings"
+    }
+  },
+  "definitions": {
+    "surveyId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "localizedText": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "scalar": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        }
+      ]
+    },
+    "comparable": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "scalarList": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/scalar"
+      }
+    },
+    "conditionQuestion": {
+      "type": "string",
+      "pattern": "^(?:hidden\\.[a-z][a-z0-9_]*|[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)?)$"
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/conditionAll"
+        },
+        {
+          "$ref": "#/definitions/conditionAny"
+        },
+        {
+          "$ref": "#/definitions/conditionNot"
+        },
+        {
+          "$ref": "#/definitions/conditionLeaf"
+        }
+      ]
+    },
+    "conditionAll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["all"],
+      "properties": {
+        "all": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/condition"
+          }
+        }
+      }
+    },
+    "conditionAny": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["any"],
+      "properties": {
+        "any": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/condition"
+          }
+        }
+      }
+    },
+    "conditionNot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["not"],
+      "properties": {
+        "not": {
+          "$ref": "#/definitions/condition"
+        }
+      }
+    },
+    "conditionLeaf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["q"],
+      "minProperties": 2,
+      "maxProperties": 2,
+      "properties": {
+        "q": {
+          "$ref": "#/definitions/conditionQuestion"
+        },
+        "eq": {
+          "$ref": "#/definitions/scalar"
+        },
+        "ne": {
+          "$ref": "#/definitions/scalar"
+        },
+        "in": {
+          "$ref": "#/definitions/scalarList"
+        },
+        "notIn": {
+          "$ref": "#/definitions/scalarList"
+        },
+        "gt": {
+          "$ref": "#/definitions/comparable"
+        },
+        "gte": {
+          "$ref": "#/definitions/comparable"
+        },
+        "lt": {
+          "$ref": "#/definitions/comparable"
+        },
+        "lte": {
+          "$ref": "#/definitions/comparable"
+        },
+        "contains": {
+          "$ref": "#/definitions/scalar"
+        },
+        "answered": {
+          "type": "boolean"
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "exclusive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "options": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/option"
+      }
+    },
+    "gridItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "label"],
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "$ref": "#/definitions/localizedText"
+        }
+      }
+    },
+    "naOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {
+        "label": {
+          "$ref": "#/definitions/localizedText"
+        }
+      }
+    },
+    "hiddenField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "nextRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "if": {
+          "$ref": "#/definitions/condition"
+        },
+        "goto": {
+          "$ref": "#/definitions/id"
+        },
+        "end": {
+          "enum": ["complete", "screen-out"]
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["goto"]
+        },
+        {
+          "required": ["end"]
+        }
+      ]
+    },
+    "question": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "single",
+            "multi",
+            "grid",
+            "agree",
+            "text",
+            "longtext",
+            "info",
+            "dropdown",
+            "number",
+            "boolean",
+            "nps",
+            "rating",
+            "date",
+            "slider",
+            "ranking"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "single"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionSingle"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "multi"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionMulti"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "grid"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionGrid"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "agree"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionAgree"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "text"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionText"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "longtext"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionLongtext"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "info"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionInfo"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "dropdown"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionDropdown"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "number"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionNumber"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "boolean"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionBoolean"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "nps"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionNps"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "rating"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionRating"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "date"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionDate"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "slider"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionSlider"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ranking"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "$ref": "#/definitions/questionRanking"
+          }
+        }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "questions"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "pagination": {
+          "enum": ["section", "question"]
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/question"
+          }
+        },
+        "next": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/nextRule"
+          }
+        }
+      }
+    },
+    "endingScreen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        }
+      }
+    },
+    "endings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "complete": {
+          "$ref": "#/definitions/endingScreen"
+        },
+        "screen-out": {
+          "$ref": "#/definitions/endingScreen"
+        }
+      }
+    },
+    "questionSingle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "options"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "single"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "options": {
+          "$ref": "#/definitions/options"
+        },
+        "other": {
+          "type": "boolean"
+        }
+      }
+    },
+    "questionMulti": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "options"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "multi"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "options": {
+          "$ref": "#/definitions/options"
+        },
+        "other": {
+          "type": "boolean"
+        },
+        "shuffle": {
+          "type": "boolean"
+        }
+      }
+    },
+    "questionGrid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "mode", "rows", "columns"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "grid"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "mode": {
+          "enum": ["single", "multi"]
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/gridItem"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/gridItem"
+          }
+        }
+      }
+    },
+    "questionAgree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "agree"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "naOption": {
+          "$ref": "#/definitions/naOption"
+        }
+      }
+    },
+    "questionText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "text"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "format": {
+          "enum": ["email", "url", "tel"]
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "questionLongtext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "longtext"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "questionInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "info"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        }
+      }
+    },
+    "questionDropdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "options"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "dropdown"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "options": {
+          "$ref": "#/definitions/options"
+        },
+        "other": {
+          "type": "boolean"
+        }
+      }
+    },
+    "questionNumber": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "number"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "questionBoolean": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "boolean"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        }
+      }
+    },
+    "questionNps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "nps"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        }
+      }
+    },
+    "questionRating": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "rating"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of rating levels; defaults to 5."
+        }
+      }
+    },
+    "questionDate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "date"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        }
+      }
+    },
+    "questionSlider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "min", "max"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "slider"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "questionRanking": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "options"],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "type": {
+          "const": "ranking"
+        },
+        "title": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "description": {
+          "$ref": "#/definitions/localizedText"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "visibleIf": {
+          "$ref": "#/definitions/condition"
+        },
+        "agent": {
+          "enum": ["ask", "infer"]
+        },
+        "options": {
+          "$ref": "#/definitions/options"
+        }
+      }
+    }
+  }
+}

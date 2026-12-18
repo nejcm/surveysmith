@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: schema-nps
+title: 'NPS schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: recommend
+        type: nps
+        title: 'How likely are you to recommend us?'

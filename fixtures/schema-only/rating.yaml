@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: schema-rating
+title: 'Rating schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: stars
+        type: rating
+        title: 'Rate the experience'
+        max: 10

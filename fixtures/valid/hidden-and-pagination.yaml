@@ -1,0 +1,35 @@
+schemaVersion: 1
+id: hidden-and-pagination
+title: 'Hidden fields and pagination'
+pagination: question
+description: 'Uses a section pagination override and hidden fields.'
+hidden:
+  - id: src
+    values: [x, hn, newsletter]
+  - id: skin
+sections:
+  - id: first
+    title: 'First section'
+    pagination: section
+    questions:
+      - id: consent
+        type: single
+        title: 'Do you consent?'
+        required: true
+        options:
+          - { value: 'yes', label: 'Yes' }
+          - { value: 'no', label: 'No' }
+  - id: second
+    questions:
+      - id: note
+        type: longtext
+        title: 'Notes'
+    next:
+      - if: { q: consent, eq: 'no' }
+        end: screen-out
+endings:
+  complete:
+    title: 'Thanks'
+    description: 'Your response was recorded.'
+  screen-out:
+    title: 'Not eligible'

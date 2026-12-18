@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: invalid-option-exclusive
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: q1
+        type: single
+        title: 'Pick'
+        options:
+          - { value: none, label: 'None', exclusive: 'yes' }

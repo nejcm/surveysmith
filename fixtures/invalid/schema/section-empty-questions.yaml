@@ -1,0 +1,6 @@
+schemaVersion: 1
+id: invalid-empty-questions
+title: 'Invalid'
+sections:
+  - id: main
+    questions: []

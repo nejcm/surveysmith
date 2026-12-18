@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: invalid-section-pagination
+title: 'Invalid'
+sections:
+  - id: main
+    pagination: single-page
+    questions:
+      - id: q1
+        type: text
+        title: 'First'

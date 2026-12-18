@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: schema-boolean
+title: 'Boolean schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: subscribed
+        type: boolean
+        title: 'Subscribe to updates'

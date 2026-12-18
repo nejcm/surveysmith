@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: invalid-question-id
+title: 'Invalid'
+sections:
+  - id: main
+    questions:
+      - id: TeamSize
+        type: text
+        title: 'Bad id'

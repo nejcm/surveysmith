@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: schema-slider
+title: 'Slider schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: satisfaction
+        type: slider
+        title: 'Satisfaction'
+        min: 0
+        max: 100
+        step: 5

@@ -1,0 +1,35 @@
+schemaVersion: 1
+id: text-and-scale
+title: 'Text and scale'
+sections:
+  - id: main
+    title: 'Main'
+    questions:
+      - id: intro
+        type: info
+        title: 'Before you start'
+        description: 'This block has no answer.'
+      - id: email
+        type: text
+        title: 'Contact'
+        description: { en: 'Optional email.', de: 'Optionale E-Mail.' }
+        format: email
+        minLength: 3
+        maxLength: 120
+        agent: ask
+      - id: name
+        type: text
+        title: 'Short answer'
+        minLength: 1
+        maxLength: 100
+      - id: comments
+        type: longtext
+        title: 'Anything else?'
+        required: false
+        visibleIf: { q: name, answered: true }
+        agent: infer
+      - id: agreement
+        type: agree
+        title: 'I could explain the merged code.'
+        naOption:
+          label: { en: "Don't know", de: 'Weiß nicht' }

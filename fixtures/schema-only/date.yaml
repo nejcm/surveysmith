@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: schema-date
+title: 'Date schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: visited
+        type: date
+        title: 'When did you last visit?'

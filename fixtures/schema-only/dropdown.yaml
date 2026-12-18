@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: schema-dropdown
+title: 'Dropdown schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: country
+        type: dropdown
+        title: 'Country'
+        other: true
+        options:
+          - { value: si, label: 'Slovenia' }
+          - { value: de, label: 'Germany' }

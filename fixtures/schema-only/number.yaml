@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: schema-number
+title: 'Number schema fixture'
+sections:
+  - id: main
+    questions:
+      - id: age
+        type: number
+        title: 'Age'
+        min: 0
+        max: 120
+        step: 1

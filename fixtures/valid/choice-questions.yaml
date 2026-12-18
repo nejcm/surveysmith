@@ -1,0 +1,48 @@
+schemaVersion: 1
+id: choice-questions
+title: 'Choice question shapes'
+description:
+  en: 'Covers single, multi and grid.'
+  de: 'Deckt Single, Multi und Grid ab.'
+sections:
+  - id: choices
+    title: 'Choices'
+    questions:
+      - id: pick_one
+        type: single
+        title: 'Pick one'
+        required: true
+        other: true
+        options:
+          - { value: '0', label: 'Zero' }
+          - { value: alpha, label: 'Alpha' }
+          - { value: none, label: { en: 'None of these', de: 'Keine davon' }, exclusive: true }
+      - id: pick_many
+        type: multi
+        title: 'Pick any'
+        shuffle: true
+        other: true
+        options:
+          - { value: '1', label: 'One' }
+          - { value: '2', label: 'Two' }
+          - { value: none, label: 'None', exclusive: true }
+      - id: matrix_single
+        type: grid
+        title: 'Single grid'
+        mode: single
+        rows:
+          - { value: speed, label: 'Speed' }
+          - { value: quality, label: 'Quality' }
+        columns:
+          - { value: low, label: 'Low' }
+          - { value: high, label: 'High' }
+      - id: matrix_multi
+        type: grid
+        title: 'Multi grid'
+        description: 'Choose every option that applies.'
+        mode: multi
+        rows:
+          - { value: read, label: 'Read' }
+        columns:
+          - { value: write, label: 'Write' }
+          - { value: review, label: 'Review' }

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "basic-json",
+  "title": "Basic JSON config",
+  "sections": [
+    {
+      "id": "main",
+      "questions": [
+        {
+          "id": "feeling",
+          "type": "single",
+          "title": "Feeling",
+          "options": [
+            {
+              "value": "good",
+              "label": "Good"
+            },
+            {
+              "value": "bad",
+              "label": "Bad"
+            }
+          ]
+        },
+        {
+          "id": "explain",
+          "type": "text",
+          "title": "Explain",
+          "visibleIf": {
+            "q": "feeling",
+            "eq": "bad"
+          }
+        }
+      ]
+    }
+  ]
+}

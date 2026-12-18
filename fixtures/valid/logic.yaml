@@ -1,0 +1,76 @@
+schemaVersion: 1
+id: logic
+title: 'Logic shapes'
+pagination: section
+hidden:
+  - id: src
+    values: [x, hn]
+sections:
+  - id: source
+    title: 'Source'
+    questions:
+      - id: score
+        type: single
+        title: 'Score'
+        required: true
+        options:
+          - { value: low, label: 'Low' }
+          - { value: mid, label: 'Mid' }
+          - { value: high, label: 'High' }
+      - id: tools
+        type: multi
+        title: 'Tools'
+        options:
+          - { value: a, label: 'A' }
+          - { value: b, label: 'B' }
+      - id: rating_text
+        type: text
+        title: 'Comment'
+      - id: matrix
+        type: grid
+        title: 'Matrix'
+        mode: single
+        visibleIf: { q: score, answered: true }
+        rows:
+          - { value: row_one, label: 'Row one' }
+        columns:
+          - { value: 'yes', label: 'Yes' }
+    next:
+      - if:
+          all:
+            - { q: score, eq: high }
+            - { not: { q: tools, contains: a } }
+        goto: followup
+      - if:
+          any:
+            - { q: score, in: [low, mid] }
+            - { q: tools, notIn: [a, b] }
+        end: complete
+  - id: followup
+    title: 'Follow up'
+    visibleIf:
+      any:
+        - { q: score, ne: low }
+        - { q: hidden.src, eq: hn }
+        - { q: tools, answered: true }
+        - { q: score, gt: 1 }
+        - { q: score, gte: 2 }
+        - { q: score, lt: 3 }
+        - { q: score, lte: 2 }
+        - { q: matrix.row_one, eq: 'yes' }
+    questions:
+      - id: final_note
+        type: longtext
+        title: 'Final note'
+        visibleIf:
+          all:
+            - { q: score, ne: low }
+            - { q: rating_text, contains: 'x' }
+        agent: infer
+  - id: outro
+    questions:
+      - id: outro_text
+        type: longtext
+        title: 'Anything to add?'
+    next:
+      - end: complete
