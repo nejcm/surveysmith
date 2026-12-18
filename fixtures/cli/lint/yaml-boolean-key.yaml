@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: yaml-boolean-key
+title:
+  en: 'Boolean-like keys'
+  no: 'Hei'
+description:
+  en: 'Quoted keys stay strings'
+  'no': 'Quoted'
+sections:
+  - id: main
+    title: 'Main'
+    questions:
+      - id: q1
+        type: text
+        title: 'Q1'

@@ -14,6 +14,8 @@ export type SourceMap = {
 export type BooleanLikeScalar = {
   path: string;
   value: string;
+  line: number;
+  column: number;
 };
 
 export type LoadedSource = {
@@ -54,6 +56,12 @@ function nodeRange(node: unknown): [number, number, number] | null {
   if (!node || typeof node !== 'object') return null;
   const range = (node as { range?: [number, number, number] | null }).range;
   return Array.isArray(range) && range.length >= 3 ? range : null;
+}
+
+function offsetPosition(lineCounter: LineCounter, offset: number): SourcePosition {
+  const position = lineCounter.linePos(offset);
+  if (position.line < 1) return { line: 1, column: 1 };
+  return { line: position.line, column: Math.max(1, position.col) };
 }
 
 function buildSourceMap(contents: ParsedNode | null | undefined, lineCounter: LineCounter): SourceMap {
@@ -105,11 +113,7 @@ function buildSourceMap(contents: ParsedNode | null | undefined, lineCounter: Li
     }
   }
 
-  const toPosition = (offset: number): SourcePosition => {
-    const position = lineCounter.linePos(offset);
-    if (position.line < 1) return { line: 1, column: 1 };
-    return { line: position.line, column: Math.max(1, position.col) };
-  };
+  const toPosition = (offset: number): SourcePosition => offsetPosition(lineCounter, offset);
 
   const positionFor = (path: string): SourcePosition => {
     let candidate = path;
@@ -139,8 +143,25 @@ function buildSourceMap(contents: ParsedNode | null | undefined, lineCounter: Li
 
 const YAML_1_1_BOOLEAN = /^(?:yes|no|on|off|y|n)$/i;
 
-function collectBooleanLikeScalars(contents: ParsedNode | null | undefined): BooleanLikeScalar[] {
+function booleanLikeValue(node: unknown): string | undefined {
+  if (!isScalar(node)) return undefined;
+  const scalar = node as { type?: string; tag?: string; value?: unknown };
+  if (scalar.type !== 'PLAIN' || scalar.tag !== undefined || typeof scalar.value !== 'string') return undefined;
+  return YAML_1_1_BOOLEAN.test(scalar.value) ? scalar.value : undefined;
+}
+
+function collectBooleanLikeScalars(
+  contents: ParsedNode | null | undefined,
+  lineCounter: LineCounter,
+): BooleanLikeScalar[] {
   const found: BooleanLikeScalar[] = [];
+  const pushScalar = (node: unknown, path: string) => {
+    const value = booleanLikeValue(node);
+    if (value === undefined) return;
+    const range = nodeRange(node);
+    const position = range ? offsetPosition(lineCounter, range[0]) : { line: 1, column: 1 };
+    found.push({ path, value, line: position.line, column: position.column });
+  };
   const stack: { node: unknown; path: string }[] = [];
   if (contents !== null && contents !== undefined) stack.push({ node: contents, path: '' });
   while (stack.length > 0) {
@@ -150,15 +171,7 @@ function collectBooleanLikeScalars(contents: ParsedNode | null | undefined): Boo
     if (!node || typeof node !== 'object') continue;
     if (isAlias(node)) continue;
     if (isScalar(node)) {
-      const scalar = node as { type?: string; tag?: string; value?: unknown };
-      if (
-        scalar.type === 'PLAIN' &&
-        scalar.tag === undefined &&
-        typeof scalar.value === 'string' &&
-        YAML_1_1_BOOLEAN.test(scalar.value)
-      ) {
-        found.push({ path, value: scalar.value });
-      }
+      pushScalar(node, path);
       continue;
     }
     if (isMap(node)) {
@@ -166,6 +179,7 @@ function collectBooleanLikeScalars(contents: ParsedNode | null | undefined): Boo
       for (let index = items.length - 1; index >= 0; index -= 1) {
         const pair = items[index];
         if (!pair) continue;
+        pushScalar(pair.key, joinPointer(path, keyString(pair.key)));
         const value = pair.value;
         if (value !== null && value !== undefined) {
           stack.push({ node: value, path: joinPointer(path, keyString(pair.key)) });
@@ -305,6 +319,6 @@ export function loadSource(source: string): LoadResult {
     ok: true,
     value,
     sourceMap,
-    booleanLikeScalars: collectBooleanLikeScalars(doc.contents),
+    booleanLikeScalars: collectBooleanLikeScalars(doc.contents, lineCounter),
   };
 }

@@ -4,11 +4,14 @@ import { resolve } from 'node:path';
 import { createAtomicWriter, sameExistingFile, type AtomicWriter } from './atomic';
 import {
   buildColumns,
+  definitionIds,
   findUnknownExcludeId,
   formatCsvRow,
+  MAX_EXPORT_WARNINGS,
   MAX_RESPONSE_LINE_BYTES,
   parseExportRecord,
   recordWarnings,
+  type DefinitionIds,
   type ExportColumn,
   type ExportRecord,
 } from './export-file';
@@ -57,6 +60,28 @@ function parseExportArgs(args: string[]): ExportArgs | string {
       const value = arg.slice('--out='.length);
       if (value === '' || value.startsWith('-')) return 'option --out requires a file path';
       out = value;
+    } else if (arg === '--def') {
+      const value = args[index + 1];
+      if (value === undefined || value === '' || value.startsWith('-')) return 'option --def requires a file path';
+      if (definition !== undefined) return 'definition specified more than once';
+      definition = value;
+      index += 1;
+    } else if (arg.startsWith('--def=')) {
+      const value = arg.slice('--def='.length);
+      if (value === '' || value.startsWith('-')) return 'option --def requires a file path';
+      if (definition !== undefined) return 'definition specified more than once';
+      definition = value;
+    } else if (arg === '--in') {
+      const value = args[index + 1];
+      if (value === undefined || value === '' || value.startsWith('-')) return 'option --in requires a file path';
+      if (responses !== undefined) return 'responses file specified more than once';
+      responses = value;
+      index += 1;
+    } else if (arg.startsWith('--in=')) {
+      const value = arg.slice('--in='.length);
+      if (value === '' || value.startsWith('-')) return 'option --in requires a file path';
+      if (responses !== undefined) return 'responses file specified more than once';
+      responses = value;
     } else if (arg === '--exclude') {
       const value = args[index + 1];
       if (value === undefined) return 'option --exclude requires a comma-separated list of ids';
@@ -99,8 +124,9 @@ function processLine(
   emit: (chunk: string) => void,
   columns: ExportColumn[],
   definition: SurveyDefinition,
+  ids: DefinitionIds,
   expectedHash: string,
-  warnings: string[],
+  addWarning: (warning: string) => void,
   setFatal: (line: number, reason: string) => void,
 ): boolean {
   if (lineBuffer.length > MAX_RESPONSE_LINE_BYTES) {
@@ -123,15 +149,29 @@ function processLine(
     setFatal(lineNumber, parsed.reason);
     return false;
   }
-  for (const warning of recordWarnings(definition, parsed.record, expectedHash)) {
-    warnings.push(`line ${lineNumber}: ${warning}`);
+  let row: string;
+  try {
+    for (const warning of recordWarnings(definition, ids, parsed.record, expectedHash)) {
+      addWarning(`line ${lineNumber}: ${warning}`);
+    }
+    row = formatCsvRow(columns.map((column) => column.value(parsed.record)));
+  } catch (error) {
+    const message = errorMessage(error);
+    const nested = error instanceof RangeError || /stack|too deep/i.test(message);
+    setFatal(lineNumber, nested ? 'record nested too deeply' : 'record could not be serialized');
+    return false;
   }
-  emit(formatCsvRow(columns.map((column) => column.value(parsed.record))));
+  emit(row);
   return true;
 }
 
-function formatWarningsStderr(warnings: string[], fatal?: { line: number; reason: string }): string {
+function formatWarningsStderr(
+  warnings: string[],
+  totalWarnings: number,
+  fatal?: { line: number; reason: string },
+): string {
   const lines = warnings.map((warning) => sanitizeText(warning));
+  if (totalWarnings > warnings.length) lines.push(`... ${totalWarnings - warnings.length} more warnings`);
   if (fatal !== undefined) lines.push(`line ${fatal.line}: ${sanitizeText(fatal.reason)}`);
   return lines.length > 0 ? `${lines.join('\n')}\n` : '';
 }
@@ -156,6 +196,7 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
 
   const unknownExclude = findUnknownExcludeId(definition, parsed.excludes);
   if (unknownExclude !== undefined) return usageError(`unknown --exclude id "${unknownExclude}"`);
+  const ids = definitionIds(definition);
   const columns = buildColumns(definition, { noMeta: parsed.noMeta, exclude: new Set(parsed.excludes) });
   const expectedHash = await hashDefinition(definition);
 
@@ -194,18 +235,26 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
   }
 
   const outputChunks: string[] = [];
+  let ioPhase: 'read' | 'write' = 'write';
   const emit = (chunk: string) => {
-    if (writer !== undefined) writer.write(chunk);
-    else outputChunks.push(chunk);
+    if (writer !== undefined) {
+      ioPhase = 'write';
+      writer.write(chunk);
+    } else outputChunks.push(chunk);
   };
 
   const warnings: string[] = [];
+  let totalWarnings = 0;
+  const addWarning = (warning: string) => {
+    totalWarnings += 1;
+    if (warnings.length < MAX_EXPORT_WARNINGS) warnings.push(warning);
+  };
   let fatal: { line: number; reason: string } | undefined;
   const setFatal = (line: number, reason: string) => {
     fatal = { line, reason };
   };
 
-  let ioFailure: unknown;
+  let ioFailure: { phase: 'read' | 'write'; error: unknown } | undefined;
   try {
     emit(formatCsvRow(columns.map((column) => column.header)));
     const chunk = Buffer.allocUnsafe(64 * 1024);
@@ -215,6 +264,7 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
     let failed = false;
 
     while (!failed) {
+      ioPhase = 'read';
       const bytesRead = readSync(fd, chunk, 0, chunk.length, null);
       if (bytesRead === 0) break;
       let start = 0;
@@ -250,7 +300,7 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
           pending = [];
           pendingBytes = 0;
         }
-        if (!processLine(lineBuffer, lineNumber, emit, columns, definition, expectedHash, warnings, setFatal)) {
+        if (!processLine(lineBuffer, lineNumber, emit, columns, definition, ids, expectedHash, addWarning, setFatal)) {
           failed = true;
           break;
         }
@@ -260,10 +310,10 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
     if (!failed && pendingBytes > 0) {
       lineNumber += 1;
       const lineBuffer = pending.length === 1 ? (pending[0] as Buffer) : Buffer.concat(pending);
-      processLine(lineBuffer, lineNumber, emit, columns, definition, expectedHash, warnings, setFatal);
+      processLine(lineBuffer, lineNumber, emit, columns, definition, ids, expectedHash, addWarning, setFatal);
     }
   } catch (error) {
-    ioFailure = error;
+    ioFailure = { phase: ioPhase, error };
   } finally {
     if (fd !== undefined) {
       try {
@@ -276,13 +326,15 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
 
   if (ioFailure !== undefined) {
     if (writer !== undefined) writer.abort();
-    if (parsed.out !== undefined) return usageError(`cannot write "${parsed.out}": ${errorMessage(ioFailure)}`);
-    return usageError(`cannot read file "${parsed.responses}": ${errorMessage(ioFailure)}`);
+    if (ioFailure.phase === 'write') {
+      return usageError(`cannot write "${parsed.out}": ${errorMessage(ioFailure.error)}`);
+    }
+    return usageError(`cannot read file "${parsed.responses}": ${errorMessage(ioFailure.error)}`);
   }
 
   if (fatal !== undefined) {
     if (writer !== undefined) writer.abort();
-    return { code: 1, stdout: '', stderr: formatWarningsStderr(warnings, fatal) };
+    return { code: 1, stdout: '', stderr: formatWarningsStderr(warnings, totalWarnings, fatal) };
   }
 
   if (writer !== undefined) {
@@ -292,7 +344,7 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
       writer.abort();
       return usageError(`cannot write "${parsed.out}": ${errorMessage(error)}`);
     }
-    return { code: 0, stdout: '', stderr: formatWarningsStderr(warnings) };
+    return { code: 0, stdout: '', stderr: formatWarningsStderr(warnings, totalWarnings) };
   }
-  return { code: 0, stdout: outputChunks.join(''), stderr: formatWarningsStderr(warnings) };
+  return { code: 0, stdout: outputChunks.join(''), stderr: formatWarningsStderr(warnings, totalWarnings) };
 }

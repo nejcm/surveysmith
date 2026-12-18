@@ -8,6 +8,7 @@
 surveysmith validate <file> [--json] [--out <file>]
 surveysmith lint <file> [--json]
 surveysmith export <definition> <responses.jsonl> [--out <file.csv>] [--exclude <ids>] [--no-meta]
+surveysmith export --def <definition> --in <responses.jsonl> [--out <file.csv>] [--exclude <ids>] [--no-meta]
 surveysmith --help
 surveysmith --version
 ```
@@ -76,7 +77,7 @@ Input files, JSON paths, and the loader are shared with the other commands; gold
 | `lint/long-choice-not-dropdown`  | warning  | pointer to `options` array | `single` or `multi` question has more than 12 options                                                                                                             | `Use "dropdown" or split the question`                                              |
 | `lint/estimated-completion-time` | warning  | `""`                       | Estimated completion time is greater than 900 seconds                                                                                                             | `Consider splitting or shortening the survey`                                       |
 
-`lint/yaml-boolean-like` reads the parsed YAML nodes: double-quoted, single-quoted, explicitly tagged (`!!str yes`) and block scalars are ignored, as are JSON strings. Only plain scalars (`yes` written without quotes) are reported. The loader keeps YAML 1.2 semantics, so these values remain strings in `validate` and at runtime; the warning protects downstream tools that read the same YAML with a YAML 1.1 parser.
+`lint/yaml-boolean-like` reads the parsed YAML nodes: double-quoted, single-quoted, explicitly tagged (`!!str yes`) and block scalars are ignored, as are JSON strings. Only plain scalars (`yes` written without quotes) are reported, including unquoted mapping keys such as the Norwegian locale key `no:` in a locale map; quoted keys (`'no':`) are ignored. The diagnostic line and column point at the key when the scalar is a key. The loader keeps YAML 1.2 semantics, so these values remain strings in `validate` and at runtime; the warning protects downstream tools that read the same YAML with a YAML 1.1 parser.
 
 Estimated completion time is a fixed heuristic summed over every question in the definition, including `info` blocks and questions behind conditions:
 
@@ -120,7 +121,7 @@ Conditions are walked recursively with a depth cap of 32 (leaf depth 1; each `al
 
 ## `export`
 
-`surveysmith export <definition> <responses.jsonl> [--out <file.csv>] [--exclude <ids>] [--no-meta]` converts a JSON Lines response dataset to CSV. It first loads and validates `<definition>` with the same loader and validators as `validate`; an invalid or unreadable definition prints diagnostics to stderr and exits 1 (stdout stays empty and no output file is written). The canonical contract for columns and cells is the CSV export section of [spec.md](spec.md).
+`surveysmith export <definition> <responses.jsonl> [--out <file.csv>] [--exclude <ids>] [--no-meta]` converts a JSON Lines response dataset to CSV. The two input paths can be given either positionally or with `--def <definition>` and `--in <responses.jsonl>` (`--def=<file>` / `--in=<file>` also work); the forms may be mixed, and specifying a definition or responses file twice is a usage error (exit 2). It first loads and validates `<definition>` with the same loader and validators as `validate`. A missing, unreadable or non-file definition path is a usage error (exit 2); an oversized, invalid UTF-8, schema-invalid or semantically invalid definition prints diagnostics to stderr and exits 1 (stdout stays empty and no output file is written). The canonical contract for columns and cells is the CSV export section of [spec.md](spec.md).
 
 ### Input
 
@@ -135,7 +136,7 @@ Conditions are walked recursively with a depth cap of 32 (leaf depth 1; each `al
 
 Column order:
 
-1. **Meta columns** (all eight omitted by `--no-meta`), in order: `response_id` (`id`), `submitted_at` (`submittedAt`), `duration_seconds` (`durationSeconds`), `survey_id` (`surveyId`), `definition_hash` (`definitionHash`), `outcome` (`meta.outcome`), `prefilled` (compact JSON of `meta.prefilled ?? {}`), `client` (compact JSON of `meta.client ?? {}`).
+1. **Meta columns** (all eight omitted by `--no-meta`), in order: `response_id` (`id`), `submitted_at` (`submittedAt`), `duration_seconds` (`durationSeconds`), `survey_id` (`surveyId`), `definition_hash` (`definitionHash`), `outcome` (`meta.outcome`), `prefilled` (compact JSON of `meta.prefilled ?? {}`), `client` (compact JSON of `meta.client ?? {}`). When `--exclude` drops a question or hidden id, matching keys in `meta.prefilled` and `meta.client` are scrubbed as described under `--exclude` below.
 2. **Answer columns** in definition order (sections, then questions), skipping `info` and excluded questions:
 
 | Question type                           | Column(s)                                                                                                 | Cell                                                                                     |
@@ -164,17 +165,21 @@ Before RFC 4180 quoting, a non-empty cell whose first character is `=`, `+`, `-`
 
 `export` computes `hashDefinition(definition)` and checks each record. The following warnings print on stderr with the 1-based input line number, escaped like other CLI text output, while the record is still exported and the exit code stays 0:
 
+Warnings are capped at 100 lines in memory and on stderr; when more warnings occur, the output ends with `... N more warnings` after the first 100 warning lines.
+
 - `definitionHash` differs from the definition hash (the `definition_hash` cell preserves the record's own hash).
 - `surveyId` is absent or differs from the definition `id`.
 - An answer key is not a known answerable question id or `<id>.other` for a question with `other: true` (including `info` ids), or a hidden key is not declared. The CSV columns come only from the definition.
 
-A malformed record is an error: print `line N: <reason>` on stderr, abort without creating or replacing the output file, and exit 1. Reasons include `invalid JSON`, `expected a JSON object`, `missing object "answers"`, `missing object "meta"`, `missing string "definitionHash"`, `"hidden" must be an object`, `invalid UTF-8`, and `line exceeds 1048576 bytes`.
+A malformed record is an error: print `line N: <reason>` on stderr, abort without creating or replacing the output file, and exit 1. Reasons include `invalid JSON`, `expected a JSON object`, `missing object "answers"`, `missing object "meta"`, `missing string "definitionHash"`, `"hidden" must be an object`, `invalid UTF-8`, `line exceeds 1048576 bytes`, `record nested too deeply`, and `record could not be serialized`. Every per-line parsing or serialization failure is reported with its line number and exit 1, including hostile deeply nested JSON values within the line cap.
 
 ### `--exclude`, `--no-meta` and privacy
 
 `--exclude` accepts a comma-separated list and may be repeated. Each entry is a question id (dropping every column derived from it: `<id>`, `<id>.<option>`, `<id>.<row>`, `<id>.other`), a hidden field id (dropping `hidden.<id>`), or a meta column: `response_id`/`id`, `submitted_at`/`submittedAt`, `duration_seconds`/`durationSeconds`, `survey_id`/`surveyId`, `definition_hash`/`definitionHash`, `outcome`, `prefilled`, or `client`. If a token matches a question or hidden id, that definition id wins over a meta alias. An unknown entry is a usage error (exit 2).
 
-`--no-meta` drops all eight meta columns, including timestamps, response id, outcome and client metadata; it does not drop answer or hidden columns. `--exclude` and `--no-meta` compose. To share a dataset without contact details, timestamps or device metadata while keeping the definition id and hash, use something like `--exclude submitted_at,client,email,contact` (where `email` and `contact` are declared question/hidden ids); to strip timestamps but keep the outcome column, use `--exclude submitted_at,client` instead of `--no-meta`. Hiding a question id removes its answers from the CSV, but anyone with the raw JSONL still has the data; exclude fields at export time only from a dataset that is safe to hand to the recipient.
+When `--exclude` drops a question or hidden id, that id is also scrubbed from the derived meta cells so excluded answers do not leak through them: object keys equal to the excluded id, derived keys beginning `<id>.` (including `<id>.other`), and `hidden.<excluded-id>` are removed from `meta.prefilled` and recursively from `meta.client` (arrays and nested objects included). A non-object `meta.prefilled` value becomes `{}` when any definition id is excluded. Non-keyed values in `meta.client` (for example a free-text string value whose key is not an excluded id) cannot be identified and are left as is.
+
+`--no-meta` drops all eight meta columns, including timestamps, response id, outcome and client metadata; it does not drop answer or hidden columns. `--exclude` and `--no-meta` compose. To share a dataset without contact details, timestamps or device metadata while keeping the definition id and hash, use something like `--exclude submitted_at,client,email,contact` (where `email` and `contact` are declared question/hidden ids); to strip timestamps but keep the outcome column, use `--exclude submitted_at,client` instead of `--no-meta`. Excluding a question id also scrubs its entries from `prefilled` and `client` cells, but anyone with the raw JSONL still has the data; exclude fields at export time only from a dataset that is safe to hand to the recipient.
 
 ### `--out`
 

@@ -1,4 +1,5 @@
 import type { Question, SurveyDefinition } from '@surveysmith/core';
+import type { BooleanLikeScalar, SourcePosition } from './loader';
 import type { Diagnostic, Issue } from './types';
 import { sortDiagnostics, validateSourceSafe, type ValidationOutcome } from './validate-file';
 
@@ -48,22 +49,33 @@ export function estimateCompletionTime(definition: SurveyDefinition): { question
   return { questions, seconds };
 }
 
-function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: { path: string; value: string }[]): Issue[] {
-  const issues: Issue[] = [];
+type PositionedIssue = {
+  issue: Issue;
+  position?: SourcePosition;
+};
+
+function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: BooleanLikeScalar[]): PositionedIssue[] {
+  const issues: PositionedIssue[] = [];
+  const addIssue = (issue: Issue, position?: SourcePosition) => {
+    issues.push(position === undefined ? { issue } : { issue, position });
+  };
 
   for (const scalar of booleanLikeScalars) {
-    issues.push({
-      code: 'lint/yaml-boolean-like',
-      severity: 'warning',
-      path: scalar.path,
-      message: `Plain YAML scalar "${scalar.value}" is read as a boolean by YAML 1.1 parsers.`,
-      hint: `Quote "${scalar.value}" so YAML 1.2 and 1.1 parsers agree`,
-    });
+    addIssue(
+      {
+        code: 'lint/yaml-boolean-like',
+        severity: 'warning',
+        path: scalar.path,
+        message: `Plain YAML scalar "${scalar.value}" is read as a boolean by YAML 1.1 parsers.`,
+        hint: `Quote "${scalar.value}" so YAML 1.2 and 1.1 parsers agree`,
+      },
+      { line: scalar.line, column: scalar.column },
+    );
   }
 
   const checkLocale = (path: string, value: unknown) => {
     if (isLocaleMap(value) && !Object.hasOwn(value, 'en')) {
-      issues.push({
+      addIssue({
         code: 'lint/locale-missing-en',
         severity: 'warning',
         path,
@@ -105,7 +117,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: { path:
             (question.type === 'single' || question.type === 'multi') &&
             question.options.length > LONG_CHOICE_WARNING_THRESHOLD
           ) {
-            issues.push({
+            addIssue({
               code: 'lint/long-choice-not-dropdown',
               severity: 'warning',
               path: optionsPath,
@@ -123,7 +135,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: { path:
             checkLocale(`${questionBase}/columns/${columnIndex}/label`, column.label);
           });
           if (question.columns.length > GRID_COLUMN_WARNING_THRESHOLD) {
-            issues.push({
+            addIssue({
               code: 'lint/grid-too-wide',
               severity: 'warning',
               path: `${questionBase}/columns`,
@@ -155,7 +167,7 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: { path:
 
   const estimate = estimateCompletionTime(definition);
   if (estimate.seconds > COMPLETION_TIME_WARNING_SECONDS) {
-    issues.push({
+    addIssue({
       code: 'lint/estimated-completion-time',
       severity: 'warning',
       path: '',
@@ -174,14 +186,14 @@ export function lintSource(source: string): ValidationOutcome {
   if (sourceMap === undefined) return outcome;
   const definition = outcome.definition as SurveyDefinition;
   const lintIssues = lintIssuesFor(definition, outcome.booleanLikeScalars ?? []);
-  const lintDiagnostics: Diagnostic[] = lintIssues.map((issue) => {
-    const position = sourceMap.positionFor(issue.path);
+  const lintDiagnostics: Diagnostic[] = lintIssues.map(({ issue, position }) => {
+    const resolved = position ?? sourceMap.positionFor(issue.path);
     const diagnostic: Diagnostic = {
       code: issue.code,
       severity: issue.severity,
       path: issue.path,
-      line: position.line,
-      column: position.column,
+      line: resolved.line,
+      column: resolved.column,
       message: issue.message,
     };
     if (issue.hint !== undefined) diagnostic.hint = issue.hint;

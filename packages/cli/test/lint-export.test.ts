@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { lstatSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_RESPONSE_LINE_BYTES } from '../src/export-file';
+import { MAX_EXPORT_WARNINGS, MAX_RESPONSE_LINE_BYTES } from '../src/export-file';
 import { runCli } from '../src/run';
 
 const rootDir = join(import.meta.dir, '../../..');
@@ -33,7 +33,7 @@ function recordLine(record: Record<string, unknown>): string {
 describe('lint command', () => {
   test('--json matches the committed golden output for every lint fixture', async () => {
     const names = lintFixtureNames();
-    expect(names.length).toBe(5);
+    expect(names.length).toBe(6);
     const goldenNames = (await readdir(lintFixtureDir)).filter((name) => name.endsWith('.json')).toSorted();
     expect(goldenNames).toEqual(names.map((name) => `${name.slice(0, name.lastIndexOf('.'))}.json`).toSorted());
     for (const name of names) {
@@ -415,7 +415,7 @@ describe('export command', () => {
       'response_id,submitted_at,duration_seconds,survey_id,definition_hash,outcome,prefilled,client,tools.a,tools.b,tools.other,rating,checks.r1,checks.r2,note',
     );
     expect(lines[1]).toBe(
-      'r1,2026-12-18T10:00:00.000Z,42,csv-example,sha256:950b018da1bdadce315ce2aefa4f2bae8ed29bf491608c98c19fddcef5422ba5,complete,"{""role"":""dev""}","{""screen"":12}",1,0,Script,na,yes,no,"Line one, with comma"',
+      'r1,2026-12-18T10:00:00.000Z,42,csv-example,sha256:950b018da1bdadce315ce2aefa4f2bae8ed29bf491608c98c19fddcef5422ba5,complete,{},"{""screen"":12}",1,0,Script,na,yes,no,"Line one, with comma"',
     );
     expect(lines[2]).toBe(
       'r2,2026-12-18T10:05:00.000Z,8,csv-example,sha256:950b018da1bdadce315ce2aefa4f2bae8ed29bf491608c98c19fddcef5422ba5,screen-out,{},{},0,0,,4,no,,',
@@ -442,6 +442,113 @@ describe('export command', () => {
       expect(bad.code).toBe(2);
       expect(bad.stdout).toBe('');
       expect(bad.stderr).toStartWith('surveysmith: ');
+    }
+  });
+
+  test('--exclude scrubs excluded question and hidden ids from prefilled and client meta cells', async () => {
+    await withTempDir(async (dir) => {
+      const definition = {
+        schemaVersion: 1,
+        id: 'priv',
+        title: 'Priv',
+        hidden: [{ id: 'contact_hidden' }],
+        sections: [
+          {
+            id: 'main',
+            title: 'Main',
+            questions: [
+              {
+                id: 'role',
+                type: 'single',
+                title: 'Role',
+                other: true,
+                options: [{ value: 'dev', label: 'Dev' }],
+              },
+              { id: 'contact', type: 'text', title: 'Contact' },
+            ],
+          },
+        ],
+      };
+      await writeFile(join(dir, 'priv.json'), JSON.stringify(definition));
+      const hash = await hashDefinition(definition as SurveyDefinition);
+      const first = recordLine({
+        id: 'resp-1',
+        submittedAt: '2026-12-19T10:00:00.000Z',
+        durationSeconds: 10,
+        surveyId: 'priv',
+        definitionHash: hash,
+        answers: {
+          role: 'other',
+          'role.other': 'Designer',
+          contact: 'SECRET_EMAIL@example.com',
+        },
+        hidden: { contact_hidden: 'SECRET_HIDDEN' },
+        meta: {
+          outcome: 'complete',
+          prefilled: {
+            contact: 'SECRET_PREFILLED_EMAIL@example.com',
+            'contact.other': 'SECRET_PREFILLED_OTHER',
+            role: 'dev',
+          },
+          client: {
+            contact: 'SECRET_CLIENT',
+            nested: { contact: 'SECRET_NESTED', keep: 1 },
+            answers: { contact: 'SECRET_CLIENT_ANSWER' },
+            arr: [{ contact: 'SECRET_CLIENT_ARR' }],
+            screen: 12,
+          },
+        },
+      });
+      const second = recordLine({
+        id: 'resp-2',
+        surveyId: 'priv',
+        definitionHash: hash,
+        answers: { role: 'dev' },
+        meta: { outcome: 'complete', prefilled: 'SECRET_PREFILLED_STRING', client: {} },
+      });
+      await writeFile(join(dir, 'responses.jsonl'), `${first}${second}`);
+      const result = await runCli(['export', 'priv.json', 'responses.jsonl', '--exclude', 'contact,contact_hidden'], {
+        cwd: dir,
+      });
+      expect(result.code).toBe(0);
+      expect(result.stderr).toBe('');
+      const csv = result.stdout;
+      expect(csv).not.toContain('SECRET_');
+      expect(csv).not.toContain('contact');
+      expect(csv).toContain('"{""role"":""dev""}"');
+      expect(csv).toContain('""nested"":{""keep"":1}');
+      expect(csv).toContain('""screen"":12');
+      expect(csv.split('\n')[0]).toBe(
+        'response_id,submitted_at,duration_seconds,survey_id,definition_hash,outcome,prefilled,client,role,role.other',
+      );
+    });
+  });
+
+  test('export accepts --def and --in alongside positional arguments', async () => {
+    const expected = await readFile(join(exportFixtureDir, 'expected.csv'), 'utf8');
+    const definition = 'fixtures/cli/export/csv-example.yaml';
+    const responses = 'fixtures/cli/export/responses.jsonl';
+    for (const args of [
+      ['export', '--def', definition, '--in', responses],
+      ['export', `--def=${definition}`, `--in=${responses}`],
+      ['export', '--def', definition, responses],
+      ['export', '--in', responses, definition],
+    ]) {
+      const result = await runCli(args, { cwd: rootDir });
+      expect(result).toEqual({ code: 0, stdout: expected, stderr: '' });
+    }
+    for (const args of [
+      ['export', '--def', definition, '--def', definition, '--in', responses],
+      ['export', definition, responses, '--in', responses],
+      ['export', definition, responses, '--def', definition],
+      ['export', '--def'],
+      ['export', '--def', '', '--in', responses],
+      ['export', '--in'],
+    ]) {
+      const result = await runCli(args, { cwd: rootDir });
+      expect(result.code).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toStartWith('surveysmith: ');
     }
   });
 
@@ -548,6 +655,63 @@ describe('export command', () => {
       expect(result.stderr).toContain('\\x1b');
       expect(result.stderr).toContain('\\r');
       expect(result.stderr).toContain('\\n');
+    });
+  });
+
+  test('bounds warning output with a summary line', async () => {
+    await withTempDir(async (dir) => {
+      const definition = {
+        schemaVersion: 1,
+        id: 'cap',
+        title: 'Cap',
+        sections: [{ id: 'main', title: 'Main', questions: [{ id: 'note', type: 'text', title: 'Note' }] }],
+      };
+      await writeFile(join(dir, 'cap.json'), JSON.stringify(definition));
+      const hash = await hashDefinition(definition as SurveyDefinition);
+      const line = recordLine({
+        surveyId: 'other',
+        definitionHash: hash,
+        answers: { note: 'ok' },
+        meta: { outcome: 'complete' },
+      });
+      await writeFile(join(dir, 'responses.jsonl'), line.repeat(150));
+      const result = await runCli(['export', 'cap.json', 'responses.jsonl', '--no-meta'], { cwd: dir });
+      expect(result.code).toBe(0);
+      expect(result.stdout.split('\n')[0]).toBe('note');
+      const stderrLines = result.stderr.trimEnd().split('\n');
+      expect(stderrLines).toHaveLength(MAX_EXPORT_WARNINGS + 1);
+      expect(stderrLines.filter((l) => l.startsWith('line '))).toHaveLength(MAX_EXPORT_WARNINGS);
+      expect(stderrLines.at(-1)).toBe(`... ${150 - MAX_EXPORT_WARNINGS} more warnings`);
+    });
+  });
+
+  test('deeply nested JSONL lines exit 1 with a line number and no partial CSV', async () => {
+    await withTempDir(async (dir) => {
+      const definition = {
+        schemaVersion: 1,
+        id: 'deep',
+        title: 'Deep',
+        sections: [{ id: 'main', title: 'Main', questions: [{ id: 'note', type: 'text', title: 'Note' }] }],
+      };
+      await writeFile(join(dir, 'deep.json'), JSON.stringify(definition));
+      const hash = await hashDefinition(definition as SurveyDefinition);
+      const nested = `${'['.repeat(80000)}${']'.repeat(80000)}`;
+      const deepLine = `{"surveyId":"deep","definitionHash":"${hash}","answers":{"note":${nested}},"meta":{"outcome":"complete"}}\n`;
+      expect(Buffer.byteLength(deepLine)).toBeLessThan(MAX_RESPONSE_LINE_BYTES);
+      await writeFile(join(dir, 'responses.jsonl'), deepLine);
+      const result = await runCli(['export', 'deep.json', 'responses.jsonl'], { cwd: dir });
+      expect(result.code).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain('line 1: record nested too deeply');
+
+      const out = join(dir, 'out.csv');
+      await writeFile(out, 'keep\n');
+      const withOut = await runCli(['export', 'deep.json', 'responses.jsonl', '--out', out], { cwd: dir });
+      expect(withOut.code).toBe(1);
+      expect(withOut.stdout).toBe('');
+      expect(withOut.stderr).toContain('line 1: record nested too deeply');
+      expect(await readFile(out, 'utf8')).toBe('keep\n');
+      expect((await readdir(dir)).filter((name) => name.startsWith('.surveysmith-'))).toEqual([]);
     });
   });
 
@@ -690,9 +854,12 @@ describe('export command', () => {
     expect(help.code).toBe(0);
     expect(help.stdout).toContain('surveysmith lint <file> [--json]');
     expect(help.stdout).toContain('surveysmith export <definition> <responses.jsonl>');
+    expect(help.stdout).toContain('--def');
+    expect(help.stdout).toContain('--in');
     const exportHelp = await runCli(['export', '--help'], { cwd: rootDir });
     expect(exportHelp.code).toBe(0);
     expect(exportHelp.stdout).toContain('surveysmith export <definition> <responses.jsonl>');
+    expect(exportHelp.stdout).toContain('surveysmith export --def <definition> --in <responses.jsonl>');
 
     for (const args of [
       ['export'],

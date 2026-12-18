@@ -1,6 +1,8 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 
 export const MAX_RESPONSE_LINE_BYTES = 1024 * 1024;
+export const MAX_EXPORT_WARNINGS = 100;
+export const MAX_RECORD_DEPTH = 4096;
 
 export type ExportRecord = {
   id?: unknown;
@@ -22,7 +24,7 @@ type MetaColumnSpec = {
   header: string;
   field: string;
   aliases: string[];
-  value(record: ExportRecord): string;
+  value(record: ExportRecord, excludedDefinitionIds: ReadonlySet<string>): string;
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -43,6 +45,37 @@ function compactJson(value: unknown): string {
 
 function otherText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function isExcludedKey(key: string, excludedDefinitionIds: ReadonlySet<string>): boolean {
+  if (excludedDefinitionIds.size === 0) return false;
+  if (excludedDefinitionIds.has(key)) return true;
+  if (key.startsWith('hidden.') && excludedDefinitionIds.has(key.slice('hidden.'.length))) return true;
+  const dot = key.indexOf('.');
+  return dot > 0 && excludedDefinitionIds.has(key.slice(0, dot));
+}
+
+function scrubPrefilled(value: unknown, excludedDefinitionIds: ReadonlySet<string>): unknown {
+  if (excludedDefinitionIds.size === 0) return value ?? {};
+  if (!isPlainObject(value)) return {};
+  const copy: Record<string, unknown> = Object.create(null);
+  for (const key of Object.keys(value)) {
+    if (isExcludedKey(key, excludedDefinitionIds)) continue;
+    copy[key] = value[key];
+  }
+  return copy;
+}
+
+function scrubClient(value: unknown, excludedDefinitionIds: ReadonlySet<string>): unknown {
+  if (excludedDefinitionIds.size === 0) return value ?? {};
+  if (Array.isArray(value)) return value.map((item) => scrubClient(item, excludedDefinitionIds));
+  if (!isPlainObject(value)) return value;
+  const copy: Record<string, unknown> = Object.create(null);
+  for (const key of Object.keys(value)) {
+    if (isExcludedKey(key, excludedDefinitionIds)) continue;
+    copy[key] = scrubClient(value[key], excludedDefinitionIds);
+  }
+  return copy;
 }
 
 const META_COLUMN_SPECS: MetaColumnSpec[] = [
@@ -86,13 +119,13 @@ const META_COLUMN_SPECS: MetaColumnSpec[] = [
     header: 'prefilled',
     field: 'prefilled',
     aliases: ['prefilled'],
-    value: (record) => compactJson(record.meta.prefilled),
+    value: (record, excludedDefinitionIds) => compactJson(scrubPrefilled(record.meta.prefilled, excludedDefinitionIds)),
   },
   {
     header: 'client',
     field: 'client',
     aliases: ['client'],
-    value: (record) => compactJson(record.meta.client),
+    value: (record, excludedDefinitionIds) => compactJson(scrubClient(record.meta.client, excludedDefinitionIds)),
   },
 ];
 
@@ -134,6 +167,10 @@ export function buildColumns(
   options: { noMeta: boolean; exclude: ReadonlySet<string> },
 ): ExportColumn[] {
   const ids = definitionIds(definition);
+  const excludedDefinitionIds = new Set<string>();
+  for (const token of options.exclude) {
+    if (ids.questionIds.has(token) || ids.hiddenIds.has(token)) excludedDefinitionIds.add(token);
+  }
   const columns: ExportColumn[] = [];
   const add = (header: string, value: (record: ExportRecord) => string) => {
     columns.push({ header, value });
@@ -147,7 +184,7 @@ export function buildColumns(
       const excluded = spec.aliases.some(
         (alias) => options.exclude.has(alias) && !ids.questionIds.has(alias) && !ids.hiddenIds.has(alias),
       );
-      if (!excluded) add(spec.header, spec.value);
+      if (!excluded) add(spec.header, (record) => spec.value(record, excludedDefinitionIds));
     }
   }
 
@@ -240,14 +277,32 @@ export function buildColumns(
   return columns;
 }
 
+function exceedsRecordDepth(value: unknown): boolean {
+  const stack: { value: unknown; depth: number }[] = [{ value, depth: 0 }];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current) break;
+    if (current.depth > MAX_RECORD_DEPTH) return true;
+    const { value: item, depth } = current;
+    if (Array.isArray(item)) {
+      for (const child of item) stack.push({ value: child, depth: depth + 1 });
+    } else if (isPlainObject(item)) {
+      for (const key of Object.keys(item)) stack.push({ value: item[key], depth: depth + 1 });
+    }
+  }
+  return false;
+}
+
 export function parseExportRecord(text: string): { ok: true; record: ExportRecord } | { ok: false; reason: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch {
+  } catch (error) {
+    if (error instanceof RangeError) return { ok: false, reason: 'record nested too deeply' };
     return { ok: false, reason: 'invalid JSON' };
   }
   if (!isPlainObject(parsed)) return { ok: false, reason: 'expected a JSON object' };
+  if (exceedsRecordDepth(parsed)) return { ok: false, reason: 'record nested too deeply' };
   if (!isPlainObject(parsed.answers)) return { ok: false, reason: 'missing object "answers"' };
   if (!isPlainObject(parsed.meta)) return { ok: false, reason: 'missing object "meta"' };
   if (typeof parsed.definitionHash !== 'string') return { ok: false, reason: 'missing string "definitionHash"' };
@@ -269,7 +324,12 @@ export function parseExportRecord(text: string): { ok: true; record: ExportRecor
   };
 }
 
-export function recordWarnings(definition: SurveyDefinition, record: ExportRecord, expectedHash: string): string[] {
+export function recordWarnings(
+  definition: SurveyDefinition,
+  ids: DefinitionIds,
+  record: ExportRecord,
+  expectedHash: string,
+): string[] {
   const warnings: string[] = [];
   if (record.definitionHash !== expectedHash) warnings.push('definitionHash does not match the definition');
   if (record.surveyId !== definition.id) {
@@ -279,7 +339,6 @@ export function recordWarnings(definition: SurveyDefinition, record: ExportRecor
         : `surveyId does not match "${definition.id}"`,
     );
   }
-  const ids = definitionIds(definition);
   const unknownAnswers = Object.keys(record.answers)
     .filter((key) => !ids.answerKeys.has(key))
     .toSorted();

@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/cli/lint/yaml-boolean-key.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/title/no",
+      "line": 5,
+      "column": 3,
+      "message": "Plain YAML scalar \"no\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"no\" so YAML 1.2 and 1.1 parsers agree"
+    }
+  ]
+}
