@@ -12,7 +12,7 @@ function serializeValue(value: unknown, stripRootSchema: boolean, ancestors: Set
   if (kind === 'string' || kind === 'number' || kind === 'boolean') return JSON.stringify(value);
   if (kind === 'function' || kind === 'symbol') return 'null';
   if (Array.isArray(value)) {
-    if (ancestors.has(value)) throw new TypeError('canonicalJson: circular structure');
+    if (ancestors.has(value)) throw new TypeError('canonical: circular');
     ancestors.add(value);
     const parts: string[] = [];
     for (let index = 0; index < value.length; index += 1) {
@@ -22,7 +22,7 @@ function serializeValue(value: unknown, stripRootSchema: boolean, ancestors: Set
     return `[${parts.join(',')}]`;
   }
   if (kind === 'object') {
-    if (ancestors.has(value)) throw new TypeError('canonicalJson: circular structure');
+    if (ancestors.has(value)) throw new TypeError('canonical: circular');
     ancestors.add(value);
     const object = value as Record<string, unknown>;
     const keys = Object.keys(object)
@@ -51,20 +51,12 @@ type SubtleLike = {
   digest(algorithm: string, data: Uint8Array): Promise<ArrayBuffer>;
 };
 
-type TextEncoderLike = {
-  new (): { encode(input: string): Uint8Array };
-};
+declare const TextEncoder: { new (): { encode(input: string): Uint8Array } };
 
 export async function hashDefinition(def: SurveyDefinition): Promise<string> {
-  const runtime = globalThis as unknown as {
-    crypto?: { subtle?: SubtleLike };
-    TextEncoder?: TextEncoderLike;
-  };
-  const subtle = runtime.crypto?.subtle;
-  const Encoder = runtime.TextEncoder;
-  if (!subtle) throw new Error('hashDefinition: Web Crypto is unavailable');
-  if (!Encoder) throw new Error('hashDefinition: TextEncoder is unavailable');
-  const bytes = new Encoder().encode(canonicalJson(def, true));
+  const subtle = (globalThis as unknown as { crypto?: { subtle?: SubtleLike } }).crypto?.subtle;
+  if (!subtle) throw new Error('hash: no Web Crypto');
+  const bytes = new TextEncoder().encode(canonicalJson(def, true));
   const digest = await subtle.digest('SHA-256', bytes);
   const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
   return `sha256:${hex}`;

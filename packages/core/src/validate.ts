@@ -9,6 +9,7 @@ import {
   isValidLiteral,
   LIST_OPERATORS,
   literalIssueCode,
+  literalValueSet,
 } from './operators';
 
 const RESERVED_NAMES: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
@@ -308,12 +309,13 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
           ? `Use a declared value for "hidden.${target.id}"`
           : `Use a value from "${leaf.q}"'s options/scale or the right literal type`;
       const message = `Literal is not an allowed value for "${leaf.q}".`;
+      const valueSet = LIST_OPERATORS.has(operator) ? literalValueSet(target) : undefined;
       if (LIST_OPERATORS.has(operator)) {
         if (!Array.isArray(literal)) {
           add(code, operatorPath, message, literalHint);
         } else {
           for (let itemIndex = 0; itemIndex < literal.length; itemIndex += 1) {
-            if (!isValidLiteral(target, operator, literal[itemIndex])) {
+            if (!isValidLiteral(target, operator, literal[itemIndex], valueSet)) {
               add(code, `${operatorPath}/${itemIndex}`, message, literalHint);
             }
           }
@@ -339,15 +341,15 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
     visited.add(condition);
     const node = condition as unknown as Record<string, unknown>;
     if (Object.hasOwn(node, 'all') && Array.isArray(node.all)) {
-      for (let childIndex = 0; childIndex < node.all.length; childIndex += 1) {
-        walkCondition(node.all[childIndex] as Condition, `${path}/all/${childIndex}`, ownerLimit, visited);
-      }
+      node.all.forEach((child, childIndex) => {
+        walkCondition(child as Condition, `${path}/all/${childIndex}`, ownerLimit, visited);
+      });
       return;
     }
     if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
-      for (let childIndex = 0; childIndex < node.any.length; childIndex += 1) {
-        walkCondition(node.any[childIndex] as Condition, `${path}/any/${childIndex}`, ownerLimit, visited);
-      }
+      node.any.forEach((child, childIndex) => {
+        walkCondition(child as Condition, `${path}/any/${childIndex}`, ownerLimit, visited);
+      });
       return;
     }
     if (Object.hasOwn(node, 'not')) {
@@ -454,6 +456,7 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
       const rules = section.next ?? [];
       let hasUnconditional = false;
       for (const rule of rules) {
+        if (!rule) continue;
         if (rule.goto !== undefined) {
           const targetIndex = index.sectionsById.get(rule.goto)?.index;
           if (targetIndex !== undefined && !reachable.has(targetIndex)) {

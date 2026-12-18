@@ -45,6 +45,69 @@ export type CsvColumn = {
   value(answer: unknown, submission: Submission): string | number | boolean | null | undefined;
 };
 
+export type SurveyStatus = 'in-progress' | 'complete' | 'screen-out';
+
+export type Progress = {
+  currentPage: number;
+  totalPages: number;
+  answered: number;
+  total: number;
+};
+
+export type State = {
+  status: SurveyStatus;
+  page: Page;
+  answers: Answers;
+  hidden: HiddenValues;
+  errors: Record<string, Issue[]>;
+  progress: Progress;
+  canGoBack: boolean;
+  isLastPage: boolean;
+};
+
+export type StepChangedEvent = {
+  from: number;
+  to: number;
+  direction: 'next' | 'back';
+};
+
+export type AnswerCommittedEvent = {
+  id: string;
+  value: unknown;
+};
+
+export type SurveyEventMap = {
+  'step-changed': StepChangedEvent;
+  'answer-committed': AnswerCommittedEvent;
+};
+
+export type SurveyOptions = {
+  answers?: Answers;
+  hidden?: HiddenValues;
+  locale?: string;
+  types?: readonly QuestionType[];
+  seed?: string | number;
+  prefilled?: Answers;
+  prefill?: Answers;
+  startToken?: string;
+};
+
+export type ToSubmissionOptions = {
+  client?: Record<string, unknown>;
+  startToken?: string;
+};
+
+export type Survey = {
+  getState(): State;
+  subscribe(listener: (state: State) => void): () => void;
+  on<E extends keyof SurveyEventMap>(event: E, listener: (payload: SurveyEventMap[E]) => void): () => void;
+  setAnswer(id: string, value: unknown): void;
+  next(): void;
+  back(): void;
+  toSubmission(hash: string, options?: ToSubmissionOptions): Submission;
+  getOptionOrder(questionId: string): string[];
+};
+
 export type QuestionType = {
   type: string;
   validate(

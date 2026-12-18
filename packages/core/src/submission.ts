@@ -1,0 +1,427 @@
+import type { Question, QuestionGrid, QuestionMulti, SurveyDefinition } from './types.generated';
+import type { Answers, HiddenValues, Issue, QuestionType, Submission, SubmissionMeta } from './types';
+import {
+  answerIssue,
+  codePointLength,
+  defaultIsEmpty,
+  escapePointerSegment,
+  findCustomType,
+  isOtherEnabled,
+  isPlainObject,
+  otherTextValue,
+  ownProp,
+  setOwn,
+  validateQuestionValue,
+  validateRequiredAnswer,
+  type AnswerLookupContext,
+} from './answers';
+import { buildTypeRegistry } from './question-types';
+import { indexDefinition, type DefinitionIndex } from './references';
+import { resolvePath } from './path';
+
+export type ValidateSubmissionOptions = {
+  maxClientBytes?: number;
+  types?: readonly QuestionType[];
+};
+
+export type SubmissionValidationResult = { ok: true; clean: Submission } | { ok: false; issues: Issue[] };
+
+type KeyTarget = { kind: 'question'; question: Question } | { kind: 'other'; question: Question };
+
+declare const TextEncoder: { new (): { encode(input: string): Uint8Array } };
+
+const TOP_LEVEL_KEYS: ReadonlySet<string> = new Set([
+  'schemaVersion',
+  'surveyId',
+  'definitionHash',
+  'answers',
+  'hidden',
+  'meta',
+]);
+
+const META_KEYS: ReadonlySet<string> = new Set(['outcome', 'prefilled', 'startToken', 'client']);
+
+function classifyKey(key: string, index: DefinitionIndex): KeyTarget | null {
+  const direct = index.questionsById.get(key);
+  if (direct) {
+    if (direct.question.type === 'info') return null;
+    return { kind: 'question', question: direct.question };
+  }
+  const dot = key.indexOf('.');
+  if (dot <= 0 || key.slice(dot + 1) !== 'other') return null;
+  const base = index.questionsById.get(key.slice(0, dot));
+  if (!base) return null;
+  const question = base.question;
+  if ((question.type === 'single' || question.type === 'multi') && isOtherEnabled(question)) {
+    return { kind: 'other', question };
+  }
+  return null;
+}
+
+function utf8Bytes(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+function validOtherText(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  return trimmed !== '' && codePointLength(trimmed) <= 5000;
+}
+
+function validatePrefilledEntry(
+  def: SurveyDefinition,
+  prefilled: Record<string, unknown>,
+  key: string,
+  target: KeyTarget,
+  types: readonly QuestionType[] | undefined,
+  add: (code: string, path: string, message: string, hint?: string) => void,
+): void {
+  const keyPath = `/meta/prefilled/${escapePointerSegment(key)}`;
+  const value = ownProp(prefilled, key);
+  if (target.kind === 'other') {
+    if (!validOtherText(value)) {
+      add('submission/invalid-metadata', keyPath, 'Bad prefilled.', 'Fix meta field');
+    }
+    return;
+  }
+  const question = target.question;
+  const temp: Answers = {};
+  setOwn(temp, question.id, value);
+  const context: AnswerLookupContext = { def, hidden: {}, types };
+  const issues = validateQuestionValue(question, temp, { root: '/meta/prefilled', context }).filter(
+    (issue) => issue.code !== 'submission/missing-other' && issue.code !== 'submission/other-not-selected',
+  );
+  if (issues.length > 0) {
+    add('submission/invalid-metadata', keyPath, 'Bad prefilled.', 'Fix meta field');
+  }
+}
+
+function orderMulti(question: QuestionMulti, values: readonly unknown[]): string[] {
+  const selected = new Set(values);
+  const result = question.options.map((option) => option.value).filter((value) => selected.has(value));
+  if (isOtherEnabled(question) && selected.has('other')) result.push('other');
+  return result;
+}
+
+function normalizeGrid(question: QuestionGrid, raw: Record<string, unknown>): Record<string, unknown> | null {
+  const clean: Record<string, unknown> = {};
+  for (const row of question.rows) {
+    const value = ownProp(raw, row.value);
+    if (value === undefined) continue;
+    if (question.mode === 'single') {
+      if (typeof value !== 'string' || value === '') continue;
+      setOwn(clean, row.value, value);
+      continue;
+    }
+    if (!Array.isArray(value) || value.length === 0) continue;
+    const remaining = new Set<unknown>(value);
+    const ordered: string[] = [];
+    for (const column of question.columns) {
+      if (remaining.has(column.value)) {
+        ordered.push(column.value);
+        remaining.delete(column.value);
+      }
+    }
+    if (ordered.length > 0) setOwn(clean, row.value, ordered);
+  }
+  return Object.keys(clean).length > 0 ? clean : null;
+}
+
+function normalizeQuestionAnswer(
+  question: Question,
+  answers: Answers,
+  out: Answers,
+  types: readonly QuestionType[] | undefined,
+): void {
+  const id = question.id;
+  const raw = ownProp(answers, id);
+  if (raw === undefined) return;
+  switch (question.type) {
+    case 'single': {
+      if (typeof raw !== 'string' || raw === '') return;
+      if (raw === 'other' && isOtherEnabled(question)) {
+        const text = otherTextValue(answers, id);
+        if (text === undefined) return;
+        setOwn(out, id, raw);
+        setOwn(out, `${id}.other`, text);
+        return;
+      }
+      setOwn(out, id, raw);
+      return;
+    }
+    case 'multi': {
+      if (!Array.isArray(raw) || raw.length === 0) return;
+      const ordered = orderMulti(question, raw);
+      if (ordered.length === 0) return;
+      if (ordered.includes('other')) {
+        if (!isOtherEnabled(question)) return;
+        const text = otherTextValue(answers, id);
+        if (text === undefined) return;
+        setOwn(out, id, ordered);
+        setOwn(out, `${id}.other`, text);
+        return;
+      }
+      setOwn(out, id, ordered);
+      return;
+    }
+    case 'grid': {
+      if (!isPlainObject(raw)) return;
+      const clean = normalizeGrid(question, raw);
+      if (clean) setOwn(out, id, clean);
+      return;
+    }
+    case 'agree':
+    case 'number':
+    case 'boolean':
+    case 'nps':
+    case 'rating':
+    case 'slider':
+      setOwn(out, id, raw);
+      return;
+    case 'text':
+    case 'longtext':
+      if (typeof raw !== 'string' || raw.trim() === '') return;
+      setOwn(out, id, raw);
+      return;
+    case 'dropdown':
+    case 'date':
+      if (typeof raw !== 'string' || raw === '') return;
+      setOwn(out, id, raw);
+      return;
+    case 'ranking':
+      if (!Array.isArray(raw) || raw.length === 0) return;
+      setOwn(out, id, [...raw]);
+      return;
+    case 'info':
+      return;
+    default: {
+      const custom = findCustomType(question, types);
+      if (!custom || (custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw))) return;
+      setOwn(out, id, raw);
+    }
+  }
+}
+
+export function buildVisibleAnswers(
+  def: SurveyDefinition,
+  visible: ReadonlySet<string>,
+  answers: Answers,
+  types?: readonly QuestionType[],
+): Answers {
+  const out: Answers = {};
+  for (const section of def.sections) {
+    for (const question of section.questions) {
+      if (!visible.has(question.id) || question.type === 'info') continue;
+      normalizeQuestionAnswer(question, answers, out, types);
+    }
+  }
+  return out;
+}
+
+function normalizePrefilled(meta: Record<string, unknown>, index: DefinitionIndex): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const prefilled = ownProp(meta, 'prefilled');
+  if (!isPlainObject(prefilled)) return out;
+  for (const key of Object.keys(prefilled)) {
+    const target = classifyKey(key, index);
+    if (!target) continue;
+    const value = ownProp(prefilled, key);
+    if (target.kind === 'other') {
+      if (typeof value === 'string') setOwn(out, key, value.trim());
+      continue;
+    }
+    let normalized = value;
+    if (target.question.type === 'multi' && Array.isArray(value)) normalized = orderMulti(target.question, value);
+    else if (target.question.type === 'ranking' && Array.isArray(value)) normalized = [...value];
+    else if (target.question.type === 'grid' && isPlainObject(value))
+      normalized = normalizeGrid(target.question, value) ?? {};
+    setOwn(out, key, normalized);
+  }
+  return out;
+}
+
+function copyPlainObject(source: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (typeof source !== 'object' || source === null) return out;
+  for (const key of Object.keys(source)) setOwn(out, key, ownProp(source, key));
+  return out;
+}
+
+export function validateSubmission(
+  def: SurveyDefinition,
+  submission: unknown,
+  options: ValidateSubmissionOptions = {},
+): SubmissionValidationResult {
+  const types = options.types;
+  buildTypeRegistry(types ?? []);
+  const issues: Issue[] = [];
+  const add = (code: string, path: string, message: string, hint?: string): void => {
+    issues.push(answerIssue(code, path, message, hint));
+  };
+  const shape = (path: string, message = 'Invalid shape.'): void => {
+    add('submission/invalid-shape', path, message, 'Bad submission shape');
+  };
+
+  if (!isPlainObject(submission)) {
+    shape('');
+    return { ok: false, issues };
+  }
+
+  for (const key of Object.keys(submission)) {
+    if (!TOP_LEVEL_KEYS.has(key)) shape('', 'Unknown field.');
+  }
+  const readMap = (key: string): Record<string, unknown> | null => {
+    if (!Object.hasOwn(submission, key)) {
+      shape(`/${key}`);
+      return null;
+    }
+    const value = ownProp(submission, key);
+    if (!isPlainObject(value)) {
+      shape(`/${key}`);
+      return null;
+    }
+    return value;
+  };
+  if (!Object.hasOwn(submission, 'schemaVersion')) shape('/schemaVersion');
+  else if (ownProp(submission, 'schemaVersion') !== 1) {
+    add('submission/schema-version', '/schemaVersion', 'Expected 1.', 'Use 1');
+  }
+  if (!Object.hasOwn(submission, 'surveyId')) shape('/surveyId');
+  else if (ownProp(submission, 'surveyId') !== def.id) {
+    add('submission/survey-mismatch', '/surveyId', `Expected "${def.id}".`, `Submit for ${def.id}`);
+  }
+  if (!Object.hasOwn(submission, 'definitionHash')) shape('/definitionHash');
+  else if (typeof ownProp(submission, 'definitionHash') !== 'string') shape('/definitionHash');
+
+  const answers = readMap('answers');
+  const hidden = readMap('hidden');
+  const meta = readMap('meta');
+  const index = indexDefinition(def);
+
+  if (meta) {
+    for (const key of Object.keys(meta)) {
+      if (!META_KEYS.has(key)) shape(`/meta/${escapePointerSegment(key)}`, 'Unknown field.');
+    }
+    const outcome = ownProp(meta, 'outcome');
+    if (outcome !== 'complete' && outcome !== 'screen-out') {
+      add('submission/invalid-metadata', '/meta/outcome', 'Invalid outcome.', 'Fix meta field');
+    }
+    if (Object.hasOwn(meta, 'prefilled')) {
+      const prefilled = ownProp(meta, 'prefilled');
+      if (!isPlainObject(prefilled)) {
+        add('submission/invalid-metadata', '/meta/prefilled', 'Expected object.', 'Fix meta field');
+      } else {
+        for (const key of Object.keys(prefilled)) {
+          const target = classifyKey(key, index);
+          if (!target) {
+            add(
+              'submission/invalid-metadata',
+              `/meta/prefilled/${escapePointerSegment(key)}`,
+              'Unknown key.',
+              'Fix meta field',
+            );
+            continue;
+          }
+          validatePrefilledEntry(def, prefilled, key, target, types, add);
+        }
+      }
+    }
+    if (Object.hasOwn(meta, 'startToken') && typeof ownProp(meta, 'startToken') !== 'string') {
+      add('submission/invalid-metadata', '/meta/startToken', 'Expected string.', 'Fix meta field');
+    }
+    if (Object.hasOwn(meta, 'client')) {
+      const client = ownProp(meta, 'client');
+      if (!isPlainObject(client)) {
+        add('submission/wrong-shape', '/meta/client', 'Expected object.', 'Use a JSON object');
+      } else {
+        let serialized: string | undefined;
+        try {
+          serialized = JSON.stringify(client);
+        } catch {
+          serialized = undefined;
+        }
+        if (typeof serialized !== 'string') {
+          add('submission/wrong-shape', '/meta/client', 'Expected JSON.', 'Use a JSON object');
+        } else {
+          const limit = options.maxClientBytes ?? 4096;
+          if (utf8Bytes(serialized) > limit) {
+            add('submission/client-too-large', '/meta/client', `Over ${limit} bytes.`, 'Shrink meta.client');
+          }
+        }
+      }
+    }
+  }
+
+  if (hidden) {
+    for (const key of Object.keys(hidden)) {
+      const keyPath = `/hidden/${escapePointerSegment(key)}`;
+      const field = index.hiddenById.get(key);
+      if (!field) {
+        add('submission/unknown-hidden', keyPath, 'Unknown hidden.', 'Hidden fields only');
+        continue;
+      }
+      const value = ownProp(hidden, key);
+      if (typeof value !== 'string' || value.length === 0) {
+        add('submission/wrong-shape', keyPath, 'Empty string.', 'Empty string');
+        continue;
+      }
+      if (field.values !== undefined && !(Array.isArray(field.values) && field.values.includes(value))) {
+        add('submission/unknown-hidden-value', keyPath, 'Bad hidden value.', `Allowed: ${key}`);
+      }
+    }
+  }
+
+  let visible: Set<string> | null = null;
+  if (answers && hidden) {
+    const path = resolvePath(def, answers, hidden as HiddenValues, types);
+    visible = path.visible;
+    for (const key of Object.keys(answers)) {
+      const keyPath = `/answers/${escapePointerSegment(key)}`;
+      const target = classifyKey(key, index);
+      if (!target) {
+        add('submission/unknown-id', keyPath, 'Unknown answer key.', 'Use a question id');
+        continue;
+      }
+      if (!path.visible.has(target.question.id)) {
+        add('submission/hidden-answer', keyPath, 'Hidden answer.', 'Not visible');
+      }
+    }
+    const context: AnswerLookupContext = { def, hidden: hidden as HiddenValues, types };
+    for (const entry of index.questionsById.values()) {
+      const question = entry.question;
+      if (!path.visible.has(question.id) || question.type === 'info') continue;
+      issues.push(...validateQuestionValue(question, answers, { root: '/answers', context }));
+      issues.push(...validateRequiredAnswer(question, answers, { root: '/answers', context }));
+    }
+  }
+
+  if (issues.length > 0 || !answers || !hidden || !meta || !visible) {
+    return { ok: false, issues };
+  }
+
+  const cleanAnswers = buildVisibleAnswers(def, visible, answers, types);
+  const cleanHidden: HiddenValues = {};
+  for (const field of def.hidden ?? []) {
+    const value = ownProp(hidden, field.id);
+    if (typeof value === 'string' && value.length > 0) setOwn(cleanHidden, field.id, value);
+  }
+  const cleanPrefilled = normalizePrefilled(meta, index);
+  const cleanClient = Object.hasOwn(meta, 'client') ? copyPlainObject(ownProp(meta, 'client')) : {};
+  const cleanMeta: SubmissionMeta = {
+    outcome: ownProp(meta, 'outcome') as 'complete' | 'screen-out',
+    prefilled: cleanPrefilled,
+    client: cleanClient,
+  };
+  if (Object.hasOwn(meta, 'startToken')) {
+    cleanMeta.startToken = ownProp(meta, 'startToken') as string;
+  }
+  const clean: Submission = {
+    schemaVersion: 1,
+    surveyId: def.id,
+    definitionHash: ownProp(submission, 'definitionHash') as string,
+    answers: cleanAnswers,
+    hidden: cleanHidden,
+    meta: cleanMeta,
+  };
+  return { ok: true, clean };
+}

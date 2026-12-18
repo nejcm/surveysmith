@@ -57,13 +57,13 @@ export const builtinTypes: readonly QuestionType[] = Object.freeze(
 
 function assertQuestionTypeShape(definition: QuestionType): void {
   if (typeof definition !== 'object' || definition === null) {
-    throw new TypeError('Question type must be an object');
+    throw new TypeError('Type not object');
   }
   if (typeof definition.type !== 'string' || definition.type.trim() === '') {
-    throw new TypeError('Question type must have a non-empty string "type"');
+    throw new TypeError('Type needs type');
   }
   if (typeof definition.validate !== 'function') {
-    throw new TypeError(`Question type "${definition.type}" must provide a validate function`);
+    throw new TypeError('Type needs validate');
   }
 }
 
@@ -78,7 +78,7 @@ export function buildTypeRegistry(types: readonly QuestionType[] = []): Map<stri
   for (const type of types) {
     assertQuestionTypeShape(type);
     if (BUILTIN_TYPE_NAMES.has(type.type) || registry.has(type.type)) {
-      throw new TypeError(`Question type "${type.type}" is already registered`);
+      throw new TypeError('Duplicate type');
     }
     registry.set(type.type, type);
   }

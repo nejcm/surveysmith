@@ -106,6 +106,36 @@ function questionHasOption(question: Question, literal: unknown): boolean {
   return hasValue((question as unknown as { options?: unknown }).options, literal);
 }
 
+function optionsOf(question: Question): unknown {
+  if (!Object.hasOwn(question, 'options')) return undefined;
+  return (question as unknown as { options?: unknown }).options;
+}
+
+export function literalValueSet(target: Target): ReadonlySet<unknown> | null {
+  if (target.kind === 'hidden') {
+    if (target.field.values === undefined) return null;
+    return Array.isArray(target.field.values) ? new Set(target.field.values) : new Set();
+  }
+  if (target.kind === 'grid-row') {
+    const columns: unknown = target.grid.columns;
+    if (!Array.isArray(columns)) return new Set();
+    return new Set(columns.map((item: ValueItem) => (item && typeof item === 'object' ? item.value : undefined)));
+  }
+  if (target.kind !== 'question') return null;
+  const question = target.question;
+  if (
+    question.type !== 'single' &&
+    question.type !== 'multi' &&
+    question.type !== 'dropdown' &&
+    question.type !== 'ranking'
+  ) {
+    return null;
+  }
+  const options = optionsOf(question);
+  if (!Array.isArray(options)) return new Set();
+  return new Set(options.map((item: ValueItem) => (item && typeof item === 'object' ? item.value : undefined)));
+}
+
 function hasOtherValue(question: Question): boolean {
   if (question.type !== 'single' && question.type !== 'multi') return false;
   return Object.hasOwn(question, 'other') && (question as unknown as { other?: unknown }).other === true;
@@ -138,10 +168,11 @@ function ratingEqualityLiteral(question: QuestionRating, literal: unknown): bool
   return typeof literal === 'number' && Number.isInteger(literal) && literal >= 1 && literal <= max;
 }
 
-function isValidEqualityLiteral(target: Target, literal: unknown): boolean {
+function isValidEqualityLiteral(target: Target, literal: unknown, valueSet?: ReadonlySet<unknown> | null): boolean {
   if (target.kind === 'hidden') {
     if (typeof literal !== 'string' || literal.length === 0) return false;
     if (target.field.values === undefined) return true;
+    if (valueSet) return valueSet.has(literal);
     if (!Array.isArray(target.field.values)) return false;
     for (const value of target.field.values) {
       if (value === literal) return true;
@@ -150,7 +181,8 @@ function isValidEqualityLiteral(target: Target, literal: unknown): boolean {
   }
   if (target.kind === 'other') return typeof literal === 'string';
   if (target.kind === 'grid-row') {
-    return typeof literal === 'string' && hasValue(target.grid.columns, literal);
+    if (typeof literal !== 'string') return false;
+    return valueSet ? valueSet.has(literal) : hasValue(target.grid.columns, literal);
   }
   const question = target.question;
   switch (question.type) {
@@ -158,11 +190,12 @@ function isValidEqualityLiteral(target: Target, literal: unknown): boolean {
     case 'multi':
       return (
         typeof literal === 'string' &&
-        (questionHasOption(question, literal) || (literal === 'other' && hasOtherValue(question)))
+        ((valueSet ? valueSet.has(literal) : questionHasOption(question, literal)) ||
+          (literal === 'other' && hasOtherValue(question)))
       );
     case 'dropdown':
     case 'ranking':
-      return typeof literal === 'string' && questionHasOption(question, literal);
+      return typeof literal === 'string' && (valueSet ? valueSet.has(literal) : questionHasOption(question, literal));
     case 'agree':
       return agreeEqualityLiteral(question, literal);
     case 'number':
@@ -244,11 +277,16 @@ export function isOperatorCompatible(target: Target, operator: Operator): boolea
   }
 }
 
-export function isValidLiteral(target: Target, operator: Operator, literal: unknown): boolean {
+export function isValidLiteral(
+  target: Target,
+  operator: Operator,
+  literal: unknown,
+  valueSet?: ReadonlySet<unknown> | null,
+): boolean {
   if (operator === 'answered') return true;
   if (ORDERING_OPERATORS.has(operator)) return isValidOrderingLiteral(target, literal);
   if (operator === 'contains') return isValidContainsLiteral(target, literal);
-  return isValidEqualityLiteral(target, literal);
+  return isValidEqualityLiteral(target, literal, valueSet);
 }
 
 export function literalIssueCode(target: Target): 'type/unknown-hidden-value' | 'type/unknown-option' {
