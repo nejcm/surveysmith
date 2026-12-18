@@ -43,6 +43,15 @@ function extractData(prompt: string): { raw: string; data: DataPayload; start: n
   return { raw, data: JSON.parse(raw) as DataPayload, start, end };
 }
 
+function hasForbiddenUrlChar(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x21 || code > 0x7e) return true;
+    if (code === 0x22 || code === 0x3c || code === 0x3e || code === 0x60 || code === 0x5c) return true;
+  }
+  return false;
+}
+
 function allOccurrences(haystack: string, needle: string): number[] {
   const positions: number[] = [];
   let offset = 0;
@@ -253,10 +262,11 @@ describe('buildRespondentPrompt', () => {
   });
 
   test('escapes __proto__ keys safely from JSON.parse and round-trips them', () => {
+    const title = JSON.parse('{"__proto__":"polluted","en":"English title"}') as Record<string, string>;
     const rawDef = JSON.stringify({
       schemaVersion: 1,
       id: 'proto',
-      title: { __proto__: 'polluted', en: 'English title' },
+      title,
       sections: [
         {
           id: 'main',
@@ -271,10 +281,15 @@ describe('buildRespondentPrompt', () => {
         },
       ],
     });
+    expect(rawDef).toContain('"__proto__":"polluted"');
+    expect(Object.hasOwn(title, '__proto__')).toBe(true);
     const def = JSON.parse(rawDef) as SurveyDefinition;
     const prompt = buildRespondentPrompt(def, { url: SNAPSHOT_URL });
     const { data } = extractData(prompt);
     expect(data.survey.title).toBe('English title');
+    expect(extractData(buildRespondentPrompt(def, { url: SNAPSHOT_URL, locale: 'toString' })).data.survey.title).toBe(
+      'English title',
+    );
     expect(data.sections[0]?.questions[0]?.options).toEqual([{ value: '__proto__', label: 'Proto label' }]);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(Object.prototype).not.toHaveProperty('polluted');
@@ -341,6 +356,10 @@ describe('buildRespondentPrompt', () => {
       'https://example.test/\u202e',
       'https://example.test/\u2028\u2029',
       'https://example.test/\u0000',
+      'https://\uff40\uff40\uff40.test/',
+      'https://\u1fef\u1fef\u1fef.test/',
+      'https://\uff02.test/',
+      'https://a"b.test/',
       'javascript:alert(1)',
       'data:text/html,<script>',
       'file:///etc/passwd',
@@ -353,6 +372,30 @@ describe('buildRespondentPrompt', () => {
     for (const url of invalid) {
       expect(() => normalizePromptUrl(url)).toThrow(TypeError);
       expect(() => buildRespondentPrompt(sampleDef, { url })).toThrow(TypeError);
+    }
+  });
+
+  test('normalised URL href never contains forbidden characters for any BMP code point', () => {
+    const positions = [
+      (ch: string) => `https://a${ch}b.test/`,
+      (ch: string) => `https://example.test/a${ch}b`,
+      (ch: string) => `https://example.test/?q=${ch}`,
+    ];
+    for (let code = 0; code <= 0xffff; code += 1) {
+      if (code >= 0xd800 && code <= 0xdfff) continue;
+      const ch = String.fromCharCode(code);
+      for (const build of positions) {
+        let href: string | undefined;
+        try {
+          href = normalizePromptUrl(build(ch));
+        } catch (error) {
+          expect(error).toBeInstanceOf(TypeError);
+        }
+        if (href !== undefined) {
+          expect(hasForbiddenUrlChar(href)).toBe(false);
+          expect(href.length).toBeLessThanOrEqual(PROMPT_URL_MAX_LENGTH);
+        }
+      }
     }
   });
 

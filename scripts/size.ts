@@ -16,7 +16,8 @@ export type SizeResult = {
 };
 
 const coreBudget = 10 * 1024;
-const coreAgentBudget = 10 * 1024;
+// LP §4 excludes the agent subpath from the 10 KB browser budget; 14 KB leaves room for phase 8 types.
+const coreAgentBudget = 14 * 1024;
 const domBudget = 20 * 1024;
 const serverBudget = 6 * 1024;
 const cliBudget = 32 * 1024;

@@ -607,7 +607,7 @@ function hasUnsupportedUrlChar(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (code <= 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
-    if (code === 0x3c || code === 0x3e || code === 0x60 || code === 0x5c) return true;
+    if (code === 0x22 || code === 0x3c || code === 0x3e || code === 0x60 || code === 0x5c) return true;
     if (code === 0x061c || code === 0x200e || code === 0x200f || code === 0x2028 || code === 0x2029) return true;
     if (code >= 0x202a && code <= 0x202e) return true;
     if (code >= 0x2066 && code <= 0x2069) return true;
@@ -632,6 +632,7 @@ export function normalizePromptUrl(input: string): string {
   parsed.hash = '';
   const href = parsed.href;
   if (href.length > PROMPT_URL_MAX_LENGTH) throw new TypeError('url is too long');
+  if (hasUnsupportedUrlChar(href)) throw new TypeError('url has invalid characters');
   return href;
 }
 
