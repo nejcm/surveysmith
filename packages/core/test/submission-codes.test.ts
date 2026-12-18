@@ -187,14 +187,17 @@ const deferredCodes = [
   'submission/body-too-large',
   'submission/hash-mismatch',
   'submission/honeypot',
+  'submission/internal-error',
   'submission/invalid-date',
   'submission/invalid-json',
   'submission/invalid-ranking',
+  'submission/method-not-allowed',
   'submission/min-time',
   'submission/prefill-invalid',
   'submission/rate-limited',
   'submission/step-mismatch',
   'submission/turnstile-failed',
+  'submission/unsupported-media-type',
 ].toSorted();
 
 test('every non-deferred submission code in docs/spec.md is implemented and tested', () => {

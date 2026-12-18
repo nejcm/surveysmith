@@ -56,6 +56,12 @@
     "packages/server": {
       "name": "@surveysmith/server",
       "version": "0.0.0",
+      "devDependencies": {
+        "@surveysmith/core": "workspace:*",
+      },
+      "peerDependencies": {
+        "@surveysmith/core": "0.0.0",
+      },
     },
   },
   "packages": {

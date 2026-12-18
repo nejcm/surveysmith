@@ -432,7 +432,7 @@ Everything else is built against this. It has the highest cost of being wrong.
   4. `validateSubmission`: recompute the path from the submitted answers, reject answers to hidden questions, unknown ids, wrong shapes, missing required answers, unknown hidden values.
   5. `validateDefinition`: duplicate ids, unknown references, backward jumps, forward references, unreachable sections, rules that can never fire, branches on optional questions.
   6. `hashDefinition` with sorted-key serialization.
-  7. State machine: `createSurvey`, subscribe, `setAnswer`, `next`, `back`, seeded shuffle, progress; `step-changed` and `answer-committed` events; `meta.prefilled` with values and a size-capped `meta.client` in `toSubmission`.
+  7. State machine: `createSurvey`, subscribe, `setAnswer`, `next`, `back`, seeded shuffle, progress; `step-changed` and `answer-committed` events; `meta.prefilled` with values and `meta.client` passed through in `toSubmission` (size cap enforced in `validateSubmission`).
 - **Depends on:** phase 1.
 - **Parallel:** 1, 3, 5, 6 are independent. 2 needs 1. 4 and 7 need 2 and 3.
 - **Gate:**

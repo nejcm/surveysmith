@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Condition, Question, SurveyDefinition } from '../src/types.generated';
+import { validateSubmission } from '../src/submission';
 import { validateDefinition } from '../src/validate';
 
 function text(id: string): Question {
@@ -91,4 +92,122 @@ test('large in and notIn leaves use a per-leaf option set and validate linearly'
   const elapsed = performance.now() - started;
   expect(issues).toEqual([]);
   expect(elapsed).toBeLessThan(400);
+});
+
+function countSetHas(prefix: string, run: () => void): number {
+  const original = Set.prototype.has;
+  let calls = 0;
+  // oxlint-disable-next-line no-extend-native -- count Set.has calls to prove the truncation guard stops scanning unknown keys
+  Set.prototype.has = function patchedHas(this: Set<unknown>, value: unknown): boolean {
+    if (typeof value === 'string' && value.startsWith(prefix)) calls += 1;
+    return original.call(this, value);
+  };
+  try {
+    run();
+  } finally {
+    // oxlint-disable-next-line no-extend-native -- restore the spy after counting
+    Set.prototype.has = original;
+  }
+  return calls;
+}
+
+test('unknown top-level keys stop scanning after the issue cap is reached', () => {
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'truncate-top',
+    title: 'Truncate top',
+    sections: [{ id: 'main', questions: [text('q')] }],
+  };
+  const submission: Record<string, unknown> = {
+    schemaVersion: 1,
+    surveyId: 'truncate-top',
+    definitionHash: 'sha256:abc',
+    answers: {},
+    hidden: {},
+    meta: { outcome: 'complete' },
+  };
+  for (let index = 0; index < 400; index += 1) submission[`unknown_top_${index}`] = 1;
+  let result: ReturnType<typeof validateSubmission> | undefined;
+  const hasCalls = countSetHas('unknown_top_', () => {
+    result = validateSubmission(def, submission);
+  });
+  expect(hasCalls).toBe(101);
+  expect(result?.ok).toBe(false);
+  if (result && !result.ok) {
+    expect(result.issues.length).toBe(100);
+    expect(result.truncated).toBe(true);
+  }
+});
+
+test('unknown meta keys stop scanning after the issue cap is reached', () => {
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'truncate-meta',
+    title: 'Truncate meta',
+    sections: [{ id: 'main', questions: [text('q')] }],
+  };
+  const meta: Record<string, unknown> = { outcome: 'complete' };
+  for (let index = 0; index < 400; index += 1) meta[`unknown_meta_${index}`] = 1;
+  const submission = {
+    schemaVersion: 1,
+    surveyId: 'truncate-meta',
+    definitionHash: 'sha256:abc',
+    answers: {},
+    hidden: {},
+    meta,
+  };
+  let result: ReturnType<typeof validateSubmission> | undefined;
+  const hasCalls = countSetHas('unknown_meta_', () => {
+    result = validateSubmission(def, submission);
+  });
+  expect(hasCalls).toBe(101);
+  expect(result?.ok).toBe(false);
+  if (result && !result.ok) {
+    expect(result.issues.length).toBe(100);
+    expect(result.truncated).toBe(true);
+  }
+});
+
+test('large multi answer with other enabled validates without a slow array scan', () => {
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'large-multi',
+    title: 'Large multi',
+    sections: [
+      {
+        id: 'main',
+        questions: [
+          {
+            id: 'm',
+            type: 'multi',
+            title: 'M',
+            other: true,
+            options: [
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'B' },
+            ],
+          },
+          { id: 'after', type: 'text', title: 'After', visibleIf: { q: 'm', answered: true } },
+        ],
+      },
+    ],
+  };
+  const submission = {
+    schemaVersion: 1,
+    surveyId: 'large-multi',
+    definitionHash: 'sha256:abc',
+    answers: { m: Array.from({ length: 2_000_000 }, () => 'a') },
+    hidden: {},
+    meta: { outcome: 'complete' },
+  };
+  const started = performance.now();
+  const result = validateSubmission(def, submission);
+  const elapsed = performance.now() - started;
+  expect(result.ok).toBe(false);
+  if (!result.ok) {
+    expect(result.issues.length).toBe(100);
+    expect(result.truncated).toBe(true);
+    expect(result.issues[0]?.code).toBe('submission/option-not-in-list');
+  }
+  expect(elapsed).toBeLessThan(250);
 });

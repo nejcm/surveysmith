@@ -15,7 +15,6 @@ import type {
   ToSubmissionOptions,
 } from './types';
 import {
-  arrayIncludes,
   declaredHidden,
   defaultIsEmpty,
   deleteKey,
@@ -169,7 +168,7 @@ function applyBaseAnswer(
 function selectsOther(question: Question, answers: Answers): boolean {
   const raw = ownProp(answers, question.id);
   if (question.type === 'single') return raw === 'other';
-  if (question.type === 'multi') return Array.isArray(raw) && arrayIncludes(raw, 'other');
+  if (question.type === 'multi') return Array.isArray(raw) && raw.includes('other');
   return false;
 }
 

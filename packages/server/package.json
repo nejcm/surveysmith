@@ -16,6 +16,12 @@
   "publishConfig": {
     "access": "public"
   },
+  "devDependencies": {
+    "@surveysmith/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@surveysmith/core": "0.0.0"
+  },
   "engines": {
     "node": ">=22"
   }

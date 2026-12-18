@@ -17,6 +17,7 @@ export type SizeResult = {
 const coreBudget = 10 * 1024;
 const coreAgentBudget = 10 * 1024;
 const domBudget = 20 * 1024;
+const serverBudget = 6 * 1024;
 
 export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry[] {
   return [
@@ -29,6 +30,12 @@ export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry
       name: 'dom',
       entry: join(rootDir, 'packages/dom/src/index.ts'),
       budgetBytes: domBudget,
+      external: ['@surveysmith/core', '@surveysmith/core/*'],
+    },
+    {
+      name: 'server',
+      entry: join(rootDir, 'packages/server/src/index.ts'),
+      budgetBytes: serverBudget,
       external: ['@surveysmith/core', '@surveysmith/core/*'],
     },
   ];
