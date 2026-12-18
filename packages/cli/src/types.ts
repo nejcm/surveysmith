@@ -13,4 +13,14 @@ export type Diagnostic = Issue & {
   column: number;
 };
 
+export type RunResult = {
+  code: number;
+  stdout: string;
+  stderr: string;
+};
+
+export type RunOptions = {
+  cwd?: string;
+};
+
 export const MAX_CONDITION_DEPTH = 32;

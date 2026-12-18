@@ -1,0 +1,96 @@
+{
+  "file": "fixtures/cli/lint/yaml-boolean.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/0/value",
+      "line": 12,
+      "column": 22,
+      "message": "Plain YAML scalar \"yes\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"yes\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/0/label",
+      "line": 12,
+      "column": 34,
+      "message": "Plain YAML scalar \"Yes\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"Yes\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/2/value",
+      "line": 14,
+      "column": 22,
+      "message": "Plain YAML scalar \"on\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"on\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/2/label",
+      "line": 14,
+      "column": 33,
+      "message": "Plain YAML scalar \"On\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"On\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/3/value",
+      "line": 15,
+      "column": 22,
+      "message": "Plain YAML scalar \"off\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"off\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/3/label",
+      "line": 15,
+      "column": 34,
+      "message": "Plain YAML scalar \"Off\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"Off\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/4/value",
+      "line": 16,
+      "column": 22,
+      "message": "Plain YAML scalar \"y\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"y\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/4/label",
+      "line": 16,
+      "column": 32,
+      "message": "Plain YAML scalar \"Y\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"Y\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/5/value",
+      "line": 17,
+      "column": 22,
+      "message": "Plain YAML scalar \"n\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"n\" so YAML 1.2 and 1.1 parsers agree"
+    },
+    {
+      "code": "lint/yaml-boolean-like",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/5/label",
+      "line": 17,
+      "column": 32,
+      "message": "Plain YAML scalar \"N\" is read as a boolean by YAML 1.1 parsers.",
+      "hint": "Quote \"N\" so YAML 1.2 and 1.1 parsers agree"
+    }
+  ]
+}

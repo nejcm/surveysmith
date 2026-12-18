@@ -1,6 +1,6 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 import { validateDefinition } from '@surveysmith/core/validate';
-import { loadSource, type SourceMap } from './loader';
+import { loadSource, type BooleanLikeScalar, type SourceMap } from './loader';
 import { validateStructure } from './structure';
 import type { Diagnostic, Issue } from './types';
 
@@ -8,6 +8,8 @@ export type ValidationOutcome = {
   ok: boolean;
   definition?: unknown;
   diagnostics: Diagnostic[];
+  sourceMap?: SourceMap;
+  booleanLikeScalars?: BooleanLikeScalar[];
 };
 
 function compareStrings(left: string, right: string): number {
@@ -63,5 +65,30 @@ export function validateSource(source: string): ValidationOutcome {
     ok: !diagnostics.some((diagnostic) => diagnostic.severity === 'error'),
     definition: loaded.value,
     diagnostics,
+    sourceMap: loaded.sourceMap,
+    booleanLikeScalars: loaded.booleanLikeScalars,
   };
+}
+
+export function validateSourceSafe(source: string): ValidationOutcome {
+  try {
+    return validateSource(source);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code: 'schema/parse-error',
+          severity: 'error',
+          path: '',
+          line: 1,
+          column: 1,
+          message: `Input is nested too deeply: ${message}`,
+          hint: 'Check YAML/JSON syntax and nesting depth',
+        },
+      ],
+    };
+  }
 }

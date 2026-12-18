@@ -1,0 +1,45 @@
+schemaVersion: 1
+id: csv-example
+title: 'CSV example'
+hidden:
+  - id: src
+    values: ['web', 'email']
+sections:
+  - id: main
+    title: 'Main'
+    questions:
+      - id: role
+        type: single
+        title: 'Role'
+        other: true
+        options:
+          - { value: 'dev', label: 'Developer' }
+          - { value: 'pm', label: 'Product manager' }
+      - id: tools
+        type: multi
+        title: 'Tools'
+        other: true
+        options:
+          - { value: 'a', label: 'Tool A' }
+          - { value: 'b', label: 'Tool B' }
+      - id: rating
+        type: agree
+        title: 'Agree?'
+        naOption:
+          label: 'N/A'
+      - id: checks
+        type: grid
+        title: 'Checks'
+        mode: single
+        rows:
+          - { value: 'r1', label: 'Row one' }
+          - { value: 'r2', label: 'Row two' }
+        columns:
+          - { value: 'yes', label: 'Yes' }
+          - { value: 'no', label: 'No' }
+      - id: note
+        type: longtext
+        title: 'Note'
+      - id: explain
+        type: info
+        title: 'Info'

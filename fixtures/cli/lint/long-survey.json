@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/cli/lint/long-survey.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "lint/estimated-completion-time",
+      "severity": "warning",
+      "path": "",
+      "line": 1,
+      "column": 1,
+      "message": "Estimated completion time is 960 seconds across 16 questions (over the 900 second guideline).",
+      "hint": "Consider splitting or shortening the survey"
+    }
+  ]
+}

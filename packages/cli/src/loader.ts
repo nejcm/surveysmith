@@ -11,10 +11,16 @@ export type SourceMap = {
   duplicateContext(pos: number): { path: string; key?: string };
 };
 
+export type BooleanLikeScalar = {
+  path: string;
+  value: string;
+};
+
 export type LoadedSource = {
   ok: true;
   value: unknown;
   sourceMap: SourceMap;
+  booleanLikeScalars: BooleanLikeScalar[];
 };
 
 export type LoadFailure = {
@@ -129,6 +135,53 @@ function buildSourceMap(contents: ParsedNode | null | undefined, lineCounter: Li
   };
 
   return { positionFor, duplicateContext };
+}
+
+const YAML_1_1_BOOLEAN = /^(?:yes|no|on|off|y|n)$/i;
+
+function collectBooleanLikeScalars(contents: ParsedNode | null | undefined): BooleanLikeScalar[] {
+  const found: BooleanLikeScalar[] = [];
+  const stack: { node: unknown; path: string }[] = [];
+  if (contents !== null && contents !== undefined) stack.push({ node: contents, path: '' });
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current) break;
+    const { node, path } = current;
+    if (!node || typeof node !== 'object') continue;
+    if (isAlias(node)) continue;
+    if (isScalar(node)) {
+      const scalar = node as { type?: string; tag?: string; value?: unknown };
+      if (
+        scalar.type === 'PLAIN' &&
+        scalar.tag === undefined &&
+        typeof scalar.value === 'string' &&
+        YAML_1_1_BOOLEAN.test(scalar.value)
+      ) {
+        found.push({ path, value: scalar.value });
+      }
+      continue;
+    }
+    if (isMap(node)) {
+      const items = (node as { items: Pair<unknown, unknown>[] }).items;
+      for (let index = items.length - 1; index >= 0; index -= 1) {
+        const pair = items[index];
+        if (!pair) continue;
+        const value = pair.value;
+        if (value !== null && value !== undefined) {
+          stack.push({ node: value, path: joinPointer(path, keyString(pair.key)) });
+        }
+      }
+    } else if (isSeq(node)) {
+      const items = (node as { items: unknown[] }).items;
+      for (let index = items.length - 1; index >= 0; index -= 1) {
+        const item = items[index];
+        if (item !== null && item !== undefined) {
+          stack.push({ node: item, path: joinPointer(path, String(index)) });
+        }
+      }
+    }
+  }
+  return found;
 }
 
 function parseErrorDiagnostic(message: string, position: SourcePosition): Diagnostic {
@@ -248,5 +301,10 @@ export function loadSource(source: string): LoadResult {
     return { ok: false, diagnostics: [parseErrorDiagnostic(cleanParserMessage(message), { line: 1, column: 1 })] };
   }
 
-  return { ok: true, value, sourceMap };
+  return {
+    ok: true,
+    value,
+    sourceMap,
+    booleanLikeScalars: collectBooleanLikeScalars(doc.contents),
+  };
 }

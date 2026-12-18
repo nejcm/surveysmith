@@ -1,21 +1,17 @@
 import { hashDefinition, type SurveyDefinition } from '@surveysmith/core';
-import { randomBytes } from 'node:crypto';
-import { readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { MAX_INPUT_BYTES, sizeLimitDiagnostic } from './loader';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { sameExistingFile, writeFileAtomic } from './atomic';
+import { runExport } from './export-command';
+import { errorMessage, formatDiagnostic, jsonOutput, usageError } from './format';
+import { helpText } from './help';
+import { runLint } from './lint-command';
 import { stableJson } from './normalize';
-import type { Diagnostic } from './types';
-import { validateSource, type ValidationOutcome } from './validate-file';
+import { readSourceFile } from './source-file';
+import type { RunOptions, RunResult } from './types';
+import { validateSourceSafe, type ValidationOutcome } from './validate-file';
 
-export type RunResult = {
-  code: number;
-  stdout: string;
-  stderr: string;
-};
-
-export type RunOptions = {
-  cwd?: string;
-};
+export type { RunOptions, RunResult } from './types';
 
 type ValidateArgs = {
   file: string;
@@ -33,52 +29,6 @@ function packageVersion(): string {
   } catch {
     return '0.0.0';
   }
-}
-
-function helpText(): string {
-  return [
-    'Usage: surveysmith validate <file> [--json] [--out <file>]',
-    '       surveysmith --help',
-    '       surveysmith --version',
-    '',
-    'Commands:',
-    '  validate <file>   Validate a survey YAML or JSON definition',
-    '',
-    'Options:',
-    '  --json            Print diagnostics as JSON',
-    '  --out <file>      Write normalized JSON and print the definition hash',
-    '  --help            Show this help',
-    '  --version         Show the version',
-    '',
-  ].join('\n');
-}
-
-function sanitizeText(value: string): string {
-  let sanitized = '';
-  for (const character of value) {
-    const code = character.codePointAt(0) ?? 0;
-    if (code === 0x0a) sanitized += '\\n';
-    else if (code === 0x0d) sanitized += '\\r';
-    else if (code === 0x09) sanitized += '\\t';
-    else if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
-      sanitized +=
-        code <= 0xff ? `\\x${code.toString(16).padStart(2, '0')}` : `\\u${code.toString(16).padStart(4, '0')}`;
-    } else {
-      sanitized += character;
-    }
-  }
-  return sanitized;
-}
-
-function jsonOutput(value: unknown): string {
-  return JSON.stringify(value, null, 2).replace(
-    /[\u007f-\u009f]/g,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
-}
-
-function usageError(message: string): RunResult {
-  return { code: 2, stdout: '', stderr: `surveysmith: ${sanitizeText(message)}\n` };
 }
 
 function parseValidateArgs(args: string[]): ValidateArgs | string {
@@ -115,96 +65,18 @@ function parseValidateArgs(args: string[]): ValidateArgs | string {
   return { file, json, out, help: false };
 }
 
-function formatDiagnostic(file: string, diagnostic: Diagnostic): string {
-  const head = `${sanitizeText(file)}:${diagnostic.line}:${diagnostic.column} ${diagnostic.severity} ${sanitizeText(diagnostic.code)} ${sanitizeText(diagnostic.message)}`;
-  return diagnostic.hint === undefined ? head : `${head}\n  hint: ${sanitizeText(diagnostic.hint)}`;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function sameExistingFile(leftPath: string, rightPath: string): boolean {
-  let same = false;
-  try {
-    const leftStats = statSync(leftPath);
-    const rightStats = statSync(rightPath);
-    same = leftStats.dev === rightStats.dev && leftStats.ino === rightStats.ino;
-  } catch {
-    same = false;
-  }
-  return same;
-}
-
-function validateInput(source: string): ValidationOutcome {
-  try {
-    return validateSource(source);
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    return {
-      ok: false,
-      diagnostics: [
-        {
-          code: 'schema/parse-error',
-          severity: 'error',
-          path: '',
-          line: 1,
-          column: 1,
-          message: `Input is nested too deeply: ${errorMessage(error)}`,
-          hint: 'Check YAML/JSON syntax and nesting depth',
-        },
-      ],
-    };
-  }
-}
-
 async function runValidate(args: string[], cwd: string): Promise<RunResult> {
   const parsed = parseValidateArgs(args);
   if (typeof parsed === 'string') return usageError(parsed);
   if (parsed.help) return { code: 0, stdout: helpText(), stderr: '' };
 
   const fullPath = resolve(cwd, parsed.file);
-  let size: number;
-  try {
-    const stats = statSync(fullPath);
-    if (!stats.isFile()) return usageError(`cannot read file "${parsed.file}": not a file`);
-    size = stats.size;
-  } catch (error) {
-    return usageError(`cannot read file "${parsed.file}": ${errorMessage(error)}`);
+  const read = readSourceFile(parsed.file, fullPath);
+  if (!read.ok) {
+    if (read.kind === 'usage') return usageError(read.message);
+    return finishValidate(parsed, { ok: false, diagnostics: [read.diagnostic] }, cwd);
   }
-
-  let outcome: ValidationOutcome;
-  if (size > MAX_INPUT_BYTES) {
-    outcome = { ok: false, diagnostics: [sizeLimitDiagnostic(size)] };
-  } else {
-    let bytes: Uint8Array;
-    try {
-      bytes = readFileSync(fullPath);
-    } catch (error) {
-      return usageError(`cannot read file "${parsed.file}": ${errorMessage(error)}`);
-    }
-    let source: string;
-    try {
-      source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      outcome = {
-        ok: false,
-        diagnostics: [
-          {
-            code: 'schema/parse-error',
-            severity: 'error',
-            path: '',
-            line: 1,
-            column: 1,
-            message: 'File is not valid UTF-8.',
-            hint: 'Save the survey as UTF-8 encoded YAML or JSON',
-          },
-        ],
-      };
-      return finishValidate(parsed, outcome, cwd);
-    }
-    outcome = validateInput(source);
-  }
+  const outcome = validateSourceSafe(read.source);
   return finishValidate(parsed, outcome, cwd);
 }
 
@@ -220,23 +92,7 @@ async function finishValidate(parsed: ValidateArgs, outcome: ValidationOutcome, 
       const definition = outcome.definition as SurveyDefinition;
       const content = stableJson(definition);
       hash = await hashDefinition(definition);
-      const tempPath = join(dirname(outputPath), `.surveysmith-${process.pid}-${randomBytes(6).toString('hex')}.tmp`);
-      let tempCreated = false;
-      try {
-        writeFileSync(tempPath, content, { encoding: 'utf8', flag: 'wx' });
-        tempCreated = true;
-        renameSync(tempPath, outputPath);
-        tempCreated = false;
-      } catch (error) {
-        if (tempCreated) {
-          try {
-            unlinkSync(tempPath);
-          } catch (cleanupError) {
-            void cleanupError;
-          }
-        }
-        throw error;
-      }
+      writeFileAtomic(outputPath, content);
     } catch (error) {
       return usageError(`cannot write "${parsed.out}": ${errorMessage(error)}`);
     }
@@ -269,6 +125,8 @@ export async function runCli(args: string[], options: RunOptions = {}): Promise<
     return { code: 0, stdout: `surveysmith ${packageVersion()}\n`, stderr: '' };
   }
   if (command === 'validate') return runValidate(rest, cwd);
+  if (command === 'lint') return runLint(rest, cwd);
+  if (command === 'export') return runExport(rest, cwd);
   if (command === undefined) return usageError('missing command');
   return usageError(`unknown command "${command}"; run "surveysmith --help" for usage`);
 }

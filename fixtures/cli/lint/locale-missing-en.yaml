@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: locale-missing-en
+title:
+  de: 'Ohne Englisch'
+description:
+  en: 'English present'
+  de: 'Deutsch'
+sections:
+  - id: main
+    title: { de: 'Hauptteil' }
+    questions:
+      - id: pick
+        type: single
+        title: 'Pick'
+        options:
+          - { value: one, label: { fr: 'Un' } }
+          - { value: two, label: { en: 'Two', de: 'Zwei' } }

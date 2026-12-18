@@ -1,0 +1,33 @@
+{
+  "file": "fixtures/cli/lint/locale-missing-en.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "lint/locale-missing-en",
+      "severity": "warning",
+      "path": "/title",
+      "line": 4,
+      "column": 3,
+      "message": "Locale map has no \"en\" entry.",
+      "hint": "Add an \"en\" entry; v1 UI is English"
+    },
+    {
+      "code": "lint/locale-missing-en",
+      "severity": "warning",
+      "path": "/sections/0/title",
+      "line": 10,
+      "column": 12,
+      "message": "Locale map has no \"en\" entry.",
+      "hint": "Add an \"en\" entry; v1 UI is English"
+    },
+    {
+      "code": "lint/locale-missing-en",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options/0/label",
+      "line": 16,
+      "column": 34,
+      "message": "Locale map has no \"en\" entry.",
+      "hint": "Add an \"en\" entry; v1 UI is English"
+    }
+  ]
+}

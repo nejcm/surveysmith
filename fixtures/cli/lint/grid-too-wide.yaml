@@ -1,0 +1,20 @@
+schemaVersion: 1
+id: grid-too-wide
+title: 'Grid too wide'
+sections:
+  - id: main
+    title: 'Main'
+    questions:
+      - id: wide
+        type: grid
+        title: 'Wide grid'
+        mode: single
+        rows:
+          - { value: r1, label: 'R1' }
+        columns:
+          - { value: c1, label: 'C1' }
+          - { value: c2, label: 'C2' }
+          - { value: c3, label: 'C3' }
+          - { value: c4, label: 'C4' }
+          - { value: c5, label: 'C5' }
+          - { value: c6, label: 'C6' }

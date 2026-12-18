@@ -1,0 +1,55 @@
+schemaVersion: 1
+id: long-survey
+title: 'Long survey'
+sections:
+  - id: main
+    title: 'Main'
+    questions:
+      - id: q1
+        type: longtext
+        title: 'Question 1'
+      - id: q2
+        type: longtext
+        title: 'Question 2'
+      - id: q3
+        type: longtext
+        title: 'Question 3'
+      - id: q4
+        type: longtext
+        title: 'Question 4'
+      - id: q5
+        type: longtext
+        title: 'Question 5'
+      - id: q6
+        type: longtext
+        title: 'Question 6'
+      - id: q7
+        type: longtext
+        title: 'Question 7'
+      - id: q8
+        type: longtext
+        title: 'Question 8'
+      - id: q9
+        type: longtext
+        title: 'Question 9'
+      - id: q10
+        type: longtext
+        title: 'Question 10'
+      - id: q11
+        type: longtext
+        title: 'Question 11'
+      - id: q12
+        type: longtext
+        title: 'Question 12'
+      - id: q13
+        type: longtext
+        title: 'Question 13'
+      - id: q14
+        type: longtext
+        title: 'Question 14'
+      - id: q15
+        type: longtext
+        title: 'Question 15'
+      - id: q16
+        type: longtext
+        title: 'Question 16'

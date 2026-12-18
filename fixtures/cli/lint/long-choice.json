@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/cli/lint/long-choice.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "lint/long-choice-not-dropdown",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/options",
+      "line": 12,
+      "column": 11,
+      "message": "Question \"pick\" has 13 options; more than 12 is hard to scan.",
+      "hint": "Use \"dropdown\" or split the question"
+    }
+  ]
+}

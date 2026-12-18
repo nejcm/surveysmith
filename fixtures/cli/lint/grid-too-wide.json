@@ -1,0 +1,15 @@
+{
+  "file": "fixtures/cli/lint/grid-too-wide.yaml",
+  "ok": true,
+  "issues": [
+    {
+      "code": "lint/grid-too-wide",
+      "severity": "warning",
+      "path": "/sections/0/questions/0/columns",
+      "line": 15,
+      "column": 11,
+      "message": "Grid \"wide\" has 6 columns; more than 5 stacks poorly on narrow screens.",
+      "hint": "Consider a different layout or split the grid; wide grids stack on narrow screens"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+response_id,submitted_at,duration_seconds,survey_id,definition_hash,outcome,prefilled,client,role,role.other,tools.a,tools.b,tools.other,rating,checks.r1,checks.r2,note,hidden.src
+r1,2026-12-18T10:00:00.000Z,42,csv-example,sha256:950b018da1bdadce315ce2aefa4f2bae8ed29bf491608c98c19fddcef5422ba5,complete,"{""role"":""dev""}","{""screen"":12}",other,Designer,1,0,Script,na,yes,no,"Line one, with comma",web
+r2,2026-12-18T10:05:00.000Z,8,csv-example,sha256:950b018da1bdadce315ce2aefa4f2bae8ed29bf491608c98c19fddcef5422ba5,screen-out,{},{},pm,,0,0,,4,no,,,email
