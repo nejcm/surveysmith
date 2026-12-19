@@ -67,7 +67,10 @@ describe('buildRespondentPrompt', () => {
   test('matches the committed snapshot deterministically with no timestamps', () => {
     const prompt = buildRespondentPrompt(sampleDef, { url: SNAPSHOT_URL });
     const expected = readFileSync(join(import.meta.dir, '__snapshots__/respondent-prompt.txt'), 'utf8');
-    expect(prompt).toBe(expected);
+    expect(
+      prompt,
+      'after an intended change run `bun packages/cli/dist/cli.js prompt examples/sample-survey/survey.yaml --url https://survey.example/ > packages/core/test/__snapshots__/respondent-prompt.txt`',
+    ).toBe(expected);
     expect(buildRespondentPrompt(sampleDef, { url: SNAPSHOT_URL })).toBe(prompt);
     expect(prompt).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:/);
   });

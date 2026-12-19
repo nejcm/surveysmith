@@ -7,12 +7,18 @@ import type { SurveyDefinition } from '../../core/src/types.generated';
 const rootDir = join(import.meta.dir, '../../..');
 const demoDir = join(import.meta.dir, '../demo');
 
-test('demo survey JSON matches the sample survey golden hash', async () => {
-  const demo = JSON.parse(readFileSync(join(demoDir, 'survey.json'), 'utf8')) as SurveyDefinition;
-  const golden = JSON.parse(readFileSync(join(rootDir, 'fixtures/hashes.json'), 'utf8')) as Record<string, string>;
-  expect(demo.id).toBe('sample-survey');
-  expect(await hashDefinition(demo)).toBe(golden['examples/sample-survey/survey.yaml']!);
-});
+test.each(['examples/sample-survey/survey.json', 'packages/dom/demo/survey.json', 'packages/react/demo/survey.json'])(
+  '%s matches the sample survey golden hash',
+  async (copy) => {
+    const definition = JSON.parse(readFileSync(join(rootDir, copy), 'utf8')) as SurveyDefinition;
+    const golden = JSON.parse(readFileSync(join(rootDir, 'fixtures/hashes.json'), 'utf8')) as Record<string, string>;
+    expect(definition.id).toBe('sample-survey');
+    expect(
+      await hashDefinition(definition),
+      `${copy} is out of sync with examples/sample-survey/survey.yaml; see "Editing the sample survey" in docs/authoring.md`,
+    ).toBe(golden['examples/sample-survey/survey.yaml']!);
+  },
+);
 
 test('demo page loads the built DOM bundle, stylesheet and core import map', () => {
   const html = readFileSync(join(demoDir, 'index.html'), 'utf8');

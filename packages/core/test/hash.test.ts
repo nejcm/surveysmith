@@ -87,7 +87,10 @@ describe('hashDefinition', () => {
 
     for (const relativePath of fixturePaths) {
       const definition = loadFile(join(rootDir, relativePath)) as SurveyDefinition;
-      expect(await hashDefinition(definition)).toBe(golden[relativePath]!);
+      expect(
+        await hashDefinition(definition),
+        `${relativePath} hash changed; after an intended edit copy the hash printed by \`surveysmith validate --out\` into fixtures/hashes.json`,
+      ).toBe(golden[relativePath]!);
     }
   });
 });
