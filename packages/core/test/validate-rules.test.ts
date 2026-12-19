@@ -20,6 +20,10 @@ function conditionIssues(target: Question, condition: Condition, hidden?: Survey
   return validateDefinition(def).filter((issue) => issue.path.startsWith('/sections/0/questions/1/visibleIf'));
 }
 
+function hint(target: Question, condition: Condition, hidden?: SurveyDefinition['hidden']): (string | undefined)[] {
+  return conditionIssues(target, condition, hidden).map((issue) => issue.hint);
+}
+
 function summary(issues: Issue[]): [string, string][] {
   return issues.map((issue) => [issue.code, issue.path]);
 }
@@ -458,5 +462,28 @@ describe('validateDefinition literal and operator rules', () => {
       ],
     };
     expect(validateDefinition(dagDef)).toEqual([]);
+  });
+
+  test('unknown literal hints list the allowed values', () => {
+    const options = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ];
+    const ranking: Question = { id: 'target', type: 'ranking', title: 'Ranking', options };
+    const plainSingle: Question = { id: 'target', type: 'single', title: 'Single', options };
+    expect(hint(single, { q: 'target', eq: 'z' })).toEqual(['Use one of: a, b, other']);
+    expect(hint(multi, { q: 'target', in: ['z'] })).toEqual(['Use one of: a, b, other']);
+    expect(hint(plainSingle, { q: 'target', eq: 'z' })).toEqual(['Use one of: a, b']);
+    expect(hint(ranking, { q: 'target', eq: 'z' })).toEqual(['Use one of: a, b']);
+    expect(hint(grid, { q: 'target.r1', eq: 'z' })).toEqual(['Use one of: c1']);
+    expect(hint(single, { q: 'hidden.src', eq: 'z' }, [{ id: 'src', values: ['x', 'y'] }])).toEqual([
+      'Use a declared value for "hidden.src": x, y',
+    ]);
+    expect(hint(single, { q: 'hidden.src', eq: '' }, [{ id: 'src' }])).toEqual([
+      'Use a declared value for "hidden.src"',
+    ]);
+    expect(hint({ id: 'target', type: 'number', title: 'Number' }, { q: 'target', eq: 'z' })).toEqual([
+      `Use a value from "target"'s options/scale or the right literal type`,
+    ]);
   });
 });

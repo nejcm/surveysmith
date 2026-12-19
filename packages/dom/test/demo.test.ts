@@ -15,7 +15,7 @@ test.each(['examples/sample-survey/survey.json', 'packages/dom/demo/survey.json'
     expect(definition.id).toBe('sample-survey');
     expect(
       await hashDefinition(definition),
-      `${copy} is out of sync with examples/sample-survey/survey.yaml; see "Editing the sample survey" in docs/authoring.md`,
+      `${copy} is out of sync with examples/sample-survey/survey.yaml; refresh all copies with: bun run build && bun run --cwd examples/sample-survey build:survey && cp examples/sample-survey/survey.json packages/dom/demo/survey.json && cp examples/sample-survey/survey.json packages/react/demo/survey.json (then update fixtures/hashes.json, see "Editing the sample survey" in docs/authoring.md)`,
     ).toBe(golden['examples/sample-survey/survey.yaml']!);
   },
 );

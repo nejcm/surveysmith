@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { canonicalJson, hashDefinition } from '../packages/core/src/hash';
 import { helpText } from '../packages/cli/src/help';
 
@@ -97,6 +97,34 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
     const file = url.pathname.slice('/surveysmith/'.length);
     expect(await Bun.file(join(root, file)).exists(), link).toBe(true);
     if (url.hash) expect(pages.get(file)?.has(decodeURIComponent(url.hash.slice(1))), link).toBe(true);
+  }
+});
+
+const slug = (heading: string) =>
+  heading
+    .trim()
+    .toLowerCase()
+    .replace(/[^\w\- ]/g, '')
+    .replaceAll(' ', '-');
+const anchors = (path: string) =>
+  new Set([...readFileSync(path, 'utf8').matchAll(/^#{1,6} (.+)$/gm)].map(([, heading]) => slug(heading!)));
+
+test('repository markdown links resolve to files and headings', () => {
+  const sources = [
+    'AGENTS.md',
+    'README.md',
+    'examples/sample-survey/README.md',
+    ...new Bun.Glob('docs/*.md').scanSync('.'),
+  ];
+  for (const source of sources) {
+    for (const [, target = '', fragment] of readFileSync(source, 'utf8').matchAll(/\]\(([^)#\s]*)(?:#([^)\s]+))?\)/g)) {
+      if (target.includes('://') || target.startsWith('mailto:')) continue;
+      const path = target ? join(dirname(source), target) : source;
+      expect(existsSync(path), `${source} → ${target}`).toBe(true);
+      if (fragment && path.endsWith('.md')) {
+        expect(anchors(path).has(fragment), `${source} → ${target}#${fragment}`).toBe(true);
+      }
+    }
   }
 });
 
