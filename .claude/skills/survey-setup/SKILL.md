@@ -10,7 +10,7 @@ Recipe and route map. Links are relative to the surveysmith repository; outside 
 ## Install
 
 - After npm publication: `npm install @surveysmith/core @surveysmith/dom`, or `@surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/server` for the endpoint and `@surveysmith/cli` as a dev dependency.
-- Until then: clone the repository, run `bun install --frozen-lockfile` and `bun run build`, and run the CLI as `bun <checkout>/packages/cli/dist/cli.js`. Installing package folders by path fails because peers resolve from npm. See [From a checkout](../../../README.md#from-a-checkout).
+- Until then: clone the repository, run `bun install --frozen-lockfile` and `bun run build`, and run the CLI as `bun <checkout>/packages/cli/dist/cli.js`. `bun add <checkout>/packages/dom` fails because the `@surveysmith/core` peer resolves from npm. See [From a checkout](../../../README.md#from-a-checkout).
 
 ## Fastest path
 
@@ -48,7 +48,7 @@ export function mountSurvey(target: HTMLElement) {
 }
 ```
 
-- Throwing keeps the respondent on the page so they can retry. Hashing needs Web Crypto: HTTPS or localhost.
+- Throwing shows an error alert with a Try again button; the thrown message is not shown. Hashing needs Web Crypto: HTTPS or localhost.
 - Server: [site/server.md](../../../site/server.md) has the handler; [docs/server.md](../../../docs/server.md) has status codes, guards and a Cloudflare Workers example. Use the same definition and `types` on both sides. HTTP 409 means the definition changed: reload.
 
 ## Customize
