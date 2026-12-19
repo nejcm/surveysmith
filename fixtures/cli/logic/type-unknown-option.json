@@ -9,7 +9,7 @@
       "line": 17,
       "column": 33,
       "message": "Literal is not an allowed value for \"q1\".",
-      "hint": "Use a value from \"q1\"'s options/scale or the right literal type"
+      "hint": "Use one of: a, b"
     }
   ]
 }

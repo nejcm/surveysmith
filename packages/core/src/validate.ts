@@ -336,12 +336,18 @@ export function validateDefinition(def: SurveyDefinition): Issue[] {
 
     if (!incompatible && operator !== 'answered') {
       const code = literalIssueCode(target);
+      const allowed = literalValueSet(target);
+      const allowedList = allowed?.size
+        ? `: ${[...allowed, ...(target.kind === 'question' && 'other' in target.question && target.question.other === true ? ['other'] : [])].join(', ')}`
+        : '';
       const literalHint =
         code === CODE.typeUnknownHiddenValue && target.kind === 'hidden'
-          ? `Use a declared value for "hidden.${target.id}"`
-          : `Use a value from "${leaf.q}"'s options/scale or the right literal type`;
+          ? `Use a declared value for "hidden.${target.id}"${allowedList}`
+          : allowedList
+            ? `Use one of${allowedList}`
+            : `Use a value from "${leaf.q}"'s options/scale or the right literal type`;
       const message = `Literal is not an allowed value for "${leaf.q}".`;
-      const valueSet = LIST_OPERATORS.has(operator) ? literalValueSet(target) : undefined;
+      const valueSet = LIST_OPERATORS.has(operator) ? allowed : undefined;
       if (LIST_OPERATORS.has(operator)) {
         if (!Array.isArray(literal)) {
           add(code, operatorPath, message, literalHint);

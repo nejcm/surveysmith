@@ -9,7 +9,7 @@
       "line": 13,
       "column": 41,
       "message": "Literal is not an allowed value for \"hidden.src\".",
-      "hint": "Use a declared value for \"hidden.src\""
+      "hint": "Use a declared value for \"hidden.src\": a, b"
     }
   ]
 }
