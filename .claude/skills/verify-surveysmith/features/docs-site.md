@@ -4,10 +4,10 @@
 
 ## Sub-features
 
-- `site-build` writes `build/site/` with every page, the schema and `llms.txt`.
+- `site-build` writes `build/site/` with every page, the schema, `llms.txt` and the logo from `assets/surveysmith.png` as `logo.png`.
 - `site-links` resolves every relative link and fragment, checked by the docs test.
 - `site-examples` compiles and runs every fenced example, checked by the docs test.
-- `site-browser` loads every page under the project path with no errors, failed requests, axe violations or horizontal scroll.
+- `site-browser` loads every page under the project path with no errors, failed requests, axe violations in light or dark mode, or horizontal scroll.
 
 ## How to get to it (user POV)
 

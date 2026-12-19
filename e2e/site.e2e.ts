@@ -88,6 +88,9 @@ test('static docs under a project path', async ({ page, request }, info) => {
     }
     await checkA11y(page, file);
     await expectNoHorizontalScroll(page, file);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await checkA11y(page, file + ' dark');
+    await page.emulateMedia({ colorScheme: 'light' });
   }
   for (const link of links) {
     const url = new URL(link);

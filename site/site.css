@@ -1,115 +1,201 @@
-:root {
-  color-scheme: light;
-  font:
-    105%/1.65 system-ui,
-    sans-serif;
-  color: #19352e;
-  background: #fcfcf7;
-  overflow-wrap: anywhere;
-}
-body {
-  max-width: 68rem;
-  margin: auto;
-  padding: 0 clamp(1rem, 4vw, 3rem) 4rem;
-}
-header {
-  padding: 1.4rem 0;
-  border-bottom: 1px solid #baccc4;
-}
-header a {
-  font-weight: 800;
-  font-size: 1.3rem;
-  text-decoration: none;
-}
-header span {
-  color: #53665f;
-  margin-left: 1rem;
-}
-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-block: 1rem;
-  align-self: start;
-}
-nav a {
-  padding: 0.35rem 0.65rem;
-  text-decoration: none;
-  border-radius: 0.35rem;
-}
-nav [aria-current],
-a:hover {
-  background: #d7f4e4;
-  color: #0c4f40;
-}
-nav [aria-current] {
-  font-weight: 700;
-}
-a {
-  color: #00634e;
-  text-underline-offset: 0.2em;
-}
-main {
-  max-width: 43rem;
-  min-width: 0;
-}
-main > h1 {
-  font:
-    700 clamp(2rem, 5vw, 3.5rem)/1.1 Georgia,
-    serif;
-  letter-spacing: -0.03em;
-}
-main > h2 {
-  margin-top: 2rem;
-  line-height: 1.25;
-}
-main > h1 + p {
-  font-size: 1.14rem;
-}
-li {
-  margin-block: 0.6rem;
-}
-code {
-  font-size: 0.92em;
-  background: #e8efe9;
-  border-radius: 0.25rem;
-  padding: 0.1em 0.2em;
-}
-pre {
-  white-space: pre-wrap;
-  background: #123730;
-  color: #f1fff6;
-  padding: 1rem;
-  border-radius: 0.6rem;
-  line-height: 1.5;
-}
-pre code {
-  background: none;
-  padding: 0;
-}
-#demo,
-#dom,
-#react {
-  border: 1px solid #baccc4;
-  border-radius: 0.75rem;
-  overflow: clip;
-}
-output:not(:empty) {
-  display: block;
-  padding: 0.5rem;
-  font-weight: 600;
-}
-@media (min-width: 48rem) {
+@layer site {
+  :root {
+    --navy: #09143f;
+    --royal: #133bb3;
+    --ice: #cbe7ff;
+    --bg: #f6f9ff;
+    --text: #0b1c58;
+    --muted: #43507a;
+    --link: #1747c8;
+    --soft: #e4edff;
+    --line: #c9d6f2;
+    --pre: #09143f;
+    --pre-text: #e6f3ff;
+    --on-link: #ffffff;
+    color-scheme: light dark;
+    font:
+      105%/1.65 system-ui,
+      sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #070f2e;
+      --text: #e6efff;
+      --muted: #a9bce8;
+      --link: #96ceff;
+      --soft: #13235f;
+      --line: #24357a;
+      --pre: #0d1a4a;
+      --on-link: #070f2e;
+    }
+  }
   body {
-    display: grid;
-    grid-template-columns: 13rem minmax(0, 1fr);
-    column-gap: 3rem;
+    max-width: 68rem;
+    margin: auto;
+    padding: 1rem clamp(1rem, 4vw, 3rem) 4rem;
   }
-  header {
-    grid-column: 1/-1;
+  :focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
   }
-  nav {
-    flex-direction: column;
-    margin-top: 2rem;
+  .skip {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--link);
+    color: var(--on-link);
+  }
+  .skip:focus {
+    top: 1rem;
+  }
+  body > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 1.25rem;
+    background: linear-gradient(160deg, var(--navy), var(--royal));
+    color: #fff;
+  }
+  body > header a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: inherit;
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+  body > header :focus-visible {
+    outline-color: var(--ice);
+  }
+  body > header span {
+    padding: 0.1rem 0.6rem;
+    border: 1px solid var(--ice);
+    border-radius: 999px;
+    color: var(--ice);
+    font-size: 0.85rem;
+  }
+  body > nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-block: 1rem;
+    align-self: start;
+  }
+  body > nav a {
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.75rem;
+    color: var(--text);
+    text-decoration: none;
+  }
+  body > nav a:hover {
+    background: var(--soft);
+  }
+  body > nav [aria-current] {
+    background: var(--link);
+    color: var(--on-link);
+    font-weight: 700;
+  }
+  a {
+    color: var(--link);
+    text-underline-offset: 0.2em;
+  }
+  main {
+    max-width: 43rem;
+    min-width: 0;
+  }
+  main > h1 {
+    margin-block: 1.5rem 1rem;
+    font-size: clamp(2rem, 5vw, 3.25rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+  }
+  main > h1::after {
+    content: '';
+    display: block;
+    width: 3.5rem;
+    height: 0.3rem;
+    margin-top: 0.75rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--royal), var(--link), var(--ice));
+  }
+  main > h2 {
+    margin-top: 2.25rem;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+  main > h1 + p {
+    color: var(--muted);
+    font-size: 1.14rem;
+  }
+  li {
+    margin-block: 0.6rem;
+  }
+  code {
+    font-size: 0.92em;
+    background: var(--soft);
+    border-radius: 0.35rem;
+    padding: 0.1em 0.3em;
+  }
+  pre {
+    white-space: pre-wrap;
+    background: var(--pre);
+    color: var(--pre-text);
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+  }
+  .home main > h1 + p + p a {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--link);
+    border-radius: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .home main > h1 + p + p a:first-child {
+    background: var(--link);
+    color: var(--on-link);
+  }
+  #demo,
+  #dom,
+  #react {
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    overflow: clip;
+    box-shadow: 0 0.5rem 1.5rem -1rem var(--royal);
+  }
+  output:not(:empty) {
+    display: block;
+    padding: 0.5rem;
+    font-weight: 600;
+  }
+  @media (min-width: 48rem) {
+    body {
+      display: grid;
+      grid-template-columns: 13rem minmax(0, 1fr);
+      column-gap: 3rem;
+    }
+    body > header {
+      grid-column: 1/-1;
+    }
+    body > nav {
+      flex-direction: column;
+      margin-top: 2rem;
+    }
   }
 }

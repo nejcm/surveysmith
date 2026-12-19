@@ -18,6 +18,7 @@ await rm(out, { force: true, recursive: true });
 await mkdir(join(out, 'schema'), { recursive: true });
 await copyFile('schema/v1.json', join(out, 'schema/v1.json'));
 await copyFile('packages/dom/dist/styles.css', join(out, 'styles.css'));
+await copyFile('assets/surveysmith.png', join(out, 'logo.png'));
 for (const file of ['site.css', 'survey.json', 'custom.tsx', 'demo.ts']) {
   await copyFile(join('site', file), join(out, file));
 }
@@ -59,14 +60,15 @@ for (const [name, title] of Object.entries(pages)) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · surveysmith</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="logo.png">
 <link rel="stylesheet" href="site.css">
 ${script ? `<link rel="stylesheet" href="styles.css"><script type="module" src="${script}.js"></script>` : ''}
 </head>
-<body>
-<header><a href="index.html">surveysmith</a><span>Docs / v1</span></header>
+<body${name === 'index' ? ' class="home"' : ''}>
+<a class="skip" href="#main">Skip to content</a>
+<header><a href="index.html"><img src="logo.png" alt="" width="40" height="40">surveysmith</a><span>Docs / v1</span></header>
 <nav aria-label="Documentation">${nav}</nav>
-<main>${body}</main>
+<main id="main">${body}</main>
 </body>
 </html>\n`,
   );

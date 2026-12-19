@@ -66,6 +66,7 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
   const schema = readFileSync(join(root, 'schema/v1.json'), 'utf8');
   expect(schema).toBe(readFileSync('schema/v1.json', 'utf8'));
   expect(JSON.parse(schema).$id).toBe('https://nejcm.github.io/surveysmith/schema/v1.json');
+  expect(readFileSync(join(root, 'logo.png'))).toEqual(readFileSync('assets/surveysmith.png'));
   const pages = new Map<string, Set<string>>();
   const links = new Set<string>();
   const base = 'https://nejcm.github.io/surveysmith/';
@@ -77,6 +78,7 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
       ids.add(id!);
     }
     pages.set(file, ids);
+    expect(html, file).toContain('<link rel="icon" href="logo.png">');
     for (const [, href] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) links.add(new URL(href!, base + file).href);
   }
   for (const [, href] of readFileSync(join(root, 'llms.txt'), 'utf8').matchAll(/\]\(([^)]+)\)/g))
