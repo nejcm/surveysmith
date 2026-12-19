@@ -579,3 +579,130 @@ test.describe('phase 8a review round 3 regressions', () => {
     await checkA11y(page, 'mixed badInput and core errors');
   });
 });
+
+test.describe('phase 8a review round 4 regressions', () => {
+  test('mixed local errors do not leak across Back/Next', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-required-cycles.json');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const optional = page.locator('#sv-input-required-cycles-opt_date-input');
+    await optional.focus();
+    await page.keyboard.type('02');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    await expect(page.locator('.sv-error')).toHaveCount(2);
+    await pressActionKey(page, 'back');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page one');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(page.locator('.sv-error')).toHaveCount(0);
+    await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
+  });
+
+  test('editing a partial date after a previous Submit clears errors and does not snap back', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    const requiredDate = page.locator('#sv-input-validity-req_date-input');
+    await requiredDate.focus();
+    await page.keyboard.type('02');
+    expect(await requiredDate.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(page.locator('.sv-error')).toHaveCount(0);
+
+    await pressActionKey(page, 'submit');
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(2);
+    await expect(links.nth(0)).toContainText('Required number: Answer this question.');
+    await expect(links.nth(1)).toContainText('Required date: Enter a real date in YYYY-MM-DD format.');
+
+    await requiredDate.focus();
+    for (let index = 0; index < 4; index += 1) {
+      if (!(await requiredDate.evaluate((element) => (element as HTMLInputElement).validity.badInput))) break;
+      await page.keyboard.press('Backspace');
+    }
+    expect(await requiredDate.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(page.locator('.sv-error')).toHaveCount(0);
+    await expect(requiredDate).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('editing a bad number after a previous Submit clears all errors and sibling errors do not remain', async ({
+    page,
+  }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    const optionalNumber = page.locator('#sv-input-validity-opt_num-input');
+    await optionalNumber.focus();
+    await page.keyboard.type('e');
+    expect(await optionalNumber.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(3);
+    await optionalNumber.focus();
+    await page.keyboard.press('Backspace');
+    expect(await optionalNumber.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(page.locator('.sv-error')).toHaveCount(0);
+  });
+
+  test('bad-to-still-bad edit clears all errors uniformly', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    const optionalNumber = page.locator('#sv-input-validity-opt_num-input');
+    await optionalNumber.focus();
+    await page.keyboard.type('1e');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(3);
+    await expect(page.locator('.sv-error')).toHaveCount(3);
+    await optionalNumber.focus();
+    await page.keyboard.type('+');
+    expect(await optionalNumber.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(page.locator('.sv-error')).toHaveCount(0);
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(3);
+  });
+
+  test('mixed badInput and step-mismatch report both errors', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    const optionalNumber = page.locator('#sv-input-validity-opt_num-input');
+    await optionalNumber.focus();
+    await page.keyboard.type('1e');
+    await page.locator('#sv-input-validity-req_num-input').fill('2.5');
+    await page.locator('#sv-input-validity-req_date-input').fill('2024-02-29');
+    await pressActionKey(page, 'submit');
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(2);
+    await expect(links.nth(0)).toContainText('Optional number: Enter a valid answer.');
+    await expect(links.nth(1)).toContainText('Required number: Choose a value on an allowed step.');
+    await expect(page.locator('.sv-error')).toHaveCount(2);
+    await expect(optionalNumber).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#sv-input-validity-req_num-input')).toHaveAttribute('aria-invalid', 'true');
+    await checkA11y(page, 'mixed badInput and step error');
+  });
+
+  test('focused programmatic setAnswer replaces bad input and submits on one click', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    await page.locator('#sv-input-validity-req_num-input').fill('7');
+    await page.locator('#sv-input-validity-req_date-input').fill('2024-02-29');
+    const input = page.locator('#sv-input-validity-opt_num-input');
+    await input.focus();
+    await page.keyboard.type('1e');
+    expect(await input.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await page.evaluate(() => {
+      (globalThis as unknown as { survey: { setAnswer(id: string, value: unknown): void } }).survey.setAnswer(
+        'opt_num',
+        42,
+      );
+    });
+    await expect(input).toHaveValue('42');
+    expect(await input.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    await page.locator('button[data-sv-action="submit"]').click();
+    const submission = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
+    expect(submission.answers).toEqual({ opt_num: 42, req_num: 7, req_date: '2024-02-29' });
+  });
+});

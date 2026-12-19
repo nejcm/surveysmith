@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { defaultEntries, measure } from './size';
 
 const root = join(import.meta.dir, '..');
-const DOM_BASELINE_BYTES = 11936;
+const DOM_BASELINE_BYTES = 11829;
 
 test('dom bundle tree-shakes the prompt builder and stays at its baseline size', async () => {
   const outdir = await mkdtemp(join(tmpdir(), 'surveysmith-dom-shake-'));
