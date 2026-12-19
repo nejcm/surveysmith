@@ -22,7 +22,8 @@ import {
 } from './exit.js';
 import { focusIntent, type FocusIntent } from './focus.js';
 import { readHiddenFields } from './query.js';
-import { answerAt, assertRenderable, renderTree, resolveLocalizedText, type TreeInput } from './render.js';
+import { answerAt, assertRenderable, renderTree, resolveLocalizedText } from './render.js';
+import type { Renderer, RendererContext, TreeInput } from './render/types.js';
 import {
   childrenMatchDom,
   matchChildren,
@@ -32,21 +33,9 @@ import {
   type VNodeProps,
 } from './vdom.js';
 
+export type { Renderer, RendererContext } from './render/types.js';
+
 export type ExitHandler = (el: HTMLElement, context: ExitContext) => Promise<void>;
-
-export type RendererContext = {
-  question: Omit<Question, 'type'> & { type: string };
-  value: unknown;
-  setAnswer(value: unknown): void;
-  errors: readonly Issue[];
-  prefilled: boolean;
-};
-
-export type Renderer = (ctx: RendererContext) => {
-  el: HTMLElement;
-  update(ctx: RendererContext): void;
-  focus(): void;
-};
 
 export type MountOptions = {
   onSubmit: (submission: Submission) => void | Promise<void>;
