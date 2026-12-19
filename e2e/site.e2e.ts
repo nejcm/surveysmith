@@ -43,6 +43,7 @@ test('static docs under a project path', async ({ page, request }, info) => {
         const next = form.getByRole('button', { name: 'Next' });
         const summary = form.locator('[data-sv-error-summary]');
         await expect(tag).toBeVisible();
+        await expect(form.locator('[data-sv-id="topic"] > div > input')).toHaveCount(1);
         await next.click();
         await expect(summary).toBeFocused();
         await expect(summary.getByRole('link')).toContainText('Answer this question.');

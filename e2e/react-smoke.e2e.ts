@@ -358,6 +358,25 @@ test.describe('definition swap, other whitespace, exit and submit focus probes',
     expect(diagnostics.errors).toEqual([]);
   });
 
+  test('inline renderers preserve the focused control until the definition changes', async ({ page }) => {
+    const diagnostics = await collectDiagnostics(page);
+    await page.goto('/packages/react/demo/?probe=inline');
+    await waitForProbe(page);
+    const tag = page.getByRole('textbox', { name: 'Topic' });
+    await tag.fill('#typed');
+    const original = await tag.elementHandle();
+    await page.locator('#rerender').evaluate((button: HTMLButtonElement) => button.click());
+    await expect(page.locator('#tick')).toHaveText('1');
+    await expect(tag).toHaveValue('#typed');
+    await expect(tag).toBeFocused();
+    expect(await tag.evaluate((current, first) => current === first, original)).toBe(true);
+    await page.locator('#swap-inline').click();
+    await expect(page.getByText('Changed survey').first()).toBeVisible();
+    await expect(tag).toHaveValue('');
+    expect(await original.evaluate((el) => el.isConnected)).toBe(false);
+    expect(diagnostics.errors).toEqual([]);
+  });
+
   test('inline options re-render after a non-prefill hash change preserves answers', async ({ page }) => {
     const diagnostics = await collectDiagnostics(page);
     await page.goto('/packages/react/demo/?probe=inline');

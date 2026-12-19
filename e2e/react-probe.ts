@@ -1,7 +1,7 @@
 import { createElement, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Survey, useSurvey } from '../packages/react/dist/index.js';
-import type { SurveyDefinition, SurveyOptions, Submission } from '../packages/core/dist/index.js';
+import { Survey, useSurvey, type RendererContext } from '../packages/react/dist/index.js';
+import type { Question, SurveyDefinition, SurveyOptions, Submission } from '../packages/core/dist/index.js';
 
 type ProbeProps = {
   container: HTMLElement;
@@ -118,7 +118,10 @@ const inlineDef: SurveyDefinition = {
   sections: [
     {
       id: 'main',
-      questions: [{ id: 'q1', type: 'text', title: 'Answer' }],
+      questions: [
+        { id: 'q1', type: 'text', title: 'Answer' },
+        { id: 'topic', type: 'tag', title: 'Topic' } as unknown as Question,
+      ],
     },
   ],
 };
@@ -281,8 +284,16 @@ function SyncSubmitProbe({ withHash }: { withHash: boolean }) {
   });
 }
 
+function Tag({ controlProps, value, setAnswer }: RendererContext) {
+  return createElement('input', {
+    ...controlProps,
+    value: String(value ?? ''),
+    onChange: (event) => setAnswer(event.currentTarget.value),
+  });
+}
+
 function InlineProbe({ output }: { output: HTMLElement }) {
-  const [definition] = useState<SurveyDefinition>(inlineDef);
+  const [definition, setDefinition] = useState<SurveyDefinition>(inlineDef);
   const [tick, setTick] = useState(0);
   return createElement(
     'div',
@@ -292,10 +303,17 @@ function InlineProbe({ output }: { output: HTMLElement }) {
       { id: 'rerender', type: 'button', onClick: () => setTick((value) => value + 1) },
       'rerender',
     ),
+    createElement(
+      'button',
+      { id: 'swap-inline', type: 'button', onClick: () => setDefinition({ ...inlineDef, title: 'Changed survey' }) },
+      'Change survey',
+    ),
     createElement('span', { id: 'tick' }, String(tick)),
     createElement(Survey, {
       definition,
       options: { seed: 'inline-probe' },
+      types: [{ type: 'tag', validate: () => null }],
+      renderers: { tag: Tag },
       onSubmit(submission: Submission) {
         writeSubmission(output, submission);
       },

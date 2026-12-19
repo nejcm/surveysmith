@@ -2,10 +2,17 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SurveyDefinition } from '@surveysmith/core';
-import { createElement } from 'react';
+import { createElement, memo, forwardRef } from 'react';
 import { renderToString } from 'react-dom/server';
 import { SV_CLASS } from '../src/contract';
-import { Survey, type RendererContext, errorMessage, resolveLocalizedText } from '../src/index';
+import {
+  Survey,
+  assertRenderable,
+  type Renderer,
+  type RendererContext,
+  errorMessage,
+  resolveLocalizedText,
+} from '../src/index';
 
 const root = join(import.meta.dir, '../../..');
 
@@ -197,6 +204,28 @@ describe('react server rendering', () => {
     expect(html).toContain('aria-required="true"');
     expect(html).toContain('data-from="topic"');
     expect(html).toContain('data-prefill="true"');
+    for (const tag of ['input', 123, {}, { $$typeof: Symbol.for('react.element') }]) {
+      expect(() => assertRenderable(definition, { tag: tag as Renderer }, types)).toThrow('missing renderer');
+    }
+    for (const tag of [
+      memo(renderers.tag),
+      forwardRef<HTMLInputElement, RendererContext>(({ controlProps }, ref) =>
+        createElement('input', { ...controlProps, ref }),
+      ),
+    ]) {
+      expect(() => assertRenderable(definition, { tag }, types)).not.toThrow();
+    }
+    const marked = (topic: unknown) =>
+      renderToString(
+        createElement(Survey, {
+          ...props,
+          prefill: '#prefill=' + encodeURIComponent(JSON.stringify({ topic: { nested: [{ a: 1, b: 2 }] } })),
+          options: { answers: { topic } },
+        }),
+      ).includes('data-prefill="true"');
+    expect(marked({ nested: [{ b: 2, a: 1 }] })).toBe(true);
+    expect(marked({ nested: [{ b: 3, a: 1 }] })).toBe(false);
+    expect(marked({ nested: [{ b: 2n, a: 1 }] })).toBe(false);
     expect(html).toContain('value="#tea"');
     expect(() => renderToString(createElement(Survey, { definition, types }))).toThrow(
       'unsupported question type "tag"',

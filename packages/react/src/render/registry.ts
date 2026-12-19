@@ -43,6 +43,15 @@ export function rendererFor(type: string): QuestionRenderer | undefined {
   return QUESTION_RENDERERS[type as RenderableType];
 }
 
+function isComponent(value: unknown): boolean {
+  if (typeof value === 'function') return true;
+  if (!value || typeof value !== 'object' || !('$$typeof' in value)) return false;
+  const kind = value.$$typeof;
+  return (
+    kind === Symbol.for('react.memo') || kind === Symbol.for('react.forward_ref') || kind === Symbol.for('react.lazy')
+  );
+}
+
 export function assertRenderable(
   def: SurveyDefinition,
   renderers?: Readonly<Record<string, Renderer>>,
@@ -54,7 +63,7 @@ export function assertRenderable(
   for (const section of def.sections) {
     for (const question of section.questions) {
       if (RENDERABLE_TYPES.has(question.type)) continue;
-      if (!renderers || !Object.hasOwn(renderers, question.type) || !renderers[question.type]) {
+      if (!renderers || !Object.hasOwn(renderers, question.type) || !isComponent(renderers[question.type])) {
         throw new Error(
           `surveysmith: unsupported question type "${question.type}" for question "${question.id}" (missing renderer)`,
         );

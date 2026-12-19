@@ -292,6 +292,23 @@ function orderedOptions(
   return ordered;
 }
 
+function sameJson(current: unknown, prefilled: unknown): boolean {
+  if (current === prefilled) return true;
+  if (Array.isArray(prefilled)) {
+    return (
+      Array.isArray(current) &&
+      current.length === prefilled.length &&
+      prefilled.every((item, index) => sameJson(current[index], item))
+    );
+  }
+  if (!isRecord(current) || !isRecord(prefilled)) return false;
+  const keys = Object.keys(prefilled);
+  return (
+    keys.length === Object.keys(current).length &&
+    keys.every((key) => Object.hasOwn(current, key) && sameJson(current[key], prefilled[key]))
+  );
+}
+
 function prefilledKeyMatches(input: RenderInput, question: Question, key: string): boolean {
   if (input.prefilled === undefined || !Object.hasOwn(input.prefilled, key)) return false;
   const prefilled = input.prefilled[key];
@@ -307,9 +324,7 @@ function prefilledKeyMatches(input: RenderInput, question: Question, key: string
     case 'grid':
       return sameGridAnswer(question, current, prefilled);
     default:
-      return (
-        current === prefilled || (typeof current === 'object' && JSON.stringify(current) === JSON.stringify(prefilled))
-      );
+      return sameJson(current, prefilled);
   }
 }
 

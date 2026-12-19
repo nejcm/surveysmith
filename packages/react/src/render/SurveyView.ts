@@ -42,20 +42,24 @@ function QuestionNode({
     { className: SV_CLASS.question, ...questionAttrs(question, chrome) },
     h('label', { className: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, htmlFor: id }, h(RequiredTitle, { chrome })),
     h(QuestionMeta, { chrome }),
-    h(custom, {
-      question,
-      value: answerAt(input.state.answers, question.id),
-      setAnswer: (value: unknown) => ctx.handlers.setAnswer(question.id, value),
-      errors: chrome.errors,
-      prefilled: chrome.prefilled,
-      controlProps: {
-        id,
-        [SV_ATTR.prefilled]: markAttr(chrome.prefilled),
-        'aria-required': markAttr(chrome.required),
-        'aria-invalid': markAttr(chrome.errors.length > 0),
-        'aria-describedby': chrome.describedBy,
-      },
-    }),
+    h(
+      'div',
+      null,
+      h(custom, {
+        question,
+        value: answerAt(input.state.answers, question.id),
+        setAnswer: (value: unknown) => ctx.handlers.setAnswer(question.id, value),
+        errors: chrome.errors,
+        prefilled: chrome.prefilled,
+        controlProps: {
+          id,
+          [SV_ATTR.prefilled]: markAttr(chrome.prefilled),
+          'aria-required': markAttr(chrome.required),
+          'aria-invalid': markAttr(chrome.errors.length > 0),
+          'aria-describedby': chrome.describedBy,
+        },
+      }),
+    ),
   );
 }
 

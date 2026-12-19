@@ -22,8 +22,10 @@ Leave “Skip the tag?” unanswered. Choose Next with an empty tag, then enter 
 
 - `defineQuestionType` takes a unique type name and a validator. Return `null` for success or an array of messages. Only `answered` conditions can target custom answers.
 - Each adapter exports `Renderer` and `RendererContext`. Read `question`, `value`, `errors` and `prefilled` from the context. Call `setAnswer(value)` with a JSON-compatible value. Both adapters provide the label, description, validation messages and navigation.
-- DOM calls the factory when the question appears. Return a labelable, focusable `el`, synchronize it in `update(ctx)`, and implement `focus()` for the error summary. The adapter sets the control's id and accessibility attributes. A new control can be created after Back.
+- DOM calls the factory when the question appears. Return a labelable, focusable `el`, synchronize it in `update(ctx)`, and implement `focus()` for the error summary. The adapter sets the control's id and accessibility attributes. A new control can be created after Back. Call `setAnswer` from event handlers. Calling it during creation or update throws.
 - React renders a component. Spread `controlProps` onto its focusable input to connect the label, summary, prefill marker and error messages. Use a stable component and the same initial props for server rendering and hydration.
+
+DOM checks the returned element and both methods at creation. A broken control aborts initial mount. On later pages or updates, the failed control shows an alert while the rest of the form continues to work. The next render retries the control.
 
 ## Run the example
 

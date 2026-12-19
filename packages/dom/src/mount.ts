@@ -224,7 +224,8 @@ function findRankingButton(questionHost: Element, value: string, direction: stri
 }
 
 export function mount(target: HTMLElement, def: SurveyDefinition, options: MountOptions): MountedSurvey {
-  assertRenderable(def, options.renderers, options.types);
+  const renderers = { ...options.renderers };
+  assertRenderable(def, renderers, options.types);
   const doc = target.ownerDocument;
   const fragment = options.prefill ?? (typeof globalThis.location === 'undefined' ? '' : globalThis.location.hash);
   const parsed = parsePrefill(def, fragment, options.types);
@@ -266,12 +267,15 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let activeExit: ActiveExit | null = null;
   let localErrors: Record<string, Issue[]> | null = null;
   const controls = new WeakMap<Element, ReturnType<Renderer>>();
+  let mounted = false;
+  let binding = false;
   const initialTree = renderTree(renderInput());
   const rootNode = createDomNode(doc, initialTree);
   if (!(rootNode instanceof HTMLElement)) throw new Error('surveysmith: invalid root node');
   const root = rootNode;
   let tree: VNode = initialTree;
   target.append(root);
+  mounted = true;
 
   function viewState(): typeof state {
     return localErrors === null ? state : { ...state, errors: localErrors };
@@ -310,6 +314,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
           errors: chrome.errors,
           prefilled: chrome.prefilled,
           setAnswer(value) {
+            if (binding) throw new TypeError('Cannot call setAnswer during renderer creation or update');
             applyAnswer(question.id, value);
           },
         };
@@ -317,21 +322,45 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
           tag: 'div',
           key: 'control',
           bind(host) {
-            let control = controls.get(host);
-            if (control) control.update(ctx);
-            else {
-              control = options.renderers![question.type]!(ctx);
-              controls.set(host, control);
-              host.append(control.el);
+            binding = true;
+            try {
+              let control = controls.get(host);
+              if (control) control.update(ctx);
+              else {
+                control = renderers[question.type]!(ctx);
+                if (
+                  !control ||
+                  typeof control !== 'object' ||
+                  !(control.el instanceof HTMLElement) ||
+                  typeof control.update !== 'function' ||
+                  typeof control.focus !== 'function'
+                ) {
+                  throw new TypeError('Expected { el: HTMLElement, update(), focus() }');
+                }
+                host.replaceChildren(control.el);
+                controls.set(host, control);
+              }
+              const el = control.el;
+              el.id = id;
+              if (ctx.prefilled) el.setAttribute(SV_ATTR.prefilled, 'true');
+              else el.removeAttribute(SV_ATTR.prefilled);
+              el.ariaRequired = chrome.required ? 'true' : null;
+              el.ariaInvalid = chrome.errors.length ? 'true' : null;
+              if (chrome.describedBy) el.setAttribute('aria-describedby', chrome.describedBy);
+              else el.removeAttribute('aria-describedby');
+            } catch (cause) {
+              const message = `Renderer "${question.type}" failed for question "${question.id}"`;
+              if (!mounted) throw new TypeError(`${message}: ${String(cause)}`, { cause });
+              controls.delete(host);
+              const alert = doc.createElement('span');
+              alert.id = id;
+              alert.tabIndex = -1;
+              alert.setAttribute('role', 'alert');
+              alert.textContent = message;
+              host.replaceChildren(alert);
+            } finally {
+              binding = false;
             }
-            const el = control.el;
-            el.id = id;
-            if (ctx.prefilled) el.setAttribute(SV_ATTR.prefilled, 'true');
-            else el.removeAttribute(SV_ATTR.prefilled);
-            el.ariaRequired = chrome.required ? 'true' : null;
-            el.ariaInvalid = chrome.errors.length ? 'true' : null;
-            if (chrome.describedBy) el.setAttribute('aria-describedby', chrome.describedBy);
-            else el.removeAttribute('aria-describedby');
           },
         };
       },
@@ -852,8 +881,13 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         const targetElement = findById(href.slice(1));
         if (targetElement) {
           const custom = targetElement.parentElement && controls.get(targetElement.parentElement);
-          if (custom) custom.focus();
-          else targetElement.focus({ preventScroll: true });
+          if (custom) {
+            try {
+              custom.focus();
+            } catch {
+              targetElement.focus({ preventScroll: true });
+            }
+          } else targetElement.focus({ preventScroll: true });
           targetElement.scrollIntoView({ block: 'center' });
         }
         return;

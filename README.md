@@ -65,8 +65,8 @@ Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies 
 | ------------------------- | ----------------------------------------- | ----: |
 | `@surveysmith/core`       | State, navigation, validation and hashing |  9.77 |
 | `@surveysmith/core/agent` | Respondent prompts and prefill links      | 10.42 |
-| `@surveysmith/dom`        | Browser renderer                          | 12.68 |
-| `@surveysmith/react`      | React 19 component and hook               | 13.56 |
+| `@surveysmith/dom`        | Browser renderer                          | 12.99 |
+| `@surveysmith/react`      | React 19 component and hook               | 13.71 |
 | `@surveysmith/server`     | Fetch handler and guards                  |  3.72 |
 | `@surveysmith/cli`        | Validate, lint, export and prompt         | 12.03 |
 
