@@ -66,4 +66,5 @@ Times are local measurements with a warm build.
 | Release or CI parity                                     | `bun run e2e`                                                                                                                                                                                                                                         | ~6 min           | The full Playwright suite and the Worker example pass                                                                                                                                |
 
 - `bun test <path>` resolves cross-package `@surveysmith/*` imports to `packages/*/dist`, and `bunx playwright test` serves `dist/`; neither builds. After editing a package, run `bun run build` before them. `bun run check` builds first.
+- Local Playwright reuses any server already listening on `127.0.0.1:4173` or `4174`, even one started from another checkout or worktree. Stop stray `bun e2e/server.ts` processes before trusting a local e2e result.
 - `verify:survey` answers only required questions, picking the first option, so it walks one branch. Cover other branches with `--query` or an e2e spec.
