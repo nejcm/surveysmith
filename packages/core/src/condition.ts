@@ -8,7 +8,8 @@ import {
   type Operator,
 } from './operators.js';
 import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references.js';
-import { gridRowAnswerState, otherTextValue, ownProp, questionAnswerState } from './answers.js';
+import { ownProp } from './record.js';
+import { gridRowAnswerState, otherTextValue, questionAnswerState } from './answer-state.js';
 
 export type EvaluationContext = {
   def: SurveyDefinition;

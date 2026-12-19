@@ -5,18 +5,19 @@ import {
   answerIssue,
   codePointLength,
   declaredHidden,
-  defaultIsEmpty,
   escapePointerSegment,
-  findCustomType,
-  isOtherEnabled,
   isPlainObject,
-  otherTextValue,
   ownProp,
   setOwn,
-  validateQuestionValue,
-  validateRequiredAnswer,
+} from './record.js';
+import {
+  defaultIsEmpty,
+  findCustomType,
+  isOtherEnabled,
+  otherTextValue,
   type AnswerLookupContext,
-} from './answers.js';
+} from './answer-state.js';
+import { validateQuestionValue, validateRequiredAnswer } from './answers.js';
 import { buildTypeRegistry } from './question-types.js';
 import { indexDefinition, type DefinitionIndex } from './references.js';
 import { resolvePath } from './path.js';

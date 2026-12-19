@@ -14,20 +14,15 @@ import type {
   SurveyStatus,
   ToSubmissionOptions,
 } from './types.js';
+import { declaredHidden, deleteKey, isPlainObject, ownProp, setOwn } from './record.js';
 import {
-  declaredHidden,
   defaultIsEmpty,
-  deleteKey,
   findCustomType,
   isOtherEnabled,
-  isPlainObject,
-  ownProp,
   questionAnswerState,
-  setOwn,
-  validateQuestionValue,
-  validateRequiredAnswer,
   type AnswerLookupContext,
-} from './answers.js';
+} from './answer-state.js';
+import { validateQuestionValue, validateRequiredAnswer } from './answers.js';
 import { buildTypeRegistry } from './question-types.js';
 import { cutPages, resolvePath } from './path.js';
 import { indexDefinition, type DefinitionIndex } from './references.js';

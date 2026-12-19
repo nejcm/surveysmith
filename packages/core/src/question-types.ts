@@ -1,7 +1,8 @@
 import type { Question, SurveyDefinition } from './types.generated.js';
 import type { Answers, HiddenValues, QuestionType } from './types.js';
 import { BUILTIN_TYPE_NAMES } from './types.js';
-import { isEmptyValue, validateQuestionValue } from './answers.js';
+import { isEmptyValue } from './answer-state.js';
+import { validateQuestionValue } from './answers.js';
 
 function builtinMessages(
   value: unknown,

@@ -14,30 +14,33 @@ import type {
   QuestionSingle,
   QuestionSlider,
   QuestionText,
-  SurveyDefinition,
 } from './types.generated.js';
-import type { Answers, HiddenValues, Issue, QuestionType } from './types.js';
-import { BUILTIN_TYPE_NAMES } from './types.js';
+import type { Answers, Issue } from './types.js';
 import { isNearInteger, isValidDateString } from './operators.js';
+import {
+  answerIssue,
+  codePointLength,
+  escapePointerSegment,
+  isAccessor,
+  isPlainObject,
+  ownProp,
+  TEXT_LIMIT,
+} from './record.js';
+import {
+  defaultIsEmpty,
+  findCustomType,
+  isOtherEnabled,
+  questionAnswerState,
+  type AnswerLookupContext,
+} from './answer-state.js';
 
-export type AnswerLookupContext = {
-  def: SurveyDefinition;
-  hidden?: HiddenValues;
-  types?: readonly QuestionType[];
-};
+export { isQuestionAnswered, questionAnswerState, type AnswerLookupContext } from './answer-state.js';
 
 export type AnswerValidationOptions = {
   root?: string;
   context?: AnswerLookupContext;
 };
 
-export type AnswerState = {
-  answered: boolean;
-  value: unknown;
-  missing: boolean;
-};
-
-const TEXT_LIMIT = 5000;
 const VALIDATION_ISSUE_LIMIT = 101;
 
 function isValidEmail(value: string): boolean {
@@ -49,266 +52,12 @@ function isValidEmail(value: string): boolean {
   return domain.slice(1, -1).includes('.');
 }
 
-export function escapePointerSegment(segment: string): string {
-  return segment.replaceAll('~', '~0').replaceAll('/', '~1');
-}
-
 function basePath(root: string, id: string): string {
   return `${root}/${escapePointerSegment(id)}`;
 }
 
-export function setOwn(object: Record<string, unknown>, key: string, value: unknown): void {
-  if (key === '__proto__') {
-    Object.defineProperty(object, key, { value, enumerable: true, writable: true, configurable: true });
-    return;
-  }
-  object[key] = value;
-}
-
-export function deleteKey(object: Record<string, unknown>, key: string): void {
-  Reflect.deleteProperty(object, key);
-}
-
-export function answerIssue(code: string, path: string, message: string, hint?: string): Issue {
-  return hint === undefined
-    ? { code, severity: 'error', path, message }
-    : { code, severity: 'error', path, message, hint };
-}
-
-function issue(code: string, path: string, _hint?: string): Issue {
+function issue(code: string, path: string): Issue {
   return answerIssue(code, path, code.slice(code.indexOf('/') + 1));
-}
-
-export function ownProp(object: unknown, key: string): unknown {
-  if (typeof object !== 'object' || object === null) return undefined;
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(object, key);
-    return descriptor && 'value' in descriptor ? descriptor.value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function isAccessor(object: unknown, key: string): boolean {
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(object, key);
-    return descriptor !== undefined && !('value' in descriptor);
-  } catch {
-    return true;
-  }
-}
-
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) return false;
-  try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === Object.prototype || prototype === null;
-  } catch {
-    return false;
-  }
-}
-
-export function defaultIsEmpty(value: unknown): boolean {
-  if (value === undefined || value === null || value === '') return true;
-  return Array.isArray(value) && value.length === 0;
-}
-
-export function isOtherEnabled(question: Question): boolean {
-  return Object.hasOwn(question, 'other') && (question as unknown as { other?: unknown }).other === true;
-}
-
-export function isEmptyValue(type: string, value: unknown): boolean {
-  switch (type) {
-    case 'info':
-      return true;
-    case 'single':
-    case 'dropdown':
-    case 'date':
-      return value === undefined || value === '';
-    case 'multi':
-    case 'ranking':
-      return value === undefined || (Array.isArray(value) && value.length === 0);
-    case 'grid':
-      if (value === undefined) return true;
-      if (!isPlainObject(value)) return false;
-      return Object.keys(value).every((key) => isEmptyGridRowValue(ownProp(value, key)));
-    case 'agree':
-    case 'number':
-    case 'boolean':
-    case 'nps':
-    case 'rating':
-    case 'slider':
-      return value === undefined;
-    case 'text':
-    case 'longtext':
-      return value === undefined || value === '' || (typeof value === 'string' && value.trim() === '');
-    default:
-      return defaultIsEmpty(value);
-  }
-}
-
-function isEmptyGridRowValue(value: unknown): boolean {
-  return value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
-}
-
-export function otherTextValue(answers: Answers, id: string): string | undefined {
-  const raw = ownProp(answers, `${id}.other`);
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  return trimmed === '' ? undefined : trimmed;
-}
-
-function isCustomType(question: Question): boolean {
-  return !BUILTIN_TYPE_NAMES.has(question.type);
-}
-
-export function findCustomType(
-  question: Question,
-  types: readonly QuestionType[] | undefined,
-): QuestionType | undefined {
-  if (!types || !isCustomType(question)) return undefined;
-  return types.find((type) => type.type === question.type);
-}
-
-export function declaredHidden(def: SurveyDefinition, source: HiddenValues | undefined): HiddenValues {
-  const out: HiddenValues = {};
-  if (typeof source !== 'object' || source === null) return out;
-  for (const field of def.hidden ?? []) {
-    const value = ownProp(source, field.id);
-    if (typeof value === 'string' && value.length > 0) setOwn(out, field.id, value);
-  }
-  return out;
-}
-
-function missingState(value: unknown): AnswerState {
-  return { answered: false, value, missing: true };
-}
-
-function invalidState(value: unknown): AnswerState {
-  return { answered: false, value, missing: false };
-}
-
-function answeredState(value: unknown): AnswerState {
-  return { answered: true, value, missing: false };
-}
-
-function isValidAgreeAnswer(question: QuestionAgree, raw: unknown): boolean {
-  if (typeof raw === 'number') return Number.isInteger(raw) && raw >= 1 && raw <= 5;
-  return raw === 'na' && Object.hasOwn(question, 'naOption') && question.naOption !== undefined;
-}
-
-export function gridRowAnswerState(grid: QuestionGrid, rowValue: string, answers: Answers): AnswerState {
-  const raw = ownProp(answers, grid.id);
-  if (raw === undefined) return missingState(undefined);
-  if (!isPlainObject(raw)) return invalidState(undefined);
-  const value = ownProp(raw, rowValue);
-  if (grid.mode === 'single') {
-    if (value === undefined || value === '') return missingState(value);
-    if (typeof value !== 'string') return invalidState(value);
-    return answeredState(value);
-  }
-  if (value === undefined || (Array.isArray(value) && value.length === 0)) return missingState(value);
-  if (!Array.isArray(value)) return invalidState(value);
-  return answeredState(value);
-}
-
-function gridQuestionAnswerState(question: QuestionGrid, answers: Answers): AnswerState {
-  const raw = ownProp(answers, question.id);
-  if (raw === undefined) return missingState(raw);
-  if (!isPlainObject(raw)) return invalidState(raw);
-  const rowStates = question.rows.map((row) => gridRowAnswerState(question, row.value, answers));
-  return {
-    answered: rowStates.some((state) => state.answered),
-    value: raw,
-    missing: rowStates.some((state) => state.missing),
-  };
-}
-
-function customAnswerState(
-  question: Question,
-  answers: Answers,
-  raw: unknown,
-  context: AnswerLookupContext | undefined,
-): AnswerState {
-  const custom = findCustomType(question, context?.types);
-  if (!custom) return missingState(raw);
-  let empty: boolean;
-  try {
-    empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
-  } catch {
-    return missingState(raw);
-  }
-  if (empty) return missingState(raw);
-  const def = context?.def;
-  if (!def) throw new TypeError('Needs context');
-  try {
-    const messages = custom.validate(raw, question, { def, answers, hidden: context?.hidden ?? {} });
-    if (messages === null) return answeredState(raw);
-    if (!Array.isArray(messages)) return missingState(raw);
-    return messages.length === 0 ? answeredState(raw) : missingState(raw);
-  } catch {
-    return missingState(raw);
-  }
-}
-
-export function questionAnswerState(question: Question, answers: Answers, context?: AnswerLookupContext): AnswerState {
-  const raw = ownProp(answers, question.id);
-  if (isCustomType(question)) return customAnswerState(question, answers, raw, context);
-  const otherEnabled = isOtherEnabled(question);
-
-  switch (question.type) {
-    case 'info':
-      return missingState(raw);
-    case 'single': {
-      if (isEmptyValue('single', raw)) return missingState(raw);
-      if (typeof raw !== 'string') return invalidState(raw);
-      if (raw === 'other' && otherEnabled) {
-        return otherTextValue(answers, question.id) === undefined ? missingState(raw) : answeredState(raw);
-      }
-      return answeredState(raw);
-    }
-    case 'multi': {
-      if (isEmptyValue('multi', raw)) return missingState(raw);
-      if (!Array.isArray(raw)) return invalidState(raw);
-      if (otherEnabled && raw.includes('other') && otherTextValue(answers, question.id) === undefined) {
-        return missingState(raw);
-      }
-      return answeredState(raw);
-    }
-    case 'grid':
-      return gridQuestionAnswerState(question, answers);
-    case 'agree':
-      if (isEmptyValue('agree', raw)) return missingState(raw);
-      return isValidAgreeAnswer(question, raw) ? answeredState(raw) : invalidState(raw);
-    case 'number':
-    case 'slider':
-    case 'nps':
-    case 'rating':
-      if (isEmptyValue(question.type, raw)) return missingState(raw);
-      return typeof raw === 'number' && Number.isFinite(raw) ? answeredState(raw) : invalidState(raw);
-    case 'boolean':
-      if (isEmptyValue('boolean', raw)) return missingState(raw);
-      return typeof raw === 'boolean' ? answeredState(raw) : invalidState(raw);
-    case 'date':
-      if (isEmptyValue('date', raw)) return missingState(raw);
-      return typeof raw === 'string' ? answeredState(raw) : invalidState(raw);
-    case 'text':
-    case 'longtext':
-      if (isEmptyValue(question.type, raw)) return missingState(raw);
-      return typeof raw === 'string' ? answeredState(raw) : invalidState(raw);
-    case 'ranking':
-      if (isEmptyValue('ranking', raw)) return missingState(raw);
-      return Array.isArray(raw) ? answeredState(raw) : invalidState(raw);
-    case 'dropdown':
-      if (isEmptyValue('dropdown', raw)) return missingState(raw);
-      return typeof raw === 'string' ? answeredState(raw) : invalidState(raw);
-    default:
-      return invalidState(raw);
-  }
-}
-
-export function isQuestionAnswered(question: Question, answers: Answers, context?: AnswerLookupContext): boolean {
-  return questionAnswerState(question, answers, context).answered;
 }
 
 function wrongShape(path: string): Issue {
@@ -317,19 +66,6 @@ function wrongShape(path: string): Issue {
 
 function optionNotInList(path: string): Issue {
   return issue('submission/option-not-in-list', path);
-}
-
-export function codePointLength(value: string): number {
-  let length = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code >= 0xd800 && code <= 0xdbff && index + 1 < value.length) {
-      const next = value.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) index += 1;
-    }
-    length += 1;
-  }
-  return length;
 }
 
 function validateOtherKey(id: string, selected: boolean, answers: Answers, otherPath: string, issues: Issue[]): void {

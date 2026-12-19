@@ -1,17 +1,8 @@
 import type { Question, SurveyDefinition } from '../types.generated.js';
 import type { Answers, Issue, QuestionType } from '../types.js';
-import {
-  answerIssue,
-  codePointLength,
-  defaultIsEmpty,
-  escapePointerSegment,
-  findCustomType,
-  isOtherEnabled,
-  isPlainObject,
-  ownProp,
-  setOwn,
-  validateQuestionValue,
-} from '../answers.js';
+import { answerIssue, codePointLength, escapePointerSegment, isPlainObject, ownProp, setOwn } from '../record.js';
+import { defaultIsEmpty, findCustomType, isOtherEnabled } from '../answer-state.js';
+import { validateQuestionValue } from '../answers.js';
 import { canonicalJson } from '../hash.js';
 import { indexDefinition } from '../references.js';
 import { resolvePath } from '../path.js';
