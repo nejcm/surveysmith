@@ -71,6 +71,18 @@ export function resolveLocalizedText(value: LocalizedText | undefined, locale?: 
   return '';
 }
 
+function questionErrors(input: RenderInput, question: Question): Issue[] {
+  const issues = Object.hasOwn(input.state.errors, question.id) ? input.state.errors[question.id]! : [];
+  if (!issues.some((issue) => issue.code === 'submission/invalid-value')) return issues;
+  return issues.filter((issue) => issue.code !== 'submission/missing-required');
+}
+
+function questionMessage(issue: Issue): string {
+  return issue.code === 'submission/invalid-value' && issue.message && issue.message !== 'invalid-value'
+    ? issue.message
+    : errorMessage(issue);
+}
+
 export function errorMessage(issue: Issue): string {
   return ERROR_MESSAGES[issue.code] ?? (issue.message !== '' ? issue.message : 'Check this answer.');
 }
@@ -249,18 +261,6 @@ export function prefilledKeyMatches(input: RenderInput, question: Question, key:
     return typeof current === 'string' && typeof prefilled === 'string' && current === prefilled;
   }
   switch (question.type) {
-    case 'single':
-    case 'agree':
-    case 'text':
-    case 'longtext':
-    case 'dropdown':
-    case 'number':
-    case 'nps':
-    case 'rating':
-    case 'boolean':
-    case 'date':
-    case 'slider':
-      return current === prefilled;
     case 'multi':
       return sameStringArray(current, prefilled);
     case 'ranking':
@@ -268,7 +268,9 @@ export function prefilledKeyMatches(input: RenderInput, question: Question, key:
     case 'grid':
       return sameGridAnswer(question, current, prefilled);
     default:
-      return false;
+      return (
+        current === prefilled || (typeof current === 'object' && JSON.stringify(current) === JSON.stringify(prefilled))
+      );
   }
 }
 
@@ -323,14 +325,14 @@ export type QuestionChrome = {
 export function questionChrome(input: RenderInput, question: Question): QuestionChrome {
   const prefix = surveyPrefix(input.def);
   const id = question.id;
-  const errors = input.state.errors[id] ?? [];
+  const errors = questionErrors(input, question);
   const prefilled = questionPrefilled(input, question);
   const descriptionText =
     question.description === undefined ? '' : resolveLocalizedText(question.description, input.locale);
   const descriptionId = `${prefix}-${id}-description`;
   const prefilledId = `${prefix}-${id}-prefilled`;
   const errorId = `${prefix}-${id}-error`;
-  const messages = [...new Set(errors.map(errorMessage))];
+  const messages = [...new Set(errors.map(questionMessage))];
   const required = question.required === true && question.type !== 'info';
   const titleText = resolveLocalizedText(question.title, input.locale);
   return {
@@ -412,13 +414,6 @@ function primaryControlId(
       const index = rankingOptionIndex(question, first.value);
       return rankingMoveId(def, question.id, index, question.options.length > 1 ? 'down' : 'up');
     }
-    case 'text':
-    case 'longtext':
-    case 'dropdown':
-    case 'number':
-    case 'date':
-    case 'slider':
-      return textInputId(def, question.id);
     case 'boolean':
       return optionInputId(def, question.id, 0);
     case 'grid': {
@@ -426,8 +421,10 @@ function primaryControlId(
       if (!row) return null;
       return gridInputId(def, question.id, row.value, 0);
     }
-    default:
+    case 'info':
       return null;
+    default:
+      return textInputId(def, question.id);
   }
 }
 
@@ -459,13 +456,14 @@ export function errorGroups(input: RenderInput, questionMap: Map<string, Rendera
   const groups = new Map<string, ErrorGroup>();
   for (const questionId of input.state.page.questions) {
     const question = questionMap.get(questionId);
-    const issues = input.state.errors[questionId];
-    if (!question || !issues || issues.length === 0) continue;
+    if (!question) continue;
+    const issues = questionErrors(input, question);
+    if (issues.length === 0) continue;
     const title = resolveLocalizedText(question.title, input.locale);
     for (const issue of issues) {
       const targetId = errorTargetId(input, question, issue);
       if (targetId === null) continue;
-      const message = errorMessage(issue);
+      const message = questionMessage(issue);
       const existing = groups.get(targetId);
       if (existing) {
         if (!existing.messages.includes(message)) existing.messages.push(message);

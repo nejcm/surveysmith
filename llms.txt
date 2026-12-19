@@ -5,17 +5,20 @@
 ## Start here
 
 - [Quick start](README.md) and [configuration](site/config.md). The v1 schema ID is `https://nejcm.github.io/surveysmith/schema/v1.json`. Use the local schema before the first Pages deployment.
-- From a checkout, run `bun install --frozen-lockfile` and `bun run build` at the root. Use `bun packages/cli/dist/cli.js` for `surveysmith` below. Root scripts can import `./packages/core/dist/index.js`. Put Bun scratch files in `site/` to use its TypeScript path mappings for `@surveysmith/core`, `@surveysmith/dom` and `@surveysmith/react`.
-- [Custom type example](site/custom.md) with [both views](site/custom.tsx). Even one custom question requires your own view for the entire survey. The schema, CLI, prefill parser, DOM `mount` and React `<Survey>` only support built-ins. The `types` option registers validators only.
-- In code, import `defineQuestionType` from core and define `const tag = defineQuestionType({ type: 'tag', validate: value => typeof value === 'string' ? null : ['Expected text'] })`. Cast only the trusted custom question to `Question`. Pass `{ types: [tag] }` to `createSurvey` or React's `useSurvey`.
-- Read `survey.getState()` initially and `const unsubscribe = survey.subscribe(render)` for later snapshots. React's hook already subscribes. Bind labeled inputs with `survey.setAnswer(id, value)`. Both `survey.next()` and `survey.back()` return void. Read `state.errors`, `state.canGoBack`, `state.isLastPage` and `state.status` on the new snapshot. Prefer custom error text over a simultaneous `submission/missing-required` issue.
+- From a checkout, run `bun install --frozen-lockfile` and `bun run build` at the root. Use `bun packages/cli/dist/cli.js` for `surveysmith` below. Import `./packages/core/dist/index.js` at root or put scripts in `site/` for `@surveysmith/*` mappings.
+- [Custom type example](site/custom.md) and [runnable source](site/custom.tsx). Use code for custom types (schema and CLI cover built-ins). Cast only trusted custom questions to `Question`.
+- Import `defineQuestionType` from core and define `const tag = defineQuestionType({ type: 'tag', validate: value => typeof value === 'string' ? null : ['Expected text'] })`. Register both pieces per survey. Built-in names are reserved.
+- DOM example in JavaScript: `const renderTag = ({value, setAnswer}) => { const el = document.createElement('input'); el.value = value ?? ''; el.oninput = () => setAnswer(el.value); return {el, update(ctx) { el.value = ctx.value ?? '' }, focus() { el.focus() }} }`. Use `mount(target, def, { types: [tag], renderers: { tag: renderTag }, onSubmit })`.
+- React: use `<Survey definition={def} types={[tag]} renderers={{ tag: Tag }} onSubmit={onSubmit} />`. Bind `value` and `setAnswer` and spread `controlProps` on the input for labeling and focus.
+- For headless use, pass `{ types: [tag] }` to `createSurvey` or React's `useSurvey`.
+- Read `survey.getState()` then `const unsubscribe = survey.subscribe(render)` (automatic in React). Use `survey.setAnswer(id, value)`. `next()` and `back()` return void. Inspect `state.errors`, `canGoBack`, `isLastPage` and `status` after navigation.
 - Once status is `complete` or `screen-out`, call `validateSubmission(def, survey.toSubmission(await hashDefinition(def)), { types: [tag] })`. Use only `result.clean` when `result.ok`. Pass the same types on the server.
-- [Authoring guide](docs/authoring.md): authoring loop, house rules, every error and lint code with its fix, and the respondent agent prompt.
+- [Authoring guide](docs/authoring.md): rules, errors, fixes and respondent prompt.
 - [Schema](schema/v1.json): JSON Schema for `schemaVersion: 1` survey definitions.
-- [Complete example](examples/sample-survey/survey.yaml): valid survey config covering the core question types, branching and endings.
+- [Complete example](examples/sample-survey/survey.yaml): branching and endings.
 - [CLI reference](docs/cli.md): `validate`, `lint`, `export`, `prompt`.
-- [Specification](docs/spec.md): condition semantics, pagination, prefill links, submission validation, CSV export and the full error catalogue.
-- [React adapter](docs/react.md): `useSurvey`, `<Survey>`, SSR/hydration, `StrictMode`, prefill, hidden fields, `onExit` and all 15 supported question types.
+- [Specification](docs/spec.md): conditions, prefill, validation and CSV.
+- [React adapter](docs/react.md): hook, component, SSR and hydration.
 - [Server handler](docs/server.md): submit endpoint, guards and Cloudflare Workers deployment notes.
 
 ## Authoring loop

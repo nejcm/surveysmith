@@ -13,12 +13,28 @@ if (!mountProbe({ container, output, params })) {
     defPath === null
       ? await (await fetch('./survey.json')).json()
       : await (await fetch(`/__definition?path=${encodeURIComponent(defPath)}`)).json();
+  const custom = params.get('case') === 'custom';
+  if (custom) {
+    def.sections = [{ id: 'main', questions: [{ id: 'tag', type: 'tag', title: 'Tag', required: true }] }];
+  }
   let submitCount = 0;
   const tree = createElement(
     StrictMode,
     null,
     createElement(Survey, {
       definition: def,
+      types: custom ? [{ type: 'tag', validate: (value) => (value === '#ok' ? null : ['Use #ok']) }] : undefined,
+      renderers: custom
+        ? {
+            tag: ({ value, setAnswer, controlProps }) =>
+              createElement('input', {
+                ...controlProps,
+                value: String(value ?? ''),
+                onChange: (event) => setAnswer(event.currentTarget.value),
+              }),
+          }
+        : undefined,
+      prefill: custom ? '#prefill=' + encodeURIComponent(JSON.stringify({ tag: '#ok' })) : undefined,
       options: { seed: 'react-demo' },
       onSubmit(submission) {
         submitCount += 1;

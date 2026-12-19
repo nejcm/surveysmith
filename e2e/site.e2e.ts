@@ -39,15 +39,50 @@ test('static docs under a project path', async ({ page, request }, info) => {
     if (file === 'custom.html') {
       for (const id of ['#dom', '#react']) {
         const form = page.locator(id);
-        await form.getByRole('button').click();
-        await expect(form.locator('output')).toHaveText('Answer this question.');
-        await form.getByRole('textbox').fill('coffee');
-        await form.getByRole('button').click();
-        await expect(form.locator('output')).toHaveText('Use # followed by lowercase letters.');
-        await form.getByRole('textbox').fill('#coffee');
-        await form.getByRole('button').click();
-        await expect(form.locator('output')).toHaveText('Local submission {"topic":"#coffee"}');
-        await expect(form.getByRole('button')).toBeDisabled();
+        const tag = form.getByRole('textbox', { name: 'Topic tag' });
+        const next = form.getByRole('button', { name: 'Next' });
+        const summary = form.locator('[data-sv-error-summary]');
+        await expect(tag).toBeVisible();
+        await next.click();
+        await expect(summary).toBeFocused();
+        await expect(summary.getByRole('link')).toContainText('Answer this question.');
+        await expect(tag).toHaveAttribute('aria-required', 'true');
+        await expect(tag).toHaveAttribute('aria-invalid', 'true');
+        await expect(tag).toHaveAttribute('aria-describedby', /topic-error/);
+        await tag.fill('  coffee');
+        await expect(tag).toHaveValue('coffee');
+        await next.click();
+        await expect(summary.getByRole('link')).toHaveText('Topic tag: Use # followed by lowercase letters.');
+        await summary.getByRole('link').click();
+        await expect(tag).toBeFocused();
+        if (id === '#dom')
+          expect(
+            await tag.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!)),
+          ).toBe('coffee');
+        await checkA11y(page, id);
+        await expectNoHorizontalScroll(page, id);
+        await tag.fill('#coffee');
+        await expect(tag).not.toHaveAttribute('aria-invalid', 'true');
+        await next.click();
+        await form.getByRole('button', { name: 'Back' }).click();
+        await expect(tag).toHaveValue('#coffee');
+        await next.click();
+        await form.getByRole('button', { name: 'Submit' }).click();
+        await expect(page.locator(id + '-result')).toHaveText('Local submission {"topic":"#coffee"}');
+      }
+      await page.goto(root + file + '?reload=1#prefill=' + encodeURIComponent(JSON.stringify({ topic: '#tea' })));
+      for (const id of ['#dom', '#react']) {
+        const form = page.locator(id);
+        const tag = form.getByRole('textbox');
+        await expect(tag).toHaveValue('#tea');
+        await expect(tag).toHaveAttribute('data-sv-prefilled', 'true');
+        await tag.fill('#milk');
+        await expect(tag).not.toHaveAttribute('data-sv-prefilled', 'true');
+        await form.getByRole('radio', { name: 'Yes' }).check();
+        await expect(tag).toHaveCount(0);
+        await form.getByRole('button', { name: 'Next' }).click();
+        await form.getByRole('button', { name: 'Submit' }).click();
+        await expect(page.locator(id + '-result')).toHaveText('Local submission {"skip":true}');
       }
     }
     await checkA11y(page, file);

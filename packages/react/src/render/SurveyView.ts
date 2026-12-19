@@ -2,11 +2,16 @@ import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { Section } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
-import { ErrorSummary } from './chrome.js';
+import { ErrorSummary, RequiredTitle, QuestionMeta } from './chrome.js';
 import type { RenderContext } from './context.js';
 import { assertRenderable, rendererFor } from './registry.js';
 import {
   buildQuestionMaps,
+  answerAt,
+  markAttr,
+  questionAttrs,
+  questionChrome,
+  textInputId,
   progressText,
   resolveLocalizedText,
   surveyPrefix,
@@ -27,8 +32,31 @@ function QuestionNode({
   ctx: RenderContext;
 }): ReactNode {
   const renderer = rendererFor(question.type);
-  if (renderer === undefined) return null;
-  return h(renderer, { question, headingTag, ctx });
+  if (renderer) return h(renderer, { question, headingTag, ctx });
+  const { input } = ctx;
+  const chrome = questionChrome(input, question);
+  const id = textInputId(input.def, question.id);
+  const custom = ctx.renderers![question.type]!;
+  return h(
+    'div',
+    { className: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    h('label', { className: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, htmlFor: id }, h(RequiredTitle, { chrome })),
+    h(QuestionMeta, { chrome }),
+    h(custom, {
+      question,
+      value: answerAt(input.state.answers, question.id),
+      setAnswer: (value: unknown) => ctx.handlers.setAnswer(question.id, value),
+      errors: chrome.errors,
+      prefilled: chrome.prefilled,
+      controlProps: {
+        id,
+        [SV_ATTR.prefilled]: markAttr(chrome.prefilled),
+        'aria-required': markAttr(chrome.required),
+        'aria-invalid': markAttr(chrome.errors.length > 0),
+        'aria-describedby': chrome.describedBy,
+      },
+    }),
+  );
 }
 
 function PageView({
@@ -192,7 +220,7 @@ export function SurveyView({
 }): ReactNode {
   const input = ctx.input;
   const state = input.state;
-  assertRenderable(input.def);
+  assertRenderable(input.def, ctx.renderers, ctx.types);
   const { questionMap, sectionMap, sectionByQuestion } = buildQuestionMaps(input.def);
   const prefilledCount = Object.keys(input.prefilled ?? {}).length;
   const rejectedCount = input.rejectedCount ?? 0;

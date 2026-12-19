@@ -5,7 +5,7 @@ import type { SurveyDefinition } from '@surveysmith/core';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { SV_CLASS } from '../src/contract';
-import { Survey, errorMessage, resolveLocalizedText } from '../src/index';
+import { Survey, type RendererContext, errorMessage, resolveLocalizedText } from '../src/index';
 
 const root = join(import.meta.dir, '../../..');
 
@@ -165,6 +165,48 @@ describe('react server rendering', () => {
     expect(html).toContain('data-sv-motion-toggle=""');
     expect(html).toContain('Skip animations');
     expect(html).not.toContain('aria-busy');
+  });
+
+  test('custom controls render on the server and registration is local to each survey', () => {
+    const definition = {
+      schemaVersion: 1,
+      id: 'topics',
+      title: 'Topics',
+      sections: [{ id: 'main', questions: [{ id: 'topic', type: 'tag', title: 'Tag', required: true }] }],
+    } as unknown as SurveyDefinition;
+    const types = [{ type: 'tag', validate: () => null }];
+    const renderers = {
+      tag: ({ controlProps, question, value, prefilled }: RendererContext) =>
+        createElement('input', {
+          ...controlProps,
+          readOnly: true,
+          value: String(value),
+          'data-from': question.id,
+          'data-prefill': prefilled,
+        }),
+    };
+    const props = {
+      definition,
+      types,
+      renderers,
+      prefill: '#prefill=' + encodeURIComponent(JSON.stringify({ topic: '#tea' })),
+    };
+    const html = withoutBrowserGlobals(() => renderToString(createElement(Survey, props)));
+    expect(html).toContain('for="sv-topics-topic-input"');
+    expect(html).toContain('id="sv-topics-topic-input"');
+    expect(html).toContain('aria-required="true"');
+    expect(html).toContain('data-from="topic"');
+    expect(html).toContain('data-prefill="true"');
+    expect(html).toContain('value="#tea"');
+    expect(() => renderToString(createElement(Survey, { definition, types }))).toThrow(
+      'unsupported question type "tag"',
+    );
+    expect(() => renderToString(createElement(Survey, { definition, renderers }))).toThrow(
+      'missing validator for "tag"',
+    );
+    expect(() =>
+      renderToString(createElement(Survey, { ...props, renderers: { ...renderers, text: renderers.tag } })),
+    ).toThrow('cannot override built-in renderer "text"');
   });
 
   test('fails loudly for unknown question types', () => {

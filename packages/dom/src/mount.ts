@@ -22,7 +22,7 @@ import {
 } from './exit.js';
 import { focusIntent, type FocusIntent } from './focus.js';
 import { readHiddenFields } from './query.js';
-import { assertRenderable, renderSurvey, resolveLocalizedText, type RenderInput } from './render.js';
+import { answerAt, assertRenderable, renderTree, resolveLocalizedText, type TreeInput } from './render.js';
 import {
   childrenMatchDom,
   matchChildren,
@@ -34,10 +34,25 @@ import {
 
 export type ExitHandler = (el: HTMLElement, context: ExitContext) => Promise<void>;
 
+export type RendererContext = {
+  question: Omit<Question, 'type'> & { type: string };
+  value: unknown;
+  setAnswer(value: unknown): void;
+  errors: readonly Issue[];
+  prefilled: boolean;
+};
+
+export type Renderer = (ctx: RendererContext) => {
+  el: HTMLElement;
+  update(ctx: RendererContext): void;
+  focus(): void;
+};
+
 export type MountOptions = {
   onSubmit: (submission: Submission) => void | Promise<void>;
   definitionHash?: string;
   types?: readonly QuestionType[];
+  renderers?: Readonly<Record<string, Renderer>>;
   locale?: string;
   unstyled?: boolean;
   prefill?: string;
@@ -102,6 +117,7 @@ function createDomNode(doc: Document, child: VNodeChild): Node {
   if (typeof child === 'string') return doc.createTextNode(child);
   const element = doc.createElement(child.tag);
   applyAttrs(element, child.attrs);
+  child.bind?.(element);
   for (const grandchild of child.children ?? []) element.appendChild(createDomNode(doc, grandchild));
   syncProps(element, undefined, child.props, false);
   return element;
@@ -175,7 +191,8 @@ function patchElement(doc: Document, element: Element, oldNode: VNode, newNode: 
     if (input.value !== newNode.attrs.value) input.value = newNode.attrs.value;
   }
   syncProps(element, oldNode.props, newNode.props, skipValue);
-  patchChildren(doc, element, oldNode.children ?? [], newNode.children ?? []);
+  if (newNode.bind) newNode.bind(element);
+  else patchChildren(doc, element, oldNode.children ?? [], newNode.children ?? []);
 }
 
 function patchDomNode(doc: Document, node: Node, oldChild: VNodeChild, newChild: VNodeChild): Node {
@@ -207,10 +224,10 @@ function findRankingButton(questionHost: Element, value: string, direction: stri
 }
 
 export function mount(target: HTMLElement, def: SurveyDefinition, options: MountOptions): MountedSurvey {
-  assertRenderable(def);
+  assertRenderable(def, options.renderers, options.types);
   const doc = target.ownerDocument;
   const fragment = options.prefill ?? (typeof globalThis.location === 'undefined' ? '' : globalThis.location.hash);
-  const parsed = parsePrefill(def, fragment);
+  const parsed = parsePrefill(def, fragment, options.types);
   const prefilled: Answers = parsed.answers;
   const rejectedCount = parsed.rejectedCount;
   const hidden = readHiddenFields(
@@ -248,20 +265,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let destroyed = false;
   let activeExit: ActiveExit | null = null;
   let localErrors: Record<string, Issue[]> | null = null;
-  const initialTree = renderSurvey({
-    def,
-    state,
-    rankingStatus,
-    locale: options.locale,
-    unstyled: options.unstyled,
-    prefilled,
-    rejectedCount,
-    optionOrder: (questionId) => survey.getOptionOrder(questionId),
-    submitting,
-    submitError,
-    exitHook,
-    skipAnimations: !motion.userMotion(),
-  });
+  const controls = new WeakMap<Element, ReturnType<Renderer>>();
+  const initialTree = renderTree(renderInput());
   const rootNode = createDomNode(doc, initialTree);
   if (!(rootNode instanceof HTMLElement)) throw new Error('surveysmith: invalid root node');
   const root = rootNode;
@@ -277,10 +282,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     for (const host of root.querySelectorAll(`[${SV_ATTR.type}]`)) {
       const questionId = host.getAttribute(SV_ATTR.id);
       if (questionId === null) continue;
+      const question = questionById.get(questionId);
+      if (question?.type !== 'date' && question?.type !== 'number') continue;
       const input = host.querySelector<HTMLInputElement>('input[type="number"], input[type="date"]');
       if (!input || !input.validity.badInput) continue;
-      const question = questionById.get(questionId);
-      if (!question) continue;
       const code = question.type === 'date' ? 'submission/invalid-date' : 'submission/wrong-shape';
       blocked[questionId] = [
         {
@@ -294,10 +299,42 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     return blocked;
   }
 
-  function renderInput(): RenderInput {
+  function renderInput(): TreeInput {
     return {
       def,
       state: viewState(),
+      customControl(question, chrome, id) {
+        const ctx: RendererContext = {
+          question,
+          value: answerAt(state.answers, question.id),
+          errors: chrome.errors,
+          prefilled: chrome.prefilled,
+          setAnswer(value) {
+            applyAnswer(question.id, value);
+          },
+        };
+        return {
+          tag: 'div',
+          key: 'control',
+          bind(host) {
+            let control = controls.get(host);
+            if (control) control.update(ctx);
+            else {
+              control = options.renderers![question.type]!(ctx);
+              controls.set(host, control);
+              host.append(control.el);
+            }
+            const el = control.el;
+            el.id = id;
+            if (ctx.prefilled) el.setAttribute(SV_ATTR.prefilled, 'true');
+            else el.removeAttribute(SV_ATTR.prefilled);
+            el.ariaRequired = chrome.required ? 'true' : null;
+            el.ariaInvalid = chrome.errors.length ? 'true' : null;
+            if (chrome.describedBy) el.setAttribute('aria-describedby', chrome.describedBy);
+            else el.removeAttribute('aria-describedby');
+          },
+        };
+      },
       rankingStatus,
       locale: options.locale,
       unstyled: options.unstyled,
@@ -313,7 +350,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
 
   function paint(): void {
     if (destroyed) return;
-    const nextTree = renderSurvey(renderInput());
+    const nextTree = renderTree(renderInput());
     patchDomNode(doc, root, tree, nextTree);
     tree = nextTree;
   }
@@ -343,9 +380,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     }
   }
 
-  function applyAnswer(action: () => void, keepRankingStatus = false): void {
+  function applyAnswer(id: string, value: unknown, keepRankingStatus = false): void {
+    if (destroyed) return;
     if (!keepRankingStatus) clearRankingStatus();
-    withActing(action);
+    withActing(() => survey.setAnswer(id, value));
     state = survey.getState();
     localErrors = null;
     pruneRankingStatus();
@@ -610,7 +648,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   }
 
   function syncInputAnswer(element: HTMLInputElement | HTMLTextAreaElement, questionId: string, type: string): void {
-    const current = Object.hasOwn(state.answers, questionId) ? state.answers[questionId] : undefined;
+    const current = answerAt(state.answers, questionId);
     let candidate: unknown;
     if (type === 'text' || type === 'longtext') {
       candidate = element.value;
@@ -622,7 +660,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       return;
     }
     if (!Object.is(current, candidate)) {
-      applyAnswer(() => survey.setAnswer(questionId, candidate));
+      applyAnswer(questionId, candidate);
       return;
     }
     const displayed = localErrors === null ? state.errors : localErrors;
@@ -663,7 +701,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     const label = option ? resolveLocalizedText(option.label, options.locale) : value;
     clearRankingStatus();
     rankingStatus[questionId] = `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}`;
-    applyAnswer(() => survey.setAnswer(questionId, values), true);
+    applyAnswer(questionId, values, true);
     const moved = findRankingButton(host, value, direction);
     if (moved) moved.focus();
   }
@@ -676,7 +714,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (otherHost !== null) {
       if (element.disabled) return;
       const value = element.value;
-      applyAnswer(() => survey.setAnswer(`${otherHost}.other`, value));
+      applyAnswer(`${otherHost}.other`, value);
       return;
     }
     const questionHost = element.closest(`[${SV_ATTR.type}]`);
@@ -684,7 +722,6 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     const questionId = questionHost.getAttribute(SV_ATTR.id);
     const type = questionHost.getAttribute(SV_ATTR.type);
     if (questionId === null || type === null) return;
-    if (type !== 'text' && type !== 'longtext' && type !== 'date' && type !== 'number' && type !== 'slider') return;
     if (element instanceof HTMLInputElement && (element.type === 'checkbox' || element.type === 'radio')) return;
     syncInputAnswer(element, questionId, type);
   }
@@ -705,7 +742,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (element instanceof HTMLSelectElement) {
       if (type !== 'dropdown') return;
       const value = element.value;
-      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+      applyAnswer(questionId, value === '' ? undefined : value);
       return;
     }
     if (type === 'number' || type === 'date') {
@@ -715,37 +752,32 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (element.type !== 'radio' && element.type !== 'checkbox') return;
     if (type === 'slider' && element.hasAttribute(SV_ATTR.sliderNone)) {
       if (element.checked) {
-        applyAnswer(() => survey.setAnswer(questionId, undefined));
+        applyAnswer(questionId, undefined);
         return;
       }
       const question = questionById.get(questionId);
       const minimum = question?.type === 'slider' ? question.min : 0;
-      applyAnswer(() => survey.setAnswer(questionId, minimum));
+      applyAnswer(questionId, minimum);
       return;
     }
     if (type === 'boolean') {
-      applyAnswer(() => survey.setAnswer(questionId, element.value === 'true'));
+      applyAnswer(questionId, element.value === 'true');
       return;
     }
     if (type === 'single') {
       const value = element.value;
-      applyAnswer(() => survey.setAnswer(questionId, value));
+      applyAnswer(questionId, value);
       return;
     }
     if (type === 'multi') {
       const values = [...questionHost.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
         .filter((input) => input.checked)
         .map((input) => input.value);
-      applyAnswer(() => survey.setAnswer(questionId, values));
+      applyAnswer(questionId, values);
       return;
     }
-    if (type === 'agree') {
-      const value = element.value === 'na' ? 'na' : Number(element.value);
-      applyAnswer(() => survey.setAnswer(questionId, value));
-      return;
-    }
-    if (type === 'nps' || type === 'rating') {
-      applyAnswer(() => survey.setAnswer(questionId, Number(element.value)));
+    if (type === 'agree' || type === 'nps' || type === 'rating') {
+      applyAnswer(questionId, type === 'agree' && element.value === 'na' ? 'na' : Number(element.value));
       return;
     }
     if (type === 'grid') {
@@ -776,7 +808,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         const value = next[key];
         if (Array.isArray(value) && value.length === 0) delete next[key];
       }
-      applyAnswer(() => survey.setAnswer(questionId, next));
+      applyAnswer(questionId, next);
     }
   }
 
@@ -788,7 +820,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     const questionId = questionHost.getAttribute(SV_ATTR.id);
     const type = questionHost.getAttribute(SV_ATTR.type);
     if (questionId === null || type !== 'date') return;
-    const previous = Object.hasOwn(state.answers, questionId) ? state.answers[questionId] : undefined;
+    const previous = answerAt(state.answers, questionId);
     const previousValue = typeof previous === 'string' ? previous : '';
     const bad = element.validity.badInput;
     const errors = viewState().errors[questionId] ?? [];
@@ -819,7 +851,9 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         event.preventDefault();
         const targetElement = findById(href.slice(1));
         if (targetElement) {
-          targetElement.focus({ preventScroll: true });
+          const custom = targetElement.parentElement && controls.get(targetElement.parentElement);
+          if (custom) custom.focus();
+          else targetElement.focus({ preventScroll: true });
           targetElement.scrollIntoView({ block: 'center' });
         }
         return;
@@ -844,12 +878,14 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     proceed();
   }
 
-  target.addEventListener('input', onInput);
-  target.addEventListener('change', onChange);
-  target.addEventListener('click', onClick);
-  target.addEventListener('submit', onSubmitForm);
-  target.addEventListener('wheel', onWheel, { passive: true });
-  target.addEventListener('keyup', onKeyUp);
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  target.addEventListener('input', onInput, { signal });
+  target.addEventListener('change', onChange, { signal });
+  target.addEventListener('click', onClick, { signal });
+  target.addEventListener('submit', onSubmitForm, { signal });
+  target.addEventListener('wheel', onWheel, { signal, passive: true });
+  target.addEventListener('keyup', onKeyUp, { signal });
 
   return {
     survey,
@@ -861,12 +897,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         cleanupActiveExit();
       }
       unsubscribe();
-      target.removeEventListener('input', onInput);
-      target.removeEventListener('change', onChange);
-      target.removeEventListener('click', onClick);
-      target.removeEventListener('submit', onSubmitForm);
-      target.removeEventListener('wheel', onWheel);
-      target.removeEventListener('keyup', onKeyUp);
+      listeners.abort();
       root.remove();
     },
   };

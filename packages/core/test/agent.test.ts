@@ -500,6 +500,25 @@ describe('parsePrefill answer validation and normalization', () => {
     ]);
   });
 
+  test('registered custom prefills use validators and participate in visibility', () => {
+    const def = smallDef();
+    def.sections[1]!.questions.push({
+      id: 'detail',
+      type: 'text',
+      title: 'Detail',
+      visibleIf: { q: 'custom_q', answered: true },
+    });
+    const types = [{ type: 'custom', validate: (value: unknown) => (value === 'ok' ? null : ['Bad code']) }];
+    const parse = (custom_q: string) => parsePrefill(def, encode({ pick: 'b', custom_q, detail: 'shown' }), types);
+    expect(parse('ok').answers).toEqual({ pick: 'b', custom_q: 'ok', detail: 'shown' });
+    expect(summary(parse('bad').rejected)).toEqual([
+      ['submission/invalid-value', '/prefill/custom_q'],
+      ['submission/hidden-answer', '/prefill/detail'],
+    ]);
+    expect(parse('').answers).toEqual({ pick: 'b' });
+    expect(parsePrefill(def, encode({ custom_q: 'ok' }), types).rejected[0]?.code).toBe('submission/hidden-answer');
+  });
+
   test('hostile payloads do not throw or pollute prototypes', () => {
     const huge = '{"workflow":[' + Array.from({ length: 20000 }, () => '"x"').join(',') + ']}';
     const hugeResult = parsePrefill(sampleDef, `#prefill=${encodeURIComponent(huge)}`);

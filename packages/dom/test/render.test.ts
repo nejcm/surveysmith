@@ -536,6 +536,24 @@ describe('question renderers', () => {
     expect(byTag(question, 'input').every((node) => attr(node, 'type') === 'checkbox')).toBe(true);
   });
 
+  test('renderers are local, require matching validators and cannot replace built-ins', () => {
+    const def = fullDef();
+    def.sections[0]!.questions.push({ id: 'custom', type: 'tag', title: 'Tag' } as unknown as Question);
+    const types = [{ type: 'tag', validate: () => null }];
+    const renderers = {
+      tag: () => {
+        throw Error('unexpected mount');
+      },
+    };
+    expect(() => assertRenderable(def, renderers, types)).not.toThrow();
+    expect(() => assertRenderable(def, undefined, types)).toThrow('unsupported question type "tag"');
+    expect(() => assertRenderable(def, Object.create(renderers), types)).toThrow('unsupported question type "tag"');
+    expect(() => assertRenderable(def, renderers)).toThrow('missing validator for "tag"');
+    expect(() => assertRenderable(def, { ...renderers, text: renderers.tag }, types)).toThrow(
+      'cannot override built-in renderer "text"',
+    );
+  });
+
   test('a definition with an unsupported question type fails loudly', () => {
     const def = fullDef();
     const question = { id: 'pick_future', type: 'future', title: 'Pick from future' } as unknown as Question;

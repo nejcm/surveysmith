@@ -49,7 +49,7 @@ export function Visit() {
 
 For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate survey.yaml --out survey.json`, then pass the compiled object as the definition. See the [CLI](docs/cli.md) and [React guide](docs/react.md).
 
-**Custom questions require your own view for the entire survey.** Even one custom question makes `mount()` and `<Survey>` throw, including on mixed forms. Their `types` option supplies core validators only. Use [the custom type example](site/custom.md) with `createSurvey` or React's `useSurvey` and the [state and event API](docs/spec.md#core-state-and-events).
+**Custom questions** can share a page with built-ins. Define a type with `defineQuestionType` in core. Pass `types: [tag]` and `renderers: { tag: renderTag }` to `mount`, or use `<Survey definition={definition} types={[tag]} renderers={{ tag: Tag }} onSubmit={save} />`. Register the same validator on the server. Use a programmatic definition because the v1 schema and CLI accept only built-ins. See the [working example](site/custom.md), [source](site/custom.tsx) and [headless API](docs/spec.md#core-state-and-events).
 
 ## Styling and browsers
 
@@ -64,9 +64,9 @@ Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies 
 | Entry                     | Purpose                                   |   KiB |
 | ------------------------- | ----------------------------------------- | ----: |
 | `@surveysmith/core`       | State, navigation, validation and hashing |  9.77 |
-| `@surveysmith/core/agent` | Respondent prompts and prefill links      | 10.36 |
-| `@surveysmith/dom`        | Browser renderer                          | 12.70 |
-| `@surveysmith/react`      | React 19 component and hook               | 13.26 |
+| `@surveysmith/core/agent` | Respondent prompts and prefill links      | 10.42 |
+| `@surveysmith/dom`        | Browser renderer                          | 12.68 |
+| `@surveysmith/react`      | React 19 component and hook               | 13.56 |
 | `@surveysmith/server`     | Fetch handler and guards                  |  3.72 |
 | `@surveysmith/cli`        | Validate, lint, export and prompt         | 12.03 |
 

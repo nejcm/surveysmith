@@ -1,39 +1,34 @@
 # Custom question types
 
-Define a validator with `defineQuestionType` and pass the same `types` list to the survey and submission validator. Return `null` on success or a list of errors. A name must be unique, including across built-ins. There is no global registration.
+Add a validator and a control to an otherwise ordinary survey. Pass `types: [tag]` and `renderers: { tag: renderTag }` to DOM `mount`. In React, pass `types={[tag]}` and `renderers={{ tag: Tag }}` to `<Survey>`. Registrations belong to that survey. Both adapters reject built-in overrides and check for missing renderers and validators even on hidden questions.
 
-**A single custom question requires your own view for the whole survey.** Both `mount` and `<Survey>` reject the definition, even if the custom question is hidden. Passing `types` supplies validators to core. Neither adapter accepts a `renderers` option. React's `QUESTION_RENDERERS` and `rendererFor(type)` expose built-in components only.
-
-The v1 schema, CLI and prefill parser support only built-ins. Use a programmatic definition and build the controls with `createSurvey` or `useSurvey`. The generated `Question` union covers built-ins, so the example narrows the type assertion to the trusted custom question. Never cast untrusted JSON to bypass validation.
+The v1 schema and CLI accept only built-ins. Create a trusted definition in code and limit the `Question` assertion to your custom question. Never cast untrusted JSON to bypass validation.
 
 ## Try a tag
 
-Enter `coffee` to see a rejection, then `#coffee` to submit locally. Both forms use the same validator.
+Leave “Skip the tag?” unanswered. Choose Next with an empty tag, then enter `coffee` to see the validator's message. Use `#coffee` to continue. Back restores the value. Choosing Yes hides the question and drops its answer. Each form submits locally.
 
 ### DOM form
 
-<form id="dom" novalidate>
-  <label>Topic tag <input name="topic" required></label>
-  <button>Submit</button>
-  <output></output>
-</form>
+<div id="dom"></div>
+<output id="dom-result"></output>
 
 ### React form
 
 <div id="react"></div>
+<output id="react-result"></output>
 
-## Reading state and errors
+## Connect the control
 
-This example has one page. The submit handler sets the answer, calls `survey.next()` and reads `survey.getState()`. A validation failure keeps the page active. On success the state becomes terminal and the handler checks the submission before displaying the receipt. Reload to start over.
-
-For more pages, render the initial snapshot from `getState()`, then call `const unsubscribe = survey.subscribe(render)`. Call `unsubscribe()` on teardown. React's `useSurvey` already subscribes and returns `{ survey, state }`. Render `state.page.questions` in order, use `state.canGoBack` for Back and `state.isLastPage` for the Submit label. Both `survey.back()` and `survey.next()` return void. Submit only after `state.status` becomes `complete` or `screen-out`.
-
-`state.errors[id]` holds an array of issues when validation fails. An invalid required tag can produce both the validator's message and a `missing-required` message because only valid answers count. Prefer the custom `submission/invalid-value` message. Use either adapter's `errorMessage(issue)` for built-in errors such as `submission/missing-required`.
+- `defineQuestionType` takes a unique type name and a validator. Return `null` for success or an array of messages. Only `answered` conditions can target custom answers.
+- Each adapter exports `Renderer` and `RendererContext`. Read `question`, `value`, `errors` and `prefilled` from the context. Call `setAnswer(value)` with a JSON-compatible value. Both adapters provide the label, description, validation messages and navigation.
+- DOM calls the factory when the question appears. Return a labelable, focusable `el`, synchronize it in `update(ctx)`, and implement `focus()` for the error summary. The adapter sets the control's id and accessibility attributes. A new control can be created after Back.
+- React renders a component. Spread `controlProps` onto its focusable input to connect the label, summary, prefill marker and error messages. Use a stable component and the same initial props for server rendering and hydration.
 
 ## Run the example
 
-Run `bun run site` in this checkout and serve `build/site/` on localhost. This page runs both views. Keep scratch files under `site/` in this checkout to reuse its path mappings. In a separate project after publication, install `@surveysmith/core`, `@surveysmith/react`, React 19 and React DOM 19. For TypeScript add `@types/react@19` and `@types/react-dom@19` as dev dependencies. Put `<form id="dom" novalidate><label>Topic tag <input name="topic" required></label><button>Submit</button><output></output></form><div id="react"></div>` in the host HTML and bundle the following entry.
+Run `bun run site` and serve `build/site/` on localhost. This page runs both adapters. In a separate project after publication, install `@surveysmith/core`, `@surveysmith/dom`, `@surveysmith/react`, React 19 and React DOM 19. For TypeScript add `@types/react@19` and `@types/react-dom@19`. Copy the two divs and outputs above into the host HTML, using the ids `dom`, `dom-result`, `react` and `react-result`, then bundle this entry.
 
 [View source](custom.tsx)
 
-For real storage, send the submission to a [server handler](server.md) configured with the same definition and `types`. The server must validate again before saving. Only `answered` conditions can target custom answers.
+For real storage, send the submission to a [server handler](server.md) configured with the same definition and `types`. Always validate again before saving.

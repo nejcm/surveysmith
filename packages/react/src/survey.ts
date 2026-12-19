@@ -17,7 +17,7 @@ import { parsePrefill } from '@surveysmith/core/agent';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import { createElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { SV_ATTR, SV_CLASS } from './contract.js';
-import type { ControlElement, RenderContext, SurveyHandlers } from './render/context.js';
+import type { ControlElement, RenderContext, Renderer, SurveyHandlers } from './render/context.js';
 import { SurveyView } from './render/SurveyView.js';
 import {
   answerAt,
@@ -56,6 +56,7 @@ export type SurveyProps = {
   prefill?: string;
   hidden?: HiddenValues;
   types?: readonly QuestionType[];
+  renderers?: Readonly<Record<string, Renderer>>;
   onExit?: SurveyExitHandler;
   exitTimeoutMs?: number;
   onSurvey?: (survey: CoreSurvey) => void;
@@ -102,7 +103,7 @@ function prepareSnapshot(
   fragment: string,
   hidden: HiddenValues,
 ): PreparedSnapshot {
-  const parsed = parsePrefill(definition, fragment);
+  const parsed = parsePrefill(definition, fragment, types ?? options?.types);
   const prefilled: Answers = {
     ...options?.prefill,
     ...options?.prefilled,
@@ -462,7 +463,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     if (root === null) return blocked;
     for (const host of root.querySelectorAll(`[${SV_ATTR.type}]`)) {
       const questionId = host.getAttribute(SV_ATTR.id);
-      if (questionId === null) continue;
+      if (questionId === null || !['number', 'date'].includes(host.getAttribute(SV_ATTR.type) ?? '')) continue;
       const input = host.querySelector<HTMLInputElement>('input[type="number"], input[type="date"]');
       if (!input || !input.validity.badInput) continue;
       const question = questionById.get(questionId);
@@ -815,6 +816,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
   }, [fadeRequest, cell, unstyled]);
 
   const handlers: SurveyHandlers = {
+    setAnswer: (id, value) => applyAnswer(() => survey.setAnswer(id, value)),
     otherInput,
     controlInput,
     controlChange,
@@ -831,6 +833,8 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
   };
 
   const ctx: RenderContext = {
+    renderers: props.renderers,
+    types: resolvedTypes,
     input: {
       def: definition,
       state: viewState,

@@ -1,6 +1,7 @@
-import { createSurvey, defineQuestionType, hashDefinition, validateSubmission } from '@surveysmith/core';
-import type { Question, Survey, SurveyDefinition } from '@surveysmith/core';
-import { errorMessage, useSurvey } from '@surveysmith/react';
+import { defineQuestionType, validateSubmission } from '@surveysmith/core';
+import type { Question, Submission, SurveyDefinition } from '@surveysmith/core';
+import { mount, type Renderer } from '@surveysmith/dom';
+import { Survey, type RendererContext } from '@surveysmith/react';
 import { createRoot } from 'react-dom/client';
 
 const tag = defineQuestionType({
@@ -10,56 +11,78 @@ const tag = defineQuestionType({
   },
 });
 const types = [tag];
-const question = { id: 'topic', type: tag.type, title: 'Topic tag', required: true };
+const topic = {
+  id: 'topic',
+  type: tag.type,
+  title: 'Topic tag',
+  required: true,
+  visibleIf: { not: { q: 'skip', eq: true } },
+};
 const definition: SurveyDefinition = {
   schemaVersion: 1,
   id: 'topics',
   title: 'Topics',
-  sections: [{ id: 'main', questions: [question as Question] }],
+  pagination: 'section',
+  sections: [
+    { id: 'main', questions: [{ id: 'skip', type: 'boolean', title: 'Skip the tag?' }, topic as Question] },
+    { id: 'review', questions: [{ id: 'ready', type: 'info', title: 'Ready to submit?' }] },
+  ],
 };
 
-async function submit(form: HTMLFormElement, survey: Survey) {
-  const output = form.querySelector('output')!;
-  survey.setAnswer(question.id, new FormData(form).get(question.id));
-  survey.next();
-  const state = survey.getState();
-  const issues = state.errors[question.id];
-  if (issues?.length) {
-    const invalid = issues.find((issue) => issue.code === 'submission/invalid-value');
-    output.value = invalid?.message ?? errorMessage(issues[0]!);
-    return;
-  }
-  if (state.status === 'in-progress') return;
-  form.querySelector('input')!.readOnly = true;
-  form.querySelector('button')!.disabled = true;
-  const body = survey.toSubmission(await hashDefinition(definition));
-  const result = validateSubmission(definition, body, { types });
-  output.value = result.ok ? 'Local submission ' + JSON.stringify(result.clean.answers) : 'Submission rejected.';
+function submit(def: SurveyDefinition, output: string) {
+  return (body: Submission) => {
+    const result = validateSubmission(def, body, { types });
+    if (!result.ok) throw Error('Submission rejected');
+    document.getElementById(output)!.textContent = 'Local submission ' + JSON.stringify(result.clean.answers);
+  };
 }
 
-const form = document.querySelector<HTMLFormElement>('#dom')!;
-const domSurvey = createSurvey(definition, { types });
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  void submit(form, domSurvey);
-});
+const renderTag: Renderer = ({ value, setAnswer }) => {
+  const el = document.createElement('input');
+  el.className = 'sv-text-input';
+  el.value = String(value ?? '');
+  el.addEventListener('input', () => setAnswer(el.value.trimStart()));
+  return {
+    el,
+    update(ctx) {
+      const next = String(ctx.value ?? '');
+      if (el.value !== next) el.value = next;
+    },
+    focus() {
+      el.focus();
+      el.select();
+    },
+  };
+};
 
-function TagForm() {
-  const { survey } = useSurvey(definition, { types });
+function Tag({ value, setAnswer, controlProps }: RendererContext) {
   return (
-    <form
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit(event.currentTarget, survey);
-      }}
-    >
-      <label>
-        {question.title} <input name={question.id} required />
-      </label>
-      <button>Submit</button>
-      <output />
-    </form>
+    <input
+      {...controlProps}
+      className="sv-text-input"
+      value={String(value ?? '')}
+      onChange={(event) => setAnswer(event.currentTarget.value.trimStart())}
+    />
   );
 }
-createRoot(document.getElementById('react')!).render(<TagForm />);
+
+const reactDefinition = { ...definition, id: 'react-topics' };
+export function TagSurvey() {
+  return (
+    <Survey
+      definition={reactDefinition}
+      types={types}
+      renderers={{ tag: Tag }}
+      onSubmit={submit(reactDefinition, 'react-result')}
+    />
+  );
+}
+
+if (typeof document !== 'undefined') {
+  mount(document.getElementById('dom')!, definition, {
+    types,
+    renderers: { tag: renderTag },
+    onSubmit: submit(definition, 'dom-result'),
+  });
+  createRoot(document.getElementById('react')!).render(<TagSurvey />);
+}

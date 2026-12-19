@@ -17,4 +17,4 @@ The example logs locally. For remote storage, await your [submit endpoint](serve
 
 ## Server rendering
 
-Pass the same `prefill` fragment and `hidden` values on both sides for deterministic hydration. Otherwise the browser reads them after hydration. Use `useSurvey(definition, options)` for a [custom view](custom.md), with a subscribed state snapshot and the core survey instance.
+Pass the same `prefill` fragment and `hidden` values on both sides for deterministic hydration. Otherwise the browser reads them after hydration. Pass `types` and `renderers` to add a [custom control](custom.md). Use `useSurvey(definition, options)` for a fully headless view, with a subscribed state snapshot and the core survey instance.

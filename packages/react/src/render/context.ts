@@ -1,10 +1,28 @@
-import type { FormEvent, MouseEvent } from 'react';
-import type { Question } from '@surveysmith/core';
+import type { ComponentType, FormEvent, MouseEvent } from 'react';
+import type { Issue, Question, QuestionType } from '@surveysmith/core';
 import type { HeadingTag, RenderInput, RenderableQuestion } from './shared.js';
+
+export type RendererContext = {
+  question: Omit<Question, 'type'> & { type: string };
+  value: unknown;
+  setAnswer(value: unknown): void;
+  errors: readonly Issue[];
+  prefilled: boolean;
+  controlProps: {
+    id: string;
+    'data-sv-prefilled'?: 'true';
+    'aria-required'?: 'true';
+    'aria-invalid'?: 'true';
+    'aria-describedby'?: string;
+  };
+};
+
+export type Renderer = ComponentType<RendererContext>;
 
 export type ControlElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 export type SurveyHandlers = {
+  setAnswer(id: string, value: unknown): void;
   otherInput(questionId: string, value: string): void;
   controlInput(question: Question, event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }): void;
   controlChange(question: Question, event: { currentTarget: ControlElement }): void;
@@ -19,6 +37,8 @@ export type SurveyHandlers = {
 };
 
 export type RenderContext = {
+  renderers?: Readonly<Record<string, Renderer>>;
+  types?: readonly QuestionType[];
   input: RenderInput;
   handlers: SurveyHandlers;
 };

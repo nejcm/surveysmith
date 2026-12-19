@@ -6,7 +6,7 @@ The package has an empty `dependencies` field and peers on `@surveysmith/core` a
 
 For TypeScript with React 19, install `@types/react@19` and `@types/react-dom@19` as dev dependencies. The latter supplies declarations for `react-dom/client` and `react-dom/server`.
 
-**If any question is custom**, build the whole view with [`useSurvey`](#usesurvey), including controls for the built-ins. `<Survey>` checks every question before rendering, even hidden ones. Passing `types` does not add a renderer. See the [custom form](../site/custom.md).
+For a [custom question](../site/custom.md), pass `types={[tag]}` and `renderers={{ tag: Tag }}` to `<Survey>`. The component renders alongside built-ins. Both registrations are required even for hidden questions. Use [`useSurvey`](#usesurvey) if you want to build the whole view yourself.
 
 ## `<Survey>`
 
@@ -43,7 +43,8 @@ Props:
 - `unstyled?: boolean`: adds `sv-unstyled` and skips motion CSS.
 - `prefill?: string`: explicit prefill fragment (`#prefill=...`). Without it, `location.hash` is read once after hydration; explicit prefill is parsed synchronously for deterministic SSR.
 - `hidden?: HiddenValues`: explicit hidden field values. Query-string hidden fields are read once after hydration together with this prop.
-- `types?: readonly QuestionType[]`: passed to core for survey creation and submission validation. This prop takes precedence over `options.types`.
+- `types?: readonly QuestionType[]` supplies validators for prefill, survey creation and submission validation. This prop takes precedence over `options.types`.
+- `renderers?: Readonly<Record<string, Renderer>>` maps custom type names to components for this survey. Built-in names are reserved. Each component receives `RendererContext` with `question`, `value`, `setAnswer`, `errors`, `prefilled` and `controlProps`. Spread `controlProps` onto the focusable input, read `value` and call `setAnswer(nextValue)` on change. Define components outside render so React can preserve focus.
 - `onExit?: (el: HTMLElement, context: ExitContext) => Promise<void>`: exit transition hook. The answer is committed before `onExit` is called; the promise is bounded by `exitTimeoutMs` (default `1500` ms), a rejected or synchronous throw is treated as resolved, reduced motion skips the hook and uses the CSS fade, and the header shows a `Skip animations` checkbox. During an exit the leaving page is `inert` and `aria-hidden`, clicks and key presses skip, and Back cancels a forward in-progress exit.
 - `exitTimeoutMs?: number`.
 - `onSurvey?: (survey: Survey) => void`: called once when the core survey instance is created (and again if the prepared survey is recreated after hydration/prefill props change). Useful for reading state or subscribing to core events.
@@ -75,7 +76,7 @@ export function CustomForm({ definition }: { definition: SurveyDefinition }) {
 
 ## Renderer helpers
 
-`rendererFor(type: string)` looks up a built-in component in `QUESTION_RENDERERS` and returns `undefined` for an unknown type. The components expect a question, a heading level and a render context with the adapter's event handlers. There is no per-survey renderer registration API.
+`rendererFor(type: string)` looks up a built-in component in `QUESTION_RENDERERS` and returns `undefined` for an unknown type. The components expect a question, a heading level and a render context with the adapter's event handlers. Pass custom components through the `renderers` prop. This lookup only contains built-ins.
 
 Custom views can call `errorMessage(issue)` for English built-in messages. For `submission/invalid-value` it returns “Enter a valid answer.” even when the issue has custom text. Show the validator's `issue.message` directly for that case. See the [public rendering helpers](spec.md#rendering-helpers) for signatures.
 

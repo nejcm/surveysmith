@@ -112,7 +112,16 @@ test('documentation examples compile and run against the built packages', async 
     const sample = join(dir, 'survey.json');
     copyFileSync('site/survey.json', sample);
     cli('validate', sample);
-    const modules: string[] = [];
+    const modules = [
+      file(
+        'custom.tsx',
+        `${harness}
+      import { TagSurvey } from '../../custom';
+      if (!html(element(TagSurvey)).includes('data-sv-type="tag"')) throw Error('Missing tag renderer');
+    `,
+      ),
+    ];
+
     const used = new Set<string>();
     const markdown = [...new Bun.Glob('{docs,site}/**/*.md').scanSync('.')].toSorted();
     for (const path of ['README.md', 'llms.txt', ...markdown]) {

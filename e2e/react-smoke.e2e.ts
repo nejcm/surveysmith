@@ -83,6 +83,25 @@ test('hydrates the remaining question types without warnings', async ({ page }) 
   expect(diagnostics.errors).toEqual([]);
 });
 
+test('a custom control hydrates and submits once in StrictMode', async ({ page }) => {
+  const diagnostics = await collectDiagnostics(page);
+  await page.goto('/packages/react/demo/?ssr=1&case=custom');
+  await waitForReactSurvey(page);
+  const tag = page.getByRole('textbox', { name: 'Tag' });
+  await expect(tag).toHaveValue('#ok');
+  await tag.fill('invalid');
+  const submit = page.getByRole('button', { name: 'Submit' });
+  await submit.click();
+  await expect(page.getByRole('link', { name: 'Tag: Use #ok' })).toBeVisible();
+  await tag.fill('#ok');
+  await submit.click();
+  await expect(page.locator('#submission')).toContainText('"tag": "#ok"');
+  expect(
+    await page.evaluate(() => (globalThis as unknown as Record<string, unknown>).surveysmithReactSubmitCount),
+  ).toBe(1);
+  expect(diagnostics.errors).toEqual([]);
+});
+
 test('StrictMode fires navigation and submit once', async ({ page }) => {
   const diagnostics = await collectDiagnostics(page);
   await page.goto('/packages/react/demo/?def=e2e/fixtures/react-smoke.json');

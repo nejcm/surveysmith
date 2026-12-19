@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
-import type { Question, SurveyDefinition } from '@surveysmith/core';
-import type { QuestionRendererProps } from './context.js';
+import type { Question, QuestionType, SurveyDefinition } from '@surveysmith/core';
+import type { QuestionRendererProps, Renderer } from './context.js';
 import type { RenderableQuestion, RenderableType } from './shared.js';
 import { AgreeRenderer } from './types/agree.js';
 import { BooleanRenderer } from './types/boolean.js';
@@ -43,11 +43,24 @@ export function rendererFor(type: string): QuestionRenderer | undefined {
   return QUESTION_RENDERERS[type as RenderableType];
 }
 
-export function assertRenderable(def: SurveyDefinition): void {
+export function assertRenderable(
+  def: SurveyDefinition,
+  renderers?: Readonly<Record<string, Renderer>>,
+  types?: readonly QuestionType[],
+): void {
+  for (const type of Object.keys(renderers ?? {})) {
+    if (RENDERABLE_TYPES.has(type)) throw new TypeError(`surveysmith: cannot override built-in renderer "${type}"`);
+  }
   for (const section of def.sections) {
     for (const question of section.questions) {
-      if (rendererFor(question.type) === undefined) {
-        throw new Error(`surveysmith: unsupported question type "${question.type}" for question "${question.id}"`);
+      if (RENDERABLE_TYPES.has(question.type)) continue;
+      if (!renderers || !Object.hasOwn(renderers, question.type) || !renderers[question.type]) {
+        throw new Error(
+          `surveysmith: unsupported question type "${question.type}" for question "${question.id}" (missing renderer)`,
+        );
+      }
+      if (!types?.some((type) => type.type === question.type)) {
+        throw new TypeError(`surveysmith: missing validator for "${question.type}" on question "${question.id}"`);
       }
     }
   }

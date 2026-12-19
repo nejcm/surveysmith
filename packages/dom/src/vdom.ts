@@ -7,6 +7,7 @@ export type VNodeProps = {
 
 export type VNode = {
   tag: string;
+  bind?: (host: Element) => void;
   key?: string;
   attrs?: Record<string, string>;
   props?: VNodeProps;

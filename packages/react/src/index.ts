@@ -10,6 +10,7 @@ export {
   rendererFor,
   QUESTION_RENDERERS,
 } from './render/registry.js';
+export type { Renderer, RendererContext } from './render/context.js';
 export type { QuestionRenderer } from './render/registry.js';
 export { errorMessage, progressText, resolveLocalizedText } from './render/shared.js';
 export type { RenderInput } from './render/shared.js';

@@ -346,6 +346,7 @@ function compareFixture(def: SurveyDefinition, answers?: Answers, prefilled?: An
 }
 
 const dummyHandlers: SurveyHandlers = {
+  setAnswer: () => {},
   otherInput: () => {},
   controlInput: () => {},
   controlChange: () => {},

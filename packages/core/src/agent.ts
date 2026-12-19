@@ -1,9 +1,11 @@
 import type { Condition, LocalizedText, Question, Section, SurveyDefinition } from './types.generated.js';
-import type { Answers, Issue } from './types.js';
+import type { Answers, Issue, QuestionType } from './types.js';
 import {
   answerIssue,
   codePointLength,
+  defaultIsEmpty,
   escapePointerSegment,
+  findCustomType,
   isOtherEnabled,
   isPlainObject,
   ownProp,
@@ -84,8 +86,13 @@ function selectsOther(question: Question, value: unknown): boolean {
   return false;
 }
 
-function isVisible(def: SurveyDefinition, accepted: Answers, questionId: string): boolean {
-  return resolvePath(def, accepted, {}).visible.has(questionId);
+function isVisible(
+  def: SurveyDefinition,
+  accepted: Answers,
+  questionId: string,
+  types?: readonly QuestionType[],
+): boolean {
+  return resolvePath(def, accepted, {}, types).visible.has(questionId);
 }
 
 function validateBase(
@@ -94,13 +101,15 @@ function validateBase(
   raw: unknown,
   hasOther: boolean,
   rawOther: unknown,
+  accepted: Answers,
+  types?: readonly QuestionType[],
 ): Issue[] {
-  const temp: Answers = {};
+  const temp: Answers = types?.length ? { ...accepted } : {};
   setOwn(temp, question.id, raw);
   if (hasOther) setOwn(temp, `${question.id}.other`, rawOther);
   return validateQuestionValue(question, temp, {
     root: '/prefill',
-    context: { def, hidden: {}, types: undefined },
+    context: { def, hidden: {}, types },
   }).filter((issue) => issue.code !== 'submission/other-not-selected');
 }
 
@@ -211,7 +220,11 @@ export function buildPrefillUrl(
   return link;
 }
 
-export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParsePrefillResult {
+export function parsePrefill(
+  def: SurveyDefinition,
+  urlFragment: string,
+  types?: readonly QuestionType[],
+): ParsePrefillResult {
   if (typeof urlFragment !== 'string') return { answers: {}, rejected: [], rejectedCount: 0 };
   let fragment = urlFragment;
   if (fragment.startsWith('#')) fragment = fragment.slice(1);
@@ -255,19 +268,30 @@ export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParseP
 
   for (const entry of index.questionsById.values()) {
     const question = entry.question;
-    if (!PREFILLABLE_TYPES.has(question.type)) continue;
+    const custom = findCustomType(question, types);
+    if (!custom && !PREFILLABLE_TYPES.has(question.type)) continue;
     if (Object.hasOwn(parsed, question.id)) {
       consumed.add(question.id);
       const path = keyPath(question.id);
       const raw = ownProp(parsed, question.id);
-      if (!isVisible(def, accepted, question.id)) {
+      if (!isVisible(def, accepted, question.id, types)) {
         recordKnown(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
       } else {
         const otherKey = `${question.id}.other`;
         const hasOther = isOtherEnabled(question) && Object.hasOwn(parsed, otherKey);
-        const issues = validateBase(def, question, raw, hasOther, hasOther ? ownProp(parsed, otherKey) : undefined);
+        const issues = validateBase(
+          def,
+          question,
+          raw,
+          hasOther,
+          hasOther ? ownProp(parsed, otherKey) : undefined,
+          accepted,
+          types,
+        );
         if (issues.length > 0) {
           recordKnownAll(issues);
+        } else if (custom) {
+          if (!(custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw))) setOwn(accepted, question.id, raw);
         } else {
           const normalized = normalizeBase(question, raw);
           if (normalized !== undefined) setOwn(accepted, question.id, normalized);
@@ -281,7 +305,7 @@ export function parsePrefill(def: SurveyDefinition, urlFragment: string): ParseP
     consumed.add(otherKey);
     const path = keyPath(otherKey);
     const rawOther = ownProp(parsed, otherKey);
-    if (!isVisible(def, accepted, question.id)) {
+    if (!isVisible(def, accepted, question.id, types)) {
       recordKnown(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
       continue;
     }
