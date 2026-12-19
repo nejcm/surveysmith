@@ -1,0 +1,186 @@
+import { describe, expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { SurveyDefinition } from '@surveysmith/core';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { SV_CLASS } from '../src/contract';
+import { Survey, errorMessage, resolveLocalizedText } from '../src/index';
+
+const root = join(import.meta.dir, '../../..');
+const firstTypes = new Set(['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info']);
+
+function loadFixture(path: string): SurveyDefinition {
+  const text = readFileSync(join(root, path), 'utf8');
+  return (path.endsWith('.json') ? JSON.parse(text) : Bun.YAML.parse(text)) as SurveyDefinition;
+}
+
+function firstTypeFixtures(): string[] {
+  const valid = readdirSync(join(root, 'fixtures/valid'))
+    .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
+    .map((name) => `fixtures/valid/${name}`);
+  return [...valid, 'examples/sample-survey/survey.yaml']
+    .filter((path) => {
+      const def = loadFixture(path);
+      return def.sections.every((section) => section.questions.every((question) => firstTypes.has(question.type)));
+    })
+    .toSorted();
+}
+
+function withoutBrowserGlobals<T>(run: () => T): T {
+  const names = ['window', 'document'] as const;
+  const saved = names.map((name) => ({
+    name,
+    descriptor: Object.getOwnPropertyDescriptor(globalThis, name),
+  }));
+  for (const name of names) {
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      get() {
+        throw new Error(`render accessed ${name}`);
+      },
+    });
+  }
+  try {
+    return run();
+  } finally {
+    for (const { name, descriptor } of saved) {
+      if (descriptor === undefined) delete (globalThis as Record<string, unknown>)[name];
+      else Object.defineProperty(globalThis, name, descriptor);
+    }
+  }
+}
+
+describe('react server rendering', () => {
+  const fixtures = firstTypeFixtures();
+
+  test('covers all first-type valid fixtures and the sample survey', () => {
+    expect(fixtures).toContain('fixtures/valid/basic.json');
+    expect(fixtures).toContain('fixtures/valid/logic.yaml');
+    expect(fixtures).toContain('fixtures/valid/ai-team-practices.yaml');
+    expect(fixtures).toContain('examples/sample-survey/survey.yaml');
+    expect(fixtures.length).toBe(11);
+  });
+
+  for (const path of fixtures) {
+    test(`renderToString renders ${path} without window or document`, () => {
+      const def = loadFixture(path);
+      const html = withoutBrowserGlobals(() => renderToString(createElement(Survey, { definition: def })));
+      expect(html).toContain(`class="${SV_CLASS.root}"`);
+      expect(html).toContain(`data-sv-id="${def.id}"`);
+      expect(html).toContain('data-sv-state="in-progress"');
+      expect(html).toContain('class="sv-form"');
+      expect(html).toContain('data-sv-progress=""');
+      expect(html).not.toContain('<script');
+    });
+  }
+
+  test('renders prefill marks, notices and rejected prefill counts', () => {
+    const def = loadFixture('examples/sample-survey/survey.yaml');
+    const fragment = `#prefill=${encodeURIComponent(JSON.stringify({ role: 'developer', bogus: 'ignored' }))}`;
+    const html = renderToString(createElement(Survey, { definition: def, prefill: fragment }));
+    expect(html).toContain('1 answers were prefilled, please review');
+    expect(html).toContain('1 prefilled answer was invalid and ignored.');
+    expect(html).toContain('data-sv-prefilled="true"');
+    expect(html).toContain('Prefilled — please review');
+    expect(html).toContain('id="sv-sample-survey-role-opt-0"');
+    expect(html).toContain('value="developer"');
+    expect(html).toContain('checked=""');
+  });
+
+  test('renders configured and fallback ending screens', () => {
+    const configured: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'ending',
+      title: 'Ending survey',
+      sections: [],
+      endings: {
+        complete: { title: 'All done', description: 'Saved.' },
+        'screen-out': { title: 'Not eligible' },
+      },
+    };
+    const complete = renderToString(createElement(Survey, { definition: configured }));
+    expect(complete).toContain('data-sv-state="complete"');
+    expect(complete).toContain('All done');
+    expect(complete).toContain('Saved.');
+    expect(complete).toContain('class="sv-ending"');
+
+    const fallback: SurveyDefinition = { ...configured, endings: undefined };
+    const fallbackHtml = renderToString(createElement(Survey, { definition: fallback }));
+    expect(fallbackHtml).toContain('Thank you');
+    expect(fallbackHtml).not.toContain('data-sv-progress');
+  });
+
+  test('renders section headings, required markers, labels and accessible descriptions', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'a11y',
+      title: { en: 'A11y survey', de: 'Barrierefrei' },
+      description: 'Description',
+      sections: [
+        {
+          id: 'one',
+          title: 'First section',
+          description: 'Section description',
+          questions: [
+            {
+              id: 'pick',
+              type: 'single',
+              title: 'Pick one',
+              description: 'Help text',
+              required: true,
+              other: true,
+              options: [{ value: 'a', label: 'Alpha' }],
+            },
+            { id: 'note', type: 'longtext', title: 'Notes', required: true },
+            { id: 'info', type: 'info', title: 'Heads up', description: 'Info description' },
+          ],
+        },
+      ],
+    };
+    const html = renderToString(createElement(Survey, { definition: def }));
+    expect(html).toContain('Pick one');
+    expect(html).toContain('class="sv-required" aria-hidden="true"> *</span>');
+    expect(html).toContain('class="sv-visually-hidden"> (required)</span>');
+    expect(html).toContain('aria-describedby="sv-a11y-pick-description"');
+    expect(html).toContain('id="sv-a11y-pick-description"');
+    expect(html).toContain('aria-required="true"');
+    expect(html).toContain('data-sv-other-for="pick"');
+    expect(html).toContain('hidden=""');
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('>First section</h2>');
+    expect(html).toContain('<p class="sv-section-description">Section description</p>');
+    expect(html).toContain('<h3 class="sv-info-title sv-question-title">Heads up</h3>');
+  });
+
+  test('renders the skip animations toggle when an exit hook is supplied', () => {
+    const def = loadFixture('fixtures/valid/basic.json');
+    const html = renderToString(
+      createElement(Survey, {
+        definition: def,
+        onExit: async () => {},
+      }),
+    );
+    expect(html).toContain('class="sv-motion-toggle"');
+    expect(html).toContain('data-sv-motion-toggle=""');
+    expect(html).toContain('Skip animations');
+    expect(html).not.toContain('aria-busy');
+  });
+
+  test('fails loudly for remaining question types', () => {
+    const def = loadFixture('fixtures/valid/types-8a.yaml');
+    expect(() => renderToString(createElement(Survey, { definition: def }))).toThrow(
+      'surveysmith: unsupported question type "dropdown" for question "country"',
+    );
+  });
+
+  test('localized text and error message helpers match the adapter contract', () => {
+    expect(resolveLocalizedText({ en: 'English', de: 'Deutsch' }, 'de')).toBe('Deutsch');
+    expect(resolveLocalizedText({ de: 'Deutsch', fr: 'Français' }, 'es')).toBe('Deutsch');
+    expect(resolveLocalizedText(undefined)).toBe('');
+    expect(errorMessage({ code: 'submission/missing-required', severity: 'error', path: '/x', message: '' })).toBe(
+      'Answer this question.',
+    );
+    expect(errorMessage({ code: 'custom', severity: 'error', path: '/x', message: '' })).toBe('Check this answer.');
+  });
+});

@@ -23,7 +23,8 @@ const builds = [
     package: 'react',
     entrypoints: ['src/index.ts'],
     target: 'browser' as const,
-    external: ['@surveysmith/core', '@surveysmith/core/*', 'react'],
+    external: ['@surveysmith/core', '@surveysmith/core/*', 'react', 'react/*'],
+    copy: ['src/styles.css'],
   },
   {
     package: 'server',

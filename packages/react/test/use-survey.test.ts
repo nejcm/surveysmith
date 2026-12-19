@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { SurveyDefinition } from '@surveysmith/core';
-import { createElement } from 'react';
+import type { State, SurveyDefinition } from '@surveysmith/core';
+import { createElement, StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { Survey, useSurvey, type UseSurveyResult } from '../src/index';
 
@@ -29,7 +29,25 @@ function singleDef(): SurveyDefinition {
   };
 }
 
-describe('react useSurvey spike', () => {
+function twoPageDef(): SurveyDefinition {
+  return {
+    schemaVersion: 1,
+    id: 'react-store',
+    title: 'Store',
+    pagination: 'question',
+    sections: [
+      {
+        id: 'main',
+        questions: [
+          { id: 'first', type: 'text', title: 'First', required: true },
+          { id: 'second', type: 'text', title: 'Second' },
+        ],
+      },
+    ],
+  };
+}
+
+describe('useSurvey', () => {
   test('useSurvey exposes the core store state during server render', () => {
     let observed: UseSurveyResult | undefined;
     function Probe(): ReturnType<typeof createElement> {
@@ -47,7 +65,92 @@ describe('react useSurvey spike', () => {
     expect(result.survey.getState().answers).toEqual({ q1: 'b' });
   });
 
-  test('Survey renders a single question and actions without touching window', () => {
+  test('snapshot identity is stable between changes and shared by all subscribers', () => {
+    let observed: UseSurveyResult | undefined;
+    function Probe(): null {
+      observed = useSurvey(twoPageDef());
+      return null;
+    }
+    renderToString(createElement(Probe));
+    const result = observed;
+    if (result === undefined) throw new Error('probe did not run');
+    const initial: State = result.state;
+    expect(initial).toBe(result.survey.getState());
+    expect(initial).toBe(result.survey.getState());
+    expect(result.state).toBe(initial);
+
+    const seenA: State[] = [];
+    const seenB: State[] = [];
+    const offA = result.survey.subscribe((next) => seenA.push(next));
+    const offB = result.survey.subscribe((next) => seenB.push(next));
+    expect(result.survey.getState()).toBe(initial);
+
+    result.survey.setAnswer('first', 'hello');
+    const afterAnswer = result.survey.getState();
+    expect(afterAnswer).not.toBe(initial);
+    expect(seenA).toEqual([afterAnswer]);
+    expect(seenB).toEqual([afterAnswer]);
+    expect(seenA[0]).toBe(seenB[0]);
+    expect(seenA[0]).toBe(result.survey.getState());
+    expect(seenA[0]).toBe(result.survey.getState());
+
+    result.survey.next();
+    const afterNext = result.survey.getState();
+    expect(afterNext).not.toBe(afterAnswer);
+    expect(seenA).toHaveLength(2);
+    expect(seenA[1]).toBe(afterNext);
+    expect(seenB[1]).toBe(afterNext);
+
+    offA();
+    result.survey.setAnswer('second', 'world');
+    expect(seenA).toHaveLength(2);
+    expect(seenB).toHaveLength(3);
+    offB();
+  });
+
+  test('store updates keep a consistent snapshot across render and core reads', () => {
+    let observed: UseSurveyResult | undefined;
+    function Probe(): ReturnType<typeof createElement> {
+      const result = useSurvey(twoPageDef());
+      observed = result;
+      return createElement('p', null, result.state.page.questions.join(','));
+    }
+    const first = renderToString(createElement(Probe));
+    expect(first).toContain('>first</p>');
+    const result = observed!;
+    result.survey.setAnswer('first', 'typed');
+    result.survey.next();
+    const snapshot = result.survey.getState();
+    expect(snapshot.page.questions).toEqual(['second']);
+    expect(snapshot.answers).toEqual({ first: 'typed' });
+
+    let nextObserved: UseSurveyResult | undefined;
+    function NewProbe(): null {
+      nextObserved = useSurvey(twoPageDef(), { answers: { first: 'typed' } });
+      return null;
+    }
+    renderToString(createElement(NewProbe));
+    expect(nextObserved?.state.answers).toEqual({ first: 'typed' });
+  });
+
+  test('useSurvey and Survey work under StrictMode during server render', () => {
+    function Probe(): ReturnType<typeof createElement> {
+      const { state } = useSurvey(singleDef(), { answers: { q1: 'b' } });
+      return createElement('p', null, String(state.answers.q1));
+    }
+    const probeHtml = renderToString(createElement(StrictMode, null, createElement(Probe)));
+    expect(probeHtml).toContain('>b</p>');
+    const surveyHtml = renderToString(
+      createElement(StrictMode, null, createElement(Survey, { definition: singleDef() })),
+    );
+    expect(surveyHtml.match(/data-sv-id="q1"/g)).toHaveLength(1);
+    expect(surveyHtml).toContain('data-sv-type="single"');
+    expect(surveyHtml).toContain('Submit');
+  });
+});
+
+describe('Survey markup', () => {
+  test('renders a single question and actions without touching window', () => {
     const html = renderToString(createElement(Survey, { definition: singleDef() }));
     expect(html).toContain('data-sv-id="q1"');
     expect(html).toContain('data-sv-type="single"');
@@ -56,5 +159,6 @@ describe('react useSurvey spike', () => {
     expect(html).toContain('Beta');
     expect(html).toContain('type="radio"');
     expect(html).toContain('Submit');
+    expect(html).not.toContain('sv-react-root-anchor');
   });
 });

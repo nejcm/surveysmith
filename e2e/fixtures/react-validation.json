@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "react-validation",
+  "title": "React validation",
+  "pagination": "section",
+  "hidden": [{ "id": "src", "values": ["a", "b"] }],
+  "sections": [
+    {
+      "id": "one",
+      "title": "One",
+      "questions": [
+        {
+          "id": "branch",
+          "type": "single",
+          "title": "Branch",
+          "required": true,
+          "options": [
+            { "value": "yes", "label": "Yes" },
+            { "value": "no", "label": "No" }
+          ]
+        },
+        { "id": "optional_note", "type": "text", "title": "Optional note" }
+      ]
+    },
+    {
+      "id": "two",
+      "title": "Two",
+      "visibleIf": { "q": "branch", "eq": "yes" },
+      "questions": [{ "id": "followup", "type": "text", "title": "Followup" }]
+    }
+  ]
+}

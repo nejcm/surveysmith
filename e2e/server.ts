@@ -24,6 +24,34 @@ function withinRoot(path: string): boolean {
   return path === root || path.startsWith(`${root}${sep}`);
 }
 
+let reactDemoBundle: Promise<ArrayBuffer> | null = null;
+
+function buildReactDemo(): Promise<ArrayBuffer> {
+  if (reactDemoBundle === null) {
+    reactDemoBundle = (async () => {
+      const options = {
+        entrypoints: [join(root, 'packages/react/demo/client.ts')],
+        format: 'esm' as const,
+        target: 'browser' as const,
+        write: false,
+        define: { 'process.env.NODE_ENV': '"development"' },
+      };
+      const result = await Bun.build(options);
+      if (!result.success) {
+        const details = result.logs.map((log) => log.message).join('\n');
+        throw new Error(`react demo build failed: ${details}`);
+      }
+      const output = result.outputs[0];
+      if (output === undefined) throw new Error('react demo build produced no output');
+      return await output.arrayBuffer();
+    })().catch((error) => {
+      reactDemoBundle = null;
+      throw error;
+    });
+  }
+  return reactDemoBundle;
+}
+
 Bun.serve({
   port,
   hostname,
@@ -31,6 +59,16 @@ Bun.serve({
     const url = new URL(request.url);
     if (url.pathname === '/') {
       return Response.redirect(new URL('/packages/dom/demo/', url).toString(), 302);
+    }
+    if (url.pathname === '/packages/react/demo/client.js') {
+      try {
+        const bundle = await buildReactDemo();
+        return new Response(bundle, {
+          headers: { 'content-type': 'text/javascript; charset=utf-8' },
+        });
+      } catch (error) {
+        return new Response(error instanceof Error ? error.message : String(error), { status: 500 });
+      }
     }
     if (url.pathname === '/__definition') {
       const requested = url.searchParams.get('path');

@@ -43,6 +43,7 @@ const expectedExports: Record<PublishablePackage, Record<string, unknown>> = {
       import: './dist/index.js',
       default: './dist/index.js',
     },
+    './styles.css': './dist/styles.css',
   },
   server: {
     '.': {

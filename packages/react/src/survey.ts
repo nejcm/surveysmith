@@ -1,0 +1,769 @@
+import type {
+  Answers,
+  HiddenValues,
+  Issue,
+  Question,
+  QuestionRanking,
+  QuestionType,
+  State,
+  StepChangedEvent,
+  Submission,
+  SurveyDefinition,
+  SurveyOptions,
+} from '@surveysmith/core';
+import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
+import { parsePrefill } from '@surveysmith/core/agent';
+import type { FormEvent, MouseEvent, ReactNode } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { SV_ATTR, SV_CLASS } from './contract.js';
+import type { ControlElement, RenderContext, SurveyHandlers } from './render/context.js';
+import { SurveyView } from './render/SurveyView.js';
+import {
+  answerAt,
+  arrayContains,
+  buildQuestionMaps,
+  isRecord,
+  rankingMoveId,
+  rankingOptionIndex,
+  rankingOrder,
+  resolveLocalizedText,
+} from './render/shared.js';
+import { readHiddenFields } from './query.js';
+import { beginTransition, exitBackAction, type ExitContext, type TransitionHandle } from './exit.js';
+import { focusIntent, type FocusIntent } from './focus.js';
+
+export type SurveyExitHandler = (el: HTMLElement, context: ExitContext) => Promise<void>;
+
+export type SurveyProps = {
+  definition: SurveyDefinition;
+  options?: SurveyOptions;
+  onSubmit?: (submission: Submission) => void | Promise<void>;
+  definitionHash?: string;
+  locale?: string;
+  unstyled?: boolean;
+  prefill?: string;
+  hidden?: HiddenValues;
+  types?: readonly QuestionType[];
+  onExit?: SurveyExitHandler;
+  exitTimeoutMs?: number;
+};
+
+type PreparedSnapshot = {
+  fragment: string;
+  hidden: HiddenValues;
+  coreOptions: SurveyOptions;
+  prefilled: Answers;
+  rejectedCount: number;
+};
+
+function sameHidden(left: HiddenValues, right: HiddenValues): boolean {
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  return leftKeys.every((key) => Object.hasOwn(right, key) && left[key] === right[key]);
+}
+
+function prepareSnapshot(
+  definition: SurveyDefinition,
+  options: SurveyOptions | undefined,
+  locale: string | undefined,
+  types: readonly QuestionType[] | undefined,
+  fragment: string,
+  hidden: HiddenValues,
+): PreparedSnapshot {
+  const parsed = parsePrefill(definition, fragment);
+  const prefilled: Answers = {
+    ...options?.prefill,
+    ...options?.prefilled,
+    ...parsed.answers,
+  };
+  const coreOptions: SurveyOptions = {
+    ...options,
+    prefilled,
+    hidden,
+    locale: locale ?? options?.locale,
+    types: types ?? options?.types,
+  };
+  return { fragment, hidden, coreOptions, prefilled, rejectedCount: parsed.rejectedCount };
+}
+
+export function Survey(props: SurveyProps): ReactNode {
+  const { definition, options, locale, types, prefill, hidden: hiddenProp } = props;
+  const [current, setCurrent] = useState(() => {
+    const explicit = hiddenProp ?? options?.hidden;
+    const hidden = readHiddenFields(definition, '', explicit);
+    const fragment = prefill ?? '';
+    return {
+      revision: 0,
+      prepared: prepareSnapshot(definition, options, locale, types, fragment, hidden),
+    };
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const fragment = prefill !== undefined ? prefill : window.location.hash;
+    const explicit = hiddenProp ?? options?.hidden;
+    const hidden = readHiddenFields(definition, window.location.search, explicit);
+    const next = prepareSnapshot(definition, options, locale, types, fragment, hidden);
+    // Location prefill and query hidden fields are read after hydration so server markup cannot depend on window.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setCurrent((previous) => {
+      if (
+        previous.prepared.fragment === next.fragment &&
+        sameHidden(previous.prepared.hidden, next.hidden) &&
+        previous.prepared.rejectedCount === next.rejectedCount
+      ) {
+        return previous;
+      }
+      return { revision: previous.revision + 1, prepared: next };
+    });
+  }, [definition, hiddenProp, options, prefill, locale, types]);
+  return createElement(SurveyRuntime, { ...props, key: current.revision, prepared: current.prepared });
+}
+
+class Cell<T> {
+  value: T;
+  constructor(value: T) {
+    this.value = value;
+  }
+  set(value: T): void {
+    this.value = value;
+  }
+}
+
+type ActiveExit = {
+  context: ExitContext;
+  leaving: HTMLElement | null;
+  handle: TransitionHandle;
+  cleanup: () => void;
+};
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function findElementById(root: HTMLElement | null, id: string): HTMLElement | null {
+  if (root === null) return null;
+  for (const element of root.querySelectorAll<HTMLElement>('[id]')) {
+    if (element.id === id) return element;
+  }
+  return null;
+}
+
+function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {
+  if (question.type !== 'number') return;
+  const element = event.currentTarget;
+  if (element.ownerDocument.activeElement === element) element.blur();
+}
+
+function focusIntentTargetAt(root: HTMLElement | null, intent: FocusIntent): void {
+  if (intent === null || root === null) return;
+  const selector = intent === 'error-summary' ? `[${SV_ATTR.errorSummary}]` : `[${SV_ATTR.pageHeading}]`;
+  const element = root.querySelector<HTMLElement>(selector);
+  if (element) element.focus();
+}
+
+function focusElementByIdAt(root: HTMLElement | null, id: string): void {
+  const element = findElementById(root, id);
+  if (element) element.focus();
+}
+
+function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): ReactNode {
+  const { definition, prepared } = props;
+  const [survey] = useState(() => createSurvey(definition, prepared.coreOptions));
+  const [frozenState, setFrozenState] = useState<State | null>(null);
+  const [localErrors, setLocalErrors] = useState<Record<string, Issue[]> | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [rankingStatus, setRankingStatus] = useState<Record<string, string>>({});
+  const [skipAnimations, setSkipAnimations] = useState(false);
+  const [cell] = useState(() => ({
+    root: new Cell<HTMLDivElement | null>(null),
+    destroyed: new Cell(false),
+    activeExit: new Cell<ActiveExit | null>(null),
+    submitting: new Cell(false),
+    acting: new Cell(false),
+    motion: new Cell({ userMotion: true }),
+    localErrors: new Cell<Record<string, Issue[]> | null>(null),
+    pendingFocus: new Cell<FocusIntent | null>(null),
+    pendingFocusId: new Cell<string | null>(null),
+    previousState: new Cell<State | null>(null),
+    skipFocus: new Cell(false),
+  }));
+  const setRoot = useCallback(
+    (element: HTMLDivElement | null) => {
+      cell.root.set(element);
+    },
+    [cell],
+  );
+  useEffect(() => {
+    cell.localErrors.set(localErrors);
+  }, [localErrors, cell]);
+  const [subscribe] = useState(
+    () => (onStoreChange: () => void) =>
+      survey.subscribe(() => {
+        if (!cell.acting.value) {
+          setRankingStatus((previous) => (Object.keys(previous).length === 0 ? previous : {}));
+          if (cell.localErrors.value !== null) {
+            cell.skipFocus.set(true);
+            cell.localErrors.set(null);
+            setLocalErrors(null);
+          }
+        }
+        onStoreChange();
+      }),
+  );
+  const state = useSyncExternalStore(subscribe, survey.getState, survey.getState);
+  const questionById = useMemo(() => buildQuestionMaps(definition).questionMap, [definition]);
+  const resolvedTypes = props.types ?? props.options?.types;
+  const locale = props.locale ?? props.options?.locale;
+  const unstyled = props.unstyled === true;
+  const exitHook = props.onExit !== undefined;
+
+  function clearRankingStatus(): void {
+    setRankingStatus((previous) => (Object.keys(previous).length === 0 ? previous : {}));
+  }
+
+  function clearDisplayedErrors(): void {
+    setLocalErrors((previous) => (previous === null ? previous : {}));
+  }
+
+  function withActing(action: () => void): void {
+    cell.acting.set(true);
+    try {
+      action();
+    } finally {
+      cell.acting.set(false);
+    }
+  }
+
+  function applyAnswer(action: () => void, keepRankingStatus = false): void {
+    if (!keepRankingStatus) clearRankingStatus();
+    withActing(action);
+    setLocalErrors(null);
+  }
+
+  function leavingScreen(): HTMLElement | null {
+    const root = cell.root.value;
+    if (root === null) return null;
+    return root.querySelector<HTMLElement>(`[${SV_ATTR.page}]`);
+  }
+
+  function cleanupActiveExit(): void {
+    const exit = cell.activeExit.value;
+    if (!exit) return;
+    cell.activeExit.set(null);
+    exit.cleanup();
+  }
+
+  function skipActiveExit(): void {
+    cell.activeExit.value?.handle.skip();
+  }
+
+  function startExitUi(context: ExitContext, handle: TransitionHandle): void {
+    const leaving = leavingScreen();
+    const root = cell.root.value;
+    const doc = root?.ownerDocument;
+    if (leaving) {
+      const active = doc?.activeElement;
+      if (active instanceof HTMLElement && leaving.contains(active)) active.blur();
+      leaving.setAttribute('inert', '');
+      leaving.setAttribute('aria-hidden', 'true');
+    }
+    const exit: ActiveExit = {
+      context,
+      leaving,
+      handle,
+      cleanup: () => {},
+    };
+    const onClickExit = (event: Event): void => {
+      if (cell.activeExit.value !== exit || root === null) return;
+      const eventTarget = event.target;
+      if (eventTarget instanceof Element && root.contains(eventTarget)) {
+        if (eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
+        const actionEl = eventTarget.closest(`[${SV_ATTR.action}]`);
+        const action = actionEl?.getAttribute(SV_ATTR.action) ?? null;
+        if (action === 'back') return;
+        if (action === 'next' || action === 'submit' || action === 'retry') event.preventDefault();
+      }
+      skipActiveExit();
+    };
+    const onKeyExit = (event: Event): void => {
+      if (cell.activeExit.value !== exit) return;
+      const keyboard = event as unknown as { key: string };
+      if (keyboard.key === 'Enter' || keyboard.key === ' ') {
+        const eventTarget = event.target;
+        if (eventTarget instanceof Element && root !== null && root.contains(eventTarget)) {
+          if (eventTarget.closest(`[${SV_ATTR.action}]`) !== null) return;
+          if (keyboard.key === ' ' && eventTarget.closest(`.${SV_CLASS.motionToggle}`) !== null) return;
+        }
+      }
+      skipActiveExit();
+    };
+    exit.cleanup = () => {
+      doc?.removeEventListener('click', onClickExit, true);
+      doc?.removeEventListener('keydown', onKeyExit, true);
+      if (leaving) {
+        leaving.removeAttribute('inert');
+        leaving.removeAttribute('aria-hidden');
+      }
+    };
+    cell.activeExit.set(exit);
+    doc?.addEventListener('click', onClickExit, true);
+    doc?.addEventListener('keydown', onKeyExit, true);
+  }
+
+  function runFade(): void {
+    if (unstyled) return;
+    const root = cell.root.value;
+    if (root === null) return;
+    root.classList.remove(SV_CLASS.fade);
+    void root.offsetWidth;
+    root.classList.add(SV_CLASS.fade);
+    const clear = (): void => {
+      root.classList.remove(SV_CLASS.fade);
+      root.removeEventListener('animationend', clear);
+    };
+    root.addEventListener('animationend', clear);
+  }
+
+  function beginStep(commitCore: () => void): TransitionHandle | null {
+    let previous = survey.getState();
+    return beginTransition({
+      onExit:
+        props.onExit === undefined
+          ? undefined
+          : (context) => {
+              const element = cell.activeExit.value?.leaving ?? leavingScreen() ?? cell.root.value;
+              if (element === null) return undefined;
+              return props.onExit!(element, context);
+            },
+      timeoutMs: props.exitTimeoutMs,
+      motionEnabled: cell.motion.value.userMotion && !prefersReducedMotion(),
+      commit: () => {
+        previous = survey.getState();
+        setLocalErrors(null);
+        clearRankingStatus();
+        if (props.onExit !== undefined) setFrozenState(previous);
+        let step: StepChangedEvent | null = null;
+        const off = survey.on('step-changed', (event) => {
+          if (step === null) step = event;
+        });
+        try {
+          withActing(commitCore);
+        } finally {
+          off();
+        }
+        if (step === null) {
+          if (props.onExit !== undefined) setFrozenState(null);
+          return null;
+        }
+        const changed: StepChangedEvent = step;
+        return { from: changed.from, to: changed.to, direction: changed.direction };
+      },
+      onExitStart: (context, handle) => startExitUi(context, handle),
+      onReveal: (mode) => {
+        cleanupActiveExit();
+        if (cell.destroyed.value) return;
+        setFrozenState(null);
+        const current = survey.getState();
+        if (Object.keys(current.errors).length > 0) {
+          cell.pendingFocus.set('error-summary');
+          return;
+        }
+        if (current.status !== 'in-progress') {
+          cell.pendingFocus.set('page-heading');
+          void submit();
+          if (mode === 'fade') runFade();
+          return;
+        }
+        cell.pendingFocus.set(focusIntent(previous, current) ?? 'page-heading');
+        if (mode === 'fade') runFade();
+      },
+    });
+  }
+
+  function collectBadInputs(): Record<string, Issue[]> {
+    const blocked: Record<string, Issue[]> = {};
+    const root = cell.root.value;
+    if (root === null) return blocked;
+    for (const host of root.querySelectorAll(`[${SV_ATTR.type}]`)) {
+      const questionId = host.getAttribute(SV_ATTR.id);
+      if (questionId === null) continue;
+      const input = host.querySelector<HTMLInputElement>('input[type="number"], input[type="date"]');
+      if (!input || !input.validity.badInput) continue;
+      const question = questionById.get(questionId);
+      if (!question) continue;
+      const code = question.type === 'date' ? 'submission/invalid-date' : 'submission/wrong-shape';
+      blocked[questionId] = [
+        {
+          code,
+          severity: 'error',
+          path: `/answers/${questionId}`,
+          message: code.slice(code.indexOf('/') + 1),
+        },
+      ];
+    }
+    return blocked;
+  }
+
+  function proceed(): void {
+    if (cell.destroyed.value) return;
+    if (cell.activeExit.value) {
+      skipActiveExit();
+      return;
+    }
+    const current = survey.getState();
+    if (cell.submitting.value || current.status !== 'in-progress') return;
+    const blocked = collectBadInputs();
+    if (Object.keys(blocked).length > 0) {
+      const merged: Record<string, Issue[]> = { ...blocked };
+      const base = survey.toSubmission(`sha256:${'0'.repeat(64)}`);
+      const validation = validateSubmission(
+        definition,
+        { ...base, answers: current.answers },
+        { types: resolvedTypes },
+      );
+      if (!validation.ok) {
+        const pageQuestions = new Set(current.page.questions);
+        for (const issue of validation.issues) {
+          if (!issue.path.startsWith('/answers/')) continue;
+          const key = issue.path.slice('/answers/'.length).split('/')[0] ?? '';
+          const id = key.split('.')[0] ?? '';
+          if (!pageQuestions.has(id) || Object.hasOwn(blocked, id)) continue;
+          (merged[id] ??= []).push(issue);
+        }
+      }
+      setLocalErrors(merged);
+      cell.pendingFocus.set('error-summary');
+      return;
+    }
+    beginStep(() => survey.next());
+  }
+
+  function goBack(): void {
+    if (cell.destroyed.value) return;
+    const exit = cell.activeExit.value;
+    const current = survey.getState();
+    if (exit) {
+      if (exitBackAction(exit.context, current.status) === 'back') {
+        exit.handle.cancel();
+        cleanupActiveExit();
+        setLocalErrors(null);
+        clearRankingStatus();
+        setFrozenState(null);
+        withActing(() => survey.back());
+        cell.pendingFocus.set('page-heading');
+        return;
+      }
+      exit.handle.skip();
+      return;
+    }
+    if (!current.canGoBack || cell.submitting.value || current.status !== 'in-progress') return;
+    beginStep(() => survey.back());
+  }
+
+  function setMotion(enabled: boolean): void {
+    if (cell.destroyed.value) return;
+    cell.motion.set({ userMotion: enabled });
+    setSkipAnimations(!enabled);
+    if (!enabled && cell.activeExit.value) {
+      skipActiveExit();
+    }
+  }
+
+  async function submit(): Promise<void> {
+    if (cell.submitting.value || cell.destroyed.value) return;
+    cell.submitting.set(true);
+    setSubmitting(true);
+    setSubmitError(null);
+    cell.pendingFocus.set('page-heading');
+    try {
+      const hash = props.definitionHash ?? (await hashDefinition(definition));
+      if (cell.destroyed.value) return;
+      const submission = survey.toSubmission(hash);
+      const validation = validateSubmission(definition, submission, { types: resolvedTypes });
+      if (!validation.ok) {
+        cell.submitting.set(false);
+        setSubmitting(false);
+        setSubmitError('Your answers could not be submitted. Please try again.');
+        cell.pendingFocus.set('error-summary');
+        return;
+      }
+      await props.onSubmit?.(submission);
+      if (cell.destroyed.value) return;
+      cell.submitting.set(false);
+      setSubmitting(false);
+      setSubmitError(null);
+      cell.pendingFocus.set('page-heading');
+    } catch {
+      if (cell.destroyed.value) return;
+      cell.submitting.set(false);
+      setSubmitting(false);
+      setSubmitError('Your answers could not be submitted. Please try again.');
+      cell.pendingFocus.set('error-summary');
+    }
+  }
+
+  function syncInputAnswer(question: Question, target: HTMLInputElement | HTMLTextAreaElement): void {
+    const questionId = question.id;
+    const current = answerAt(survey.getState().answers, questionId);
+    let candidate: unknown;
+    if (question.type === 'text' || question.type === 'longtext') {
+      candidate = target.value;
+    } else if (question.type === 'date' || question.type === 'number' || question.type === 'slider') {
+      const bad = target instanceof HTMLInputElement && target.validity.badInput;
+      if (bad || target.value === '') candidate = undefined;
+      else candidate = question.type === 'date' ? target.value : Number(target.value);
+    } else {
+      return;
+    }
+    if (!Object.is(current, candidate)) {
+      applyAnswer(() => survey.setAnswer(questionId, candidate));
+      return;
+    }
+    const displayed = localErrors === null ? survey.getState().errors : localErrors;
+    if (Object.keys(displayed).length > 0) clearDisplayedErrors();
+  }
+
+  function controlInput(question: Question, event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }): void {
+    if (question.type !== 'text' && question.type !== 'longtext') return;
+    syncInputAnswer(question, event.currentTarget);
+  }
+
+  function controlKeyUp(question: Question, event: { currentTarget: HTMLInputElement }): void {
+    if (question.type !== 'date') return;
+    const element = event.currentTarget;
+    const previous = answerAt(survey.getState().answers, question.id);
+    const previousValue = typeof previous === 'string' ? previous : '';
+    const bad = element.validity.badInput;
+    const displayed = localErrors === null ? survey.getState().errors : localErrors;
+    const errors = displayed[question.id] ?? [];
+    const hasInvalidDate = errors.some((issue) => issue.code === 'submission/invalid-date');
+    if (bad === hasInvalidDate && previousValue === element.value) return;
+    syncInputAnswer(question, element);
+  }
+
+  function controlChange(question: Question, event: { currentTarget: ControlElement }): void {
+    const element = event.currentTarget;
+    const questionId = question.id;
+    if (element instanceof HTMLSelectElement) {
+      if (question.type !== 'dropdown') return;
+      const value = element.value;
+      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+      return;
+    }
+    if (question.type === 'number' || question.type === 'date') {
+      syncInputAnswer(question, element as HTMLInputElement);
+      return;
+    }
+    if (question.type === 'text' || question.type === 'longtext') {
+      syncInputAnswer(question, element as HTMLInputElement | HTMLTextAreaElement);
+      return;
+    }
+    if (element instanceof HTMLInputElement) {
+      if (element.type === 'range' && question.type === 'slider') {
+        applyAnswer(() => survey.setAnswer(questionId, Number(element.value)));
+        return;
+      }
+      if (question.type === 'slider' && element.hasAttribute(SV_ATTR.sliderNone)) {
+        if (element.checked) {
+          applyAnswer(() => survey.setAnswer(questionId, undefined));
+          return;
+        }
+        const slider = question as Extract<Question, { type: 'slider' }>;
+        applyAnswer(() => survey.setAnswer(questionId, slider.min));
+        return;
+      }
+      if (element.type !== 'radio' && element.type !== 'checkbox') return;
+    }
+    if (question.type === 'boolean') {
+      applyAnswer(() => survey.setAnswer(questionId, element.value === 'true'));
+      return;
+    }
+    if (question.type === 'single') {
+      applyAnswer(() => survey.setAnswer(questionId, element.value));
+      return;
+    }
+    if (question.type === 'multi') {
+      const current = answerAt(survey.getState().answers, questionId);
+      const values = arrayContains(current, element.value)
+        ? Array.isArray(current)
+          ? current.filter((value) => value !== element.value)
+          : []
+        : [...(Array.isArray(current) ? current : []), element.value];
+      applyAnswer(() => survey.setAnswer(questionId, values));
+      return;
+    }
+    if (question.type === 'agree') {
+      const value = element.value === 'na' ? 'na' : Number(element.value);
+      applyAnswer(() => survey.setAnswer(questionId, value));
+      return;
+    }
+    if (question.type === 'nps' || question.type === 'rating') {
+      applyAnswer(() => survey.setAnswer(questionId, Number(element.value)));
+      return;
+    }
+    if (question.type === 'grid') {
+      const rowHost = element.closest(`[${SV_ATTR.row}]`);
+      const rowValue = rowHost?.getAttribute(SV_ATTR.row);
+      if (!rowHost || !rowValue) return;
+      const current = survey.getState().answers[questionId];
+      const next: Record<string, unknown> = {};
+      if (isRecord(current)) {
+        for (const key of Object.keys(current)) {
+          if (question.rows.some((row) => row.value === key)) next[key] = current[key];
+        }
+      }
+      if (question.mode === 'single') {
+        next[rowValue] = element.value;
+      } else {
+        const currentRow = next[rowValue];
+        const values = arrayContains(currentRow, element.value)
+          ? Array.isArray(currentRow)
+            ? currentRow.filter((value) => value !== element.value)
+            : []
+          : [...(Array.isArray(currentRow) ? currentRow : []), element.value];
+        if (values.length > 0) next[rowValue] = values;
+        else delete next[rowValue];
+      }
+      for (const key of Object.keys(next)) {
+        const value = next[key];
+        if (Array.isArray(value) && value.length === 0) delete next[key];
+      }
+      applyAnswer(() => survey.setAnswer(questionId, next));
+    }
+  }
+
+  function otherInput(questionId: string, value: string): void {
+    applyAnswer(() => survey.setAnswer(`${questionId}.other`, value));
+  }
+
+  function rankMove(question: Question, value: string, direction: 'up' | 'down'): void {
+    if (question.type !== 'ranking') return;
+    const ranking = question as QuestionRanking;
+    const answers = survey.getState().answers;
+    const order = rankingOrder(ranking, answers);
+    const values = order.map((option) => option.value);
+    const index = values.indexOf(value);
+    if (index === -1) return;
+    const nextIndex = direction === 'up' ? index - 1 : index + 1;
+    if (nextIndex < 0 || nextIndex >= values.length) return;
+    const swapped = values[index]!;
+    values[index] = values[nextIndex]!;
+    values[nextIndex] = swapped;
+    const option = ranking.options.find((candidate) => candidate.value === value);
+    const label = option ? resolveLocalizedText(option.label, locale) : value;
+    setRankingStatus({ [ranking.id]: `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}` });
+    applyAnswer(() => survey.setAnswer(ranking.id, values), true);
+    cell.pendingFocusId.set(
+      rankingMoveId(
+        definition,
+        ranking.id,
+        option ? ranking.options.indexOf(option) : rankingOptionIndex(ranking, value),
+        direction,
+      ),
+    );
+  }
+
+  function summaryClick(targetId: string, event: MouseEvent<HTMLAnchorElement>): void {
+    event.preventDefault();
+    const target = findElementById(cell.root.value, targetId);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function formSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    proceed();
+  }
+
+  function motionToggle(checked: boolean): void {
+    setMotion(!checked);
+  }
+
+  useEffect(() => {
+    cell.destroyed.set(false);
+    return () => {
+      cell.destroyed.set(true);
+      const exit = cell.activeExit.value;
+      if (exit) {
+        cell.activeExit.set(null);
+        exit.handle.cancel();
+        exit.cleanup();
+      }
+    };
+  }, [cell]);
+
+  const baseState = frozenState ?? state;
+  const viewState: State = localErrors === null ? baseState : { ...baseState, errors: localErrors };
+  useEffect(() => {
+    if (cell.skipFocus.value) {
+      cell.skipFocus.set(false);
+      cell.previousState.set(state);
+      return;
+    }
+    if (frozenState !== null) {
+      cell.previousState.set(state);
+      return;
+    }
+    const pendingId = cell.pendingFocusId.value;
+    if (pendingId !== null) {
+      cell.pendingFocusId.set(null);
+      cell.previousState.set(state);
+      focusElementByIdAt(cell.root.value, pendingId);
+      return;
+    }
+    const pendingIntent = cell.pendingFocus.value;
+    if (pendingIntent !== null) {
+      cell.pendingFocus.set(null);
+      cell.previousState.set(state);
+      focusIntentTargetAt(cell.root.value, pendingIntent);
+      return;
+    }
+    const previous = cell.previousState.value;
+    cell.previousState.set(state);
+    const nextView = localErrors === null ? baseState : { ...baseState, errors: localErrors };
+    const intent = focusIntent(previous, nextView);
+    if (intent !== null) focusIntentTargetAt(cell.root.value, intent);
+  }, [baseState, frozenState, localErrors, state, cell]);
+
+  const handlers: SurveyHandlers = {
+    otherInput,
+    controlInput,
+    controlChange,
+    controlKeyUp,
+    controlWheel,
+    rankMove,
+    summaryClick,
+    formSubmit,
+    goBack,
+    retry: () => {
+      void submit();
+    },
+    motionToggle,
+  };
+
+  const ctx: RenderContext = {
+    input: {
+      def: definition,
+      state: viewState,
+      rankingStatus,
+      locale,
+      unstyled,
+      prefilled: prepared.prefilled,
+      rejectedCount: prepared.rejectedCount,
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      submitting,
+      submitError,
+      exitHook,
+      skipAnimations,
+    },
+    handlers,
+  };
+
+  return createElement(SurveyView, { ctx, attachRoot: setRoot });
+}
