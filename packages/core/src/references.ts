@@ -1,6 +1,6 @@
 import type { HiddenField, Question, QuestionGrid, Section, SurveyDefinition } from './types.generated.js';
 
-export type QuestionEntry = {
+type QuestionEntry = {
   question: Question;
   index: number;
   sectionIndex: number;
@@ -54,7 +54,7 @@ export type Target =
   | { kind: 'other'; entry: QuestionEntry; question: Question }
   | { kind: 'hidden'; field: HiddenField; id: string };
 
-export type ReferenceErrorCode =
+type ReferenceErrorCode =
   | 'logic/unknown-question'
   | 'logic/unknown-hidden'
   | 'logic/unknown-grid-row'

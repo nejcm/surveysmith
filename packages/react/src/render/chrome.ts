@@ -6,6 +6,7 @@ import type { RenderContext } from './context.js';
 import {
   answerAt,
   errorGroups,
+  otherInputId,
   prefilledKeyMatches,
   questionAttrs,
   surveyPrefix,
@@ -128,7 +129,7 @@ export function OtherField({
   otherInvalid: boolean;
   ctx: RenderContext;
 }) {
-  const otherId = `${chrome.prefix}-${question.id}-other`;
+  const otherId = otherInputId(ctx.input.def, question.id);
   const raw = answerAt(ctx.input.state.answers, `${question.id}.other`);
   const text = typeof raw === 'string' ? raw : '';
   const prefilledOther = prefilledKeyMatches(ctx.input, question, `${question.id}.other`);

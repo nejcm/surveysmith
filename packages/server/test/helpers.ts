@@ -3,7 +3,7 @@ import type { Submission, SurveyDefinition } from '@surveysmith/core';
 import { createSubmitHandler } from '../src/index';
 import type { SubmitContext, SubmitHandler, SubmitHandlerOptions } from '../src/index';
 
-export const testDefinition: SurveyDefinition = {
+const testDefinition: SurveyDefinition = {
   schemaVersion: 1,
   id: 'server-test',
   title: 'Server test',

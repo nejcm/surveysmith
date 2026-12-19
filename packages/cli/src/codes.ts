@@ -19,7 +19,7 @@ export const SCHEMA_KEYWORD_CODES = {
   'false schema': 'schema/false-schema',
 } as const;
 
-export const SCHEMA_LOADER_CODES = ['schema/parse-error', 'schema/duplicate-key'] as const;
+const SCHEMA_LOADER_CODES = ['schema/parse-error', 'schema/duplicate-key'] as const;
 
 export const SCHEMA_CODES: readonly string[] = [...SCHEMA_LOADER_CODES, ...Object.values(SCHEMA_KEYWORD_CODES)];
 

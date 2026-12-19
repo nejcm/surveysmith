@@ -47,7 +47,7 @@ function mapIssues(issues: Issue[], sourceMap: SourceMap): Diagnostic[] {
   });
 }
 
-export function validateSource(source: string): ValidationOutcome {
+function validateSource(source: string): ValidationOutcome {
   const loaded = loadSource(source);
   if (!loaded.ok) {
     return { ok: false, diagnostics: sortDiagnostics(loaded.diagnostics) };

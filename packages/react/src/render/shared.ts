@@ -15,7 +15,7 @@ import { SV_ATTR } from '../contract.js';
 
 export type HeadingTag = 'h3' | 'h4';
 
-export const RENDERABLE_TYPE_NAMES = [
+const RENDERABLE_TYPE_NAMES = [
   'single',
   'multi',
   'grid',
@@ -198,13 +198,13 @@ function sameGridAnswer(question: QuestionGrid, current: unknown, prefilled: unk
   return true;
 }
 
-export function selectsOther(question: Question, value: unknown): boolean {
+function selectsOther(question: Question, value: unknown): boolean {
   if (question.type === 'single') return value === 'other';
   if (question.type === 'multi') return arrayContains(value, 'other');
   return false;
 }
 
-export function isOtherEnabled(question: Question): boolean {
+function isOtherEnabled(question: Question): boolean {
   return (question.type === 'single' || question.type === 'multi') && question.other === true;
 }
 
@@ -289,7 +289,7 @@ export function prefilledKeyMatches(input: RenderInput, question: Question, key:
   }
 }
 
-export function questionPrefilled(input: RenderInput, question: Question): boolean {
+function questionPrefilled(input: RenderInput, question: Question): boolean {
   if (prefilledKeyMatches(input, question, question.id)) return true;
   return isOtherEnabled(question) && prefilledKeyMatches(input, question, `${question.id}.other`);
 }
@@ -443,7 +443,7 @@ function primaryControlId(
   }
 }
 
-export function errorTargetId(input: RenderInput, question: Question, issue: Issue): string | null {
+function errorTargetId(input: RenderInput, question: Question, issue: Issue): string | null {
   if (issue.path.endsWith('.other')) {
     const base = answerAt(input.state.answers, question.id);
     if (isOtherEnabled(question) && selectsOther(question, base)) {

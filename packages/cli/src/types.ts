@@ -1,4 +1,4 @@
-export type IssueSeverity = 'error' | 'warning';
+type IssueSeverity = 'error' | 'warning';
 
 export type Issue = {
   code: string;

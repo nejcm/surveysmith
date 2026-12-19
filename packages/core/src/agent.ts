@@ -13,6 +13,7 @@ import {
   validateQuestionValue,
 } from './answers.js';
 import { canonicalJson } from './hash.js';
+import { OPERATORS } from './operators.js';
 import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references.js';
 import { resolvePath } from './path.js';
 
@@ -445,8 +446,7 @@ function describeCondition(
       target = resolved.target;
       subject = describeTarget(target, locale).subject;
     }
-    const operators = ['eq', 'ne', 'in', 'notIn', 'gt', 'gte', 'lt', 'lte', 'contains', 'answered'] as const;
-    for (const operator of operators) {
+    for (const operator of OPERATORS) {
       if (!Object.hasOwn(node, operator)) continue;
       const literal = node[operator];
       if (operator === 'answered') {

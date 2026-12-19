@@ -30,7 +30,13 @@ import {
   resolveLocalizedText,
 } from './render/shared.js';
 import { readHiddenFields } from './query.js';
-import { beginTransition, exitBackAction, type ExitContext, type TransitionHandle } from './exit.js';
+import {
+  beginTransition,
+  createMotionController,
+  exitBackAction,
+  type ExitContext,
+  type TransitionHandle,
+} from './exit.js';
 import { focusIntent, type FocusIntent } from './focus.js';
 import { canonicalValue, definitionKey, normalizePrefillFragment } from './definition-key.js';
 
@@ -212,16 +218,32 @@ function focusElementByIdAt(root: HTMLElement | null, id: string): void {
   if (element) element.focus();
 }
 
-function runFadeAt(root: HTMLElement | null, unstyledMode: boolean): void {
-  if (unstyledMode || root === null) return;
+const activeFadeListeners = new WeakMap<HTMLElement, (event: Event) => void>();
+
+function clearFadeAt(root: HTMLElement | null): void {
+  if (root === null) return;
+  const previous = activeFadeListeners.get(root);
+  if (previous === undefined) return;
+  root.removeEventListener('animationend', previous);
+  activeFadeListeners.delete(root);
+}
+
+function runFadeAt(root: HTMLElement | null, unstyledMode: boolean): (() => void) | undefined {
+  if (unstyledMode || root === null) return undefined;
+  clearFadeAt(root);
   root.classList.remove(SV_CLASS.fade);
   void root.offsetWidth;
   root.classList.add(SV_CLASS.fade);
-  const clear = (): void => {
+  const clear = (event: Event): void => {
+    if (event.target !== root) return;
     root.classList.remove(SV_CLASS.fade);
-    root.removeEventListener('animationend', clear);
+    clearFadeAt(root);
   };
+  activeFadeListeners.set(root, clear);
   root.addEventListener('animationend', clear);
+  return () => {
+    if (activeFadeListeners.get(root) === clear) clearFadeAt(root);
+  };
 }
 
 function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): ReactNode {
@@ -241,7 +263,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     activeExit: new Cell<ActiveExit | null>(null),
     submitting: new Cell(false),
     acting: new Cell(false),
-    motion: new Cell({ userMotion: true }),
+    motion: createMotionController(prefersReducedMotion),
     localErrors: new Cell<Record<string, Issue[]> | null>(null),
     pendingFocus: new Cell<FocusIntent | null>(null),
     pendingFocusId: new Cell<string | null>(null),
@@ -413,7 +435,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
               return props.onExit!(element, context);
             },
       timeoutMs: props.exitTimeoutMs,
-      motionEnabled: cell.motion.value.userMotion && !prefersReducedMotion(),
+      motionEnabled: cell.motion.enabled(),
       commit: () => {
         previous = survey.getState();
         updateLocalErrors(null);
@@ -540,8 +562,8 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
 
   function setMotion(enabled: boolean): void {
     if (cell.destroyed.value) return;
-    cell.motion.set({ userMotion: enabled });
-    setSkipAnimations(!enabled);
+    cell.motion.setMotion(enabled);
+    setSkipAnimations(!cell.motion.userMotion());
     if (!enabled && cell.activeExit.value) {
       skipActiveExit();
     }
@@ -632,10 +654,6 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     }
     if (question.type === 'number' || question.type === 'date') {
       syncInputAnswer(question, element as HTMLInputElement);
-      return;
-    }
-    if (question.type === 'text' || question.type === 'longtext') {
-      syncInputAnswer(question, element as HTMLInputElement | HTMLTextAreaElement);
       return;
     }
     if (element instanceof HTMLInputElement) {
@@ -812,7 +830,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
 
   useEffect(() => {
     if (fadeRequest === 0) return;
-    runFadeAt(cell.root.value, unstyled);
+    return runFadeAt(cell.root.value, unstyled);
   }, [fadeRequest, cell, unstyled]);
 
   const handlers: SurveyHandlers = {

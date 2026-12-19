@@ -2,7 +2,7 @@ import { isAlias, isMap, isNode, isScalar, isSeq, LineCounter, parseDocument, ty
 import type { Diagnostic } from './types.js';
 
 export const MAX_INPUT_BYTES = 1024 * 1024;
-export const MAX_ALIAS_COUNT = 100;
+const MAX_ALIAS_COUNT = 100;
 
 export type SourcePosition = { line: number; column: number };
 
@@ -18,14 +18,14 @@ export type BooleanLikeScalar = {
   column: number;
 };
 
-export type LoadedSource = {
+type LoadedSource = {
   ok: true;
   value: unknown;
   sourceMap: SourceMap;
   booleanLikeScalars: BooleanLikeScalar[];
 };
 
-export type LoadFailure = {
+type LoadFailure = {
   ok: false;
   diagnostics: Diagnostic[];
 };

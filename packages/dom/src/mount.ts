@@ -419,15 +419,26 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     paint();
   }
 
+  let fadeListener: ((event: Event) => void) | null = null;
+
+  function clearFade(): void {
+    if (fadeListener === null) return;
+    root.removeEventListener('animationend', fadeListener);
+    fadeListener = null;
+  }
+
   function runFade(): void {
     if (options.unstyled === true) return;
+    clearFade();
     root.classList.remove(SV_CLASS.fade);
     void root.offsetWidth;
     root.classList.add(SV_CLASS.fade);
-    const clear = (): void => {
+    const clear = (event: Event): void => {
+      if (event.target !== root) return;
       root.classList.remove(SV_CLASS.fade);
-      root.removeEventListener('animationend', clear);
+      clearFade();
     };
+    fadeListener = clear;
     root.addEventListener('animationend', clear);
   }
 
@@ -926,6 +937,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     setMotion,
     destroy() {
       destroyed = true;
+      clearFade();
       if (activeExit) {
         activeExit.handle.cancel();
         cleanupActiveExit();

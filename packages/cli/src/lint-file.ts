@@ -12,7 +12,7 @@ function isLocaleMap(value: unknown): value is Record<string, string> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function estimateQuestionSeconds(question: Question): number {
+function estimateQuestionSeconds(question: Question): number {
   switch (question.type) {
     case 'info':
       return 5;
@@ -38,7 +38,7 @@ export function estimateQuestionSeconds(question: Question): number {
   }
 }
 
-export function estimateCompletionTime(definition: SurveyDefinition): { questions: number; seconds: number } {
+function estimateCompletionTime(definition: SurveyDefinition): { questions: number; seconds: number } {
   let questions = 0;
   let seconds = 0;
   for (const section of definition.sections) {

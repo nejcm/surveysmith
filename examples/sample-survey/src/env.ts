@@ -1,4 +1,4 @@
-export interface D1PreparedStatement {
+interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
 }
 
@@ -7,11 +7,11 @@ export interface D1Database {
   batch(statements: D1PreparedStatement[]): Promise<unknown>;
 }
 
-export interface RateLimitBinding {
+interface RateLimitBinding {
   limit(input: { key: string }): Promise<{ success: boolean }>;
 }
 
-export interface AssetBinding {
+interface AssetBinding {
   fetch(request: Request): Promise<Response>;
 }
 

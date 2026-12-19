@@ -11,6 +11,7 @@ import {
   markAttr,
   optionInputId,
   orderedOptions,
+  otherOptionId,
   prefilledKeyMatches,
   questionChrome,
   resolveLocalizedText,
@@ -52,7 +53,7 @@ export function SingleRenderer({ question: rawQuestion, ctx }: QuestionRendererP
     const otherProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
-      id: `${chrome.prefix}-${question.id}-other-option`,
+      id: otherOptionId(input.def, question.id),
       name: `${chrome.prefix}-${question.id}`,
       value: 'other',
       required: chrome.required,

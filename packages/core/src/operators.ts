@@ -71,7 +71,7 @@ export function getOperator(leaf: ConditionLeaf): { operator: Operator; value: u
   return null;
 }
 
-export function isFiniteNumber(value: unknown): value is number {
+function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 

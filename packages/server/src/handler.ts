@@ -1,6 +1,6 @@
 import { hashDefinition, validateSubmission } from '@surveysmith/core';
 import type { Issue, QuestionType, Submission, SurveyDefinition } from '@surveysmith/core';
-import type { Guard, GuardHeaders, GuardRejection } from './guards.js';
+import type { Guard, GuardHeaders, GuardResult } from './guards.js';
 import { issue } from './issues.js';
 
 export const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
@@ -179,22 +179,21 @@ export function createSubmitHandler(definition: SurveyDefinition, options: Submi
       const now = nowFn();
       const clean = validation.clean;
       for (const guard of guards) {
-        let result;
+        let result: GuardResult;
         try {
           result = await guard.check({ request, submission: clean, now });
         } catch {
           return internalError();
         }
         if (result.ok) continue;
-        const rejection = result as GuardRejection;
         const status =
-          typeof rejection.status === 'number' &&
-          Number.isInteger(rejection.status) &&
-          rejection.status >= 400 &&
-          rejection.status <= 599
-            ? rejection.status
+          typeof result.status === 'number' &&
+          Number.isInteger(result.status) &&
+          result.status >= 400 &&
+          result.status <= 599
+            ? result.status
             : 400;
-        return jsonResponse(status, errorBody([rejection.issue]), rejection.headers);
+        return jsonResponse(status, errorBody([result.issue]), result.headers);
       }
       let submitted: SubmitResult;
       try {

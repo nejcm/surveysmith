@@ -2,7 +2,7 @@ import type { SurveyDefinition } from '@surveysmith/core';
 
 export const MAX_RESPONSE_LINE_BYTES = 1024 * 1024;
 export const MAX_EXPORT_WARNINGS = 100;
-export const MAX_RECORD_DEPTH = 4096;
+const MAX_RECORD_DEPTH = 4096;
 
 export type ExportRecord = {
   id?: unknown;
@@ -354,7 +354,7 @@ export function recordWarnings(
 
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;
 
-export function formatCsvCell(value: string): string {
+function formatCsvCell(value: string): string {
   let cell = value;
   if (cell.length > 0 && FORMULA_PREFIX.test(cell)) cell = `'${cell}`;
   if (/[",\r\n]/.test(cell)) cell = `"${cell.replaceAll('"', '""')}"`;

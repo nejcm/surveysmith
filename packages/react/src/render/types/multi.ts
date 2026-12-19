@@ -12,6 +12,7 @@ import {
   markAttr,
   optionInputId,
   orderedOptions,
+  otherOptionId,
   prefilledKeyMatches,
   questionChrome,
   resolveLocalizedText,
@@ -52,7 +53,7 @@ export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
     const otherProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'checkbox',
-      id: `${chrome.prefix}-${question.id}-other-option`,
+      id: otherOptionId(input.def, question.id),
       name: `${chrome.prefix}-${question.id}`,
       value: 'other',
       'aria-invalid': markAttr(errors.base),

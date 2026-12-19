@@ -485,4 +485,63 @@ test.describe('exit hook', () => {
     expect(exits.length).toBe(4);
     expect(exits.every((entry) => entry.inert === true && entry.ariaHidden === 'true')).toBe(true);
   });
+
+  test('fade ignores bubbled animationend events and detaches prior pending listeners', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await loadExit(page, 'mode=never&timeout=5000');
+    await page.addStyleTag({ content: '.sv-fade { animation: none !important; }' });
+    await page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>('.sv-root');
+      if (!root) throw new Error('missing .sv-root');
+      const active = new Set<EventListenerOrEventListenerObject>();
+      const origAdd = EventTarget.prototype.addEventListener;
+      const origRemove = EventTarget.prototype.removeEventListener;
+      root.addEventListener = function (
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: boolean | AddEventListenerOptions,
+      ) {
+        if (type === 'animationend' && listener !== null) active.add(listener);
+        origAdd.call(this, type, listener, options);
+      };
+      root.removeEventListener = function (
+        type: string,
+        listener: EventListenerOrEventListenerObject | null,
+        options?: boolean | EventListenerOptions,
+      ) {
+        if (type === 'animationend' && listener !== null) active.delete(listener);
+        origRemove.call(this, type, listener, options);
+      };
+      (globalThis as unknown as { fadeListenerCount?: () => number }).fadeListenerCount = () => active.size;
+    });
+
+    const listenerCount = () =>
+      page.evaluate(() => (globalThis as unknown as { fadeListenerCount: () => number }).fadeListenerCount());
+
+    await choose(page, 'q1', 'a');
+    await page.locator('button[data-sv-action="next"]').click();
+    await expectPageHeadingFocused(page, 'Two');
+    await expect(page.locator('.sv-root')).toHaveClass(/sv-fade/);
+    expect(await listenerCount()).toBe(1);
+
+    await page.evaluate(() => {
+      const heading = document.querySelector('[data-sv-page-heading]');
+      heading?.dispatchEvent(new Event('animationend', { bubbles: true }));
+    });
+    await expect(page.locator('.sv-root')).toHaveClass(/sv-fade/);
+    expect(await listenerCount()).toBe(1);
+
+    await choose(page, 'q2', 'a');
+    await page.locator('button[data-sv-action="next"]').click();
+    await expectPageHeadingFocused(page, 'Three');
+    await expect(page.locator('.sv-root')).toHaveClass(/sv-fade/);
+    expect(await listenerCount()).toBe(1);
+
+    await page.evaluate(() => {
+      const root = document.querySelector('.sv-root');
+      root?.dispatchEvent(new Event('animationend', { bubbles: true }));
+    });
+    await expect(page.locator('.sv-root')).not.toHaveClass(/sv-fade/);
+    expect(await listenerCount()).toBe(0);
+  });
 });

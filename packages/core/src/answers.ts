@@ -89,7 +89,7 @@ export function ownProp(object: unknown, key: string): unknown {
   }
 }
 
-export function isAccessor(object: unknown, key: string): boolean {
+function isAccessor(object: unknown, key: string): boolean {
   try {
     const descriptor = Object.getOwnPropertyDescriptor(object, key);
     return descriptor !== undefined && !('value' in descriptor);

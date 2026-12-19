@@ -1,7 +1,7 @@
 import type { VNode, VNodeChild, VNodeProps } from '../src/vdom';
 import { isVNode } from '../src/vdom';
 
-export function elements(node: VNodeChild): VNode[] {
+function elements(node: VNodeChild): VNode[] {
   if (!isVNode(node)) return [];
   const out: VNode[] = [node];
   for (const child of node.children ?? []) out.push(...elements(child));
@@ -21,7 +21,7 @@ export function hasAttr(node: VNode, name: string): boolean {
   return node.attrs !== undefined && Object.hasOwn(node.attrs, name);
 }
 
-export function classes(node: VNode): string[] {
+function classes(node: VNode): string[] {
   return (attr(node, 'class') ?? '').split(/\s+/).filter((value) => value !== '');
 }
 
