@@ -6,7 +6,7 @@ This directory is the maintained source for verifying surveysmith changes. Pick 
 
 - Run every command from the checkout root.
 - Dependencies are installed with `bun install --frozen-lockfile`.
-- `.claude/skills/verify-surveysmith/doctor.sh` exits `0`: every `dist/` is current and no other checkout holds ports 4173, 4174 or 8788.
+- `.claude/skills/verify-surveysmith/doctor.sh` exits `0`: Bun is installed, every `dist/` is current, no other checkout holds ports 4173 or 4174, and 8788 is free.
 - Never drive a server that this run or Playwright did not start.
 
 ## Driving conventions
@@ -21,7 +21,7 @@ This directory is the maintained source for verifying surveysmith changes. Pick 
 
 - CLI and script proof is the command, its `ok` or `FAIL` lines and the exit code.
 - Playwright proof is the `N passed` line with the spec files and projects named, plus the trace in `test-results/` on failure.
-- Record the feature ID and the route used with every log.
+- Record the feature ID and the route used with every log. `record.sh` writes each run to `.research/verify/` (gitignored); report from those logs and do not commit them.
 - Report a route you could not run with the command attempted and the unmet precondition.
 - Do not report a skipped route as verified through a different one.
 
@@ -43,18 +43,3 @@ Each feature file starts with an H1 title and one paragraph describing the behav
 - [React adapter](./react-adapter.md) covers `@surveysmith/react` hydration and the shared specs rendered by React.
 - [Docs site](./docs-site.md) covers the static docs build, its links and its browser check.
 - [Worker example](./worker-example.md) covers the sample Cloudflare Worker submit path, D1 rows, export and analysis.
-
-## Last proof run
-
-Filled by the most recent run that drove the map. Logs live in `.research/verify/` of the checkout that ran them. This run drove the uncommitted skill on top of `0a151cc`.
-
-| Feature           | Command                                                                                                                                         | Result                                                                                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| survey-definition | `bun run verify:survey examples/sample-survey/survey.yaml`, also with `--query src=referral`, a schema-invalid fixture and no arguments         | 2026-12-19: exit `0` with walk `... -> complete` and `Getting here -> screen-out`; exit `1` `FAIL validate`; exit `2` usage |
-| sample-survey     | `verify:survey`, `bun run check`, `e2e/sample.e2e.ts e2e/exit.e2e.ts` on `chromium-desktop` and `webkit-desktop`, `bun run e2e:example`         | 2026-12-19: all exit `0`; YAML not edited, so the refresh steps were not exercised                                          |
-| repository-check  | `bun run check`                                                                                                                                 | 2026-12-19: exit `0`, 579 pass, 0 fail, 5 s                                                                                 |
-| dom-renderer      | `bunx playwright test e2e/sample.e2e.ts e2e/exit.e2e.ts --project chromium-desktop --project webkit-desktop`                                    | 2026-12-19: 40 passed, 16 s                                                                                                 |
-| react-adapter     | `e2e/react-smoke.e2e.ts` on `chromium-desktop` and `webkit-desktop`; `e2e/sample.e2e.ts` on `chromium-react-desktop` and `webkit-react-desktop` | 2026-12-19: 34 passed, 12 passed                                                                                            |
-| docs-site         | `bun run site`, then `e2e/site.e2e.ts` on `chromium-320`, `chromium-desktop`, `webkit-320`, `webkit-desktop`                                    | 2026-12-19: 4 passed, 11 s                                                                                                  |
-| worker-example    | `bun run e2e:example`                                                                                                                           | 2026-12-19: 4 passed, 41 s                                                                                                  |
-| all               | `bun run e2e`                                                                                                                                   | Not run (about 6 minutes)                                                                                                   |

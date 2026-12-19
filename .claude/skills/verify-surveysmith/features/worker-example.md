@@ -30,4 +30,4 @@ Preconditions:
 - The manual `dev` command reads `examples/sample-survey/.dev.vars`. Never read or print it; `e2e:example` passes its own test values and does not need it.
 - The example config never reuses a server, so a stray listener on 8788 fails the run instead of being tested.
 - Without network access the Turnstile path fails; report it as unreachable with that reason, not as a product failure.
-- Deploying needs a Cloudflare account and is a human gate; never run `bun run deploy`.
+- Deploying needs a Cloudflare account and is a human gate; never run the `deploy` script in `examples/sample-survey/package.json` (`bun run --cwd examples/sample-survey deploy`).
