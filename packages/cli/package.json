@@ -7,9 +7,6 @@
     "url": "git+https://github.com/nejcm/surveysmith.git",
     "directory": "packages/cli"
   },
-  "scripts": {
-    "prepack": "node prepack.mjs"
-  },
   "bin": {
     "surveysmith": "./dist/cli.js"
   },
@@ -28,6 +25,9 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "scripts": {
+    "prepack": "node prepack.mjs"
   },
   "dependencies": {
     "@surveysmith/core": "^0.1.0",

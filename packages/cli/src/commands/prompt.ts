@@ -1,11 +1,12 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 import { buildRespondentPrompt, normalizePromptUrl } from '@surveysmith/core/agent';
 import { resolve } from 'node:path';
-import { errorMessage, formatDiagnostic, sanitizeText, usageError } from '../format.js';
+import { errorMessage, sanitizeText, usageError } from '../format.js';
 import { helpText } from '../help.js';
 import { readSourceFile } from '../source-file.js';
-import type { Diagnostic, RunResult } from '../types.js';
+import type { RunResult } from '../types.js';
 import { validateSourceSafe } from '../validate/validate-file.js';
+import { validationFailure } from './shared.js';
 
 type PromptArgs = {
   file: string;
@@ -50,11 +51,6 @@ function parsePromptArgs(args: string[]): PromptArgs | string {
     return `option --url: ${errorMessage(error)}`;
   }
   return { file, url, help: false };
-}
-
-function validationFailure(displayPath: string, diagnostics: Diagnostic[]): RunResult {
-  const lines = diagnostics.map((diagnostic) => formatDiagnostic(displayPath, diagnostic));
-  return { code: 1, stdout: '', stderr: lines.length > 0 ? `${lines.join('\n')}\n` : '' };
 }
 
 export async function runPrompt(args: string[], cwd: string): Promise<RunResult> {

@@ -1,5 +1,5 @@
 import { hashDefinition, type SurveyDefinition } from '@surveysmith/core';
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, openSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createAtomicWriter, sameExistingFile, type AtomicWriter } from '../atomic.js';
 import {
@@ -8,18 +8,16 @@ import {
   findUnknownExcludeId,
   formatCsvRow,
   MAX_EXPORT_WARNINGS,
-  MAX_RESPONSE_LINE_BYTES,
   parseExportRecord,
   recordWarnings,
-  type DefinitionIds,
-  type ExportColumn,
-  type ExportRecord,
 } from '../export/export-file.js';
-import { errorMessage, formatDiagnostic, sanitizeText, usageError } from '../format.js';
+import { readJsonLines } from '../export/jsonl-reader.js';
+import { errorMessage, sanitizeText, usageError } from '../format.js';
 import { helpText } from '../help.js';
 import { readSourceFile } from '../source-file.js';
 import type { RunResult } from '../types.js';
 import { validateSourceSafe } from '../validate/validate-file.js';
+import { parseOut, validationFailure } from './shared.js';
 
 type ExportArgs = {
   definition: string;
@@ -51,15 +49,10 @@ function parseExportArgs(args: string[]): ExportArgs | string {
       noMeta = true;
     } else if (arg === '--help' || arg === '-h') {
       help = true;
-    } else if (arg === '--out') {
-      const value = args[index + 1];
-      if (value === undefined || value === '' || value.startsWith('-')) return 'option --out requires a file path';
-      out = value;
-      index += 1;
-    } else if (arg.startsWith('--out=')) {
-      const value = arg.slice('--out='.length);
-      if (value === '' || value.startsWith('-')) return 'option --out requires a file path';
-      out = value;
+    } else if (arg === '--out' || arg.startsWith('--out=')) {
+      out = parseOut(arg, args[index + 1]);
+      if (out === undefined) return 'option --out requires a file path';
+      if (arg === '--out') index += 1;
     } else if (arg === '--def') {
       const value = args[index + 1];
       if (value === undefined || value === '' || value.startsWith('-')) return 'option --def requires a file path';
@@ -109,60 +102,6 @@ function parseExportArgs(args: string[]): ExportArgs | string {
   if (definition === undefined) return 'missing <definition>';
   if (responses === undefined) return 'missing <responses.jsonl>';
   return { definition, responses, out, excludes, noMeta, help: false };
-}
-
-function validationFailure(displayPath: string, diagnostics: Parameters<typeof formatDiagnostic>[1][]): RunResult {
-  const lines = diagnostics.map((diagnostic) => formatDiagnostic(displayPath, diagnostic));
-  return { code: 1, stdout: '', stderr: lines.length > 0 ? `${lines.join('\n')}\n` : '' };
-}
-
-type LineResult = { ok: true; record: ExportRecord } | { ok: false; reason: string };
-
-function processLine(
-  lineBuffer: Buffer,
-  lineNumber: number,
-  emit: (chunk: string) => void,
-  columns: ExportColumn[],
-  definition: SurveyDefinition,
-  ids: DefinitionIds,
-  expectedHash: string,
-  addWarning: (warning: string) => void,
-  setFatal: (line: number, reason: string) => void,
-): boolean {
-  if (lineBuffer.length > MAX_RESPONSE_LINE_BYTES) {
-    setFatal(lineNumber, `line exceeds ${MAX_RESPONSE_LINE_BYTES} bytes`);
-    return false;
-  }
-  const withoutCr =
-    lineBuffer.length > 0 && lineBuffer[lineBuffer.length - 1] === 0x0d
-      ? lineBuffer.subarray(0, lineBuffer.length - 1)
-      : lineBuffer;
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(withoutCr);
-  } catch {
-    setFatal(lineNumber, 'invalid UTF-8');
-    return false;
-  }
-  const parsed: LineResult = parseExportRecord(text);
-  if (!parsed.ok) {
-    setFatal(lineNumber, parsed.reason);
-    return false;
-  }
-  let row: string;
-  try {
-    for (const warning of recordWarnings(definition, ids, parsed.record, expectedHash)) {
-      addWarning(`line ${lineNumber}: ${warning}`);
-    }
-    row = formatCsvRow(columns.map((column) => column.value(parsed.record)));
-  } catch (error) {
-    const message = errorMessage(error);
-    const nested = error instanceof RangeError || /stack|too deep/i.test(message);
-    setFatal(lineNumber, nested ? 'record nested too deeply' : 'record could not be serialized');
-    return false;
-  }
-  emit(row);
-  return true;
 }
 
 function formatWarningsStderr(
@@ -241,6 +180,7 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
       ioPhase = 'write';
       writer.write(chunk);
     } else outputChunks.push(chunk);
+    ioPhase = 'read';
   };
 
   const warnings: string[] = [];
@@ -250,67 +190,33 @@ export async function runExport(args: string[], cwd: string): Promise<RunResult>
     if (warnings.length < MAX_EXPORT_WARNINGS) warnings.push(warning);
   };
   let fatal: { line: number; reason: string } | undefined;
-  const setFatal = (line: number, reason: string) => {
-    fatal = { line, reason };
-  };
-
   let ioFailure: { phase: 'read' | 'write'; error: unknown } | undefined;
   try {
     emit(formatCsvRow(columns.map((column) => column.header)));
-    const chunk = Buffer.allocUnsafe(64 * 1024);
-    let pending: Buffer[] = [];
-    let pendingBytes = 0;
-    let lineNumber = 0;
-    let failed = false;
-
-    while (!failed) {
-      ioPhase = 'read';
-      const bytesRead = readSync(fd, chunk, 0, chunk.length, null);
-      if (bytesRead === 0) break;
-      let start = 0;
-      while (start < bytesRead) {
-        const newlineIndex = chunk.indexOf(0x0a, start);
-        const newline = newlineIndex === -1 || newlineIndex >= bytesRead ? -1 : newlineIndex;
-        if (newline === -1) {
-          const remaining = bytesRead - start;
-          if (pendingBytes + remaining > MAX_RESPONSE_LINE_BYTES) {
-            lineNumber += 1;
-            setFatal(lineNumber, `line exceeds ${MAX_RESPONSE_LINE_BYTES} bytes`);
-            failed = true;
-          } else {
-            pending.push(Buffer.from(chunk.subarray(start, bytesRead)));
-            pendingBytes += remaining;
-          }
-          break;
-        }
-        const segment = chunk.subarray(start, newline);
-        if (pendingBytes + segment.length > MAX_RESPONSE_LINE_BYTES) {
-          lineNumber += 1;
-          setFatal(lineNumber, `line exceeds ${MAX_RESPONSE_LINE_BYTES} bytes`);
-          failed = true;
-          break;
-        }
-        lineNumber += 1;
-        let lineBuffer: Buffer;
-        if (pending.length === 0) {
-          lineBuffer = segment;
-        } else {
-          pending.push(Buffer.from(segment));
-          lineBuffer = Buffer.concat(pending);
-          pending = [];
-          pendingBytes = 0;
-        }
-        if (!processLine(lineBuffer, lineNumber, emit, columns, definition, ids, expectedHash, addWarning, setFatal)) {
-          failed = true;
-          break;
-        }
-        start = newline + 1;
+    for (const result of readJsonLines(fd)) {
+      if ('reason' in result) {
+        fatal = result;
+        break;
       }
-    }
-    if (!failed && pendingBytes > 0) {
-      lineNumber += 1;
-      const lineBuffer = pending.length === 1 ? (pending[0] as Buffer) : Buffer.concat(pending);
-      processLine(lineBuffer, lineNumber, emit, columns, definition, ids, expectedHash, addWarning, setFatal);
+      const { line, text } = result;
+      const parsedRecord = parseExportRecord(text);
+      if (!parsedRecord.ok) {
+        fatal = { line, reason: parsedRecord.reason };
+        break;
+      }
+      const { record } = parsedRecord;
+      let row: string;
+      try {
+        for (const warning of recordWarnings(definition, ids, record, expectedHash)) {
+          addWarning(`line ${line}: ${warning}`);
+        }
+        row = formatCsvRow(columns.map((column) => column.value(record)));
+      } catch (error) {
+        const nested = error instanceof RangeError || /stack|too deep/i.test(errorMessage(error));
+        fatal = { line, reason: nested ? 'record nested too deeply' : 'record could not be serialized' };
+        break;
+      }
+      emit(row);
     }
   } catch (error) {
     ioFailure = { phase: ioPhase, error };

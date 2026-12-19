@@ -67,6 +67,8 @@ test('validation, structural and lint source literals match the documented table
     'packages/core/src/operators.ts',
     'packages/cli/src/codes.ts',
     'packages/cli/src/validate/lint-file.ts',
+    'packages/cli/src/validate/ajv-errors.ts',
+    'packages/cli/src/validate/schema.ts',
     'packages/cli/src/validate/structure.ts',
     'packages/cli/src/validate/loader.ts',
     'packages/cli/src/source-file.ts',
