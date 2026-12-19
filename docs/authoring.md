@@ -46,7 +46,7 @@ From the checkout root, run `bun install --frozen-lockfile` and `bun run build`,
 4. Regenerate the prompt snapshot with `bun packages/cli/dist/cli.js prompt examples/sample-survey/survey.yaml --url https://survey.example/ > packages/core/test/__snapshots__/respondent-prompt.txt`.
 5. If rendered text or structure changed, run `bunx playwright test e2e/sample.e2e.ts --project chromium-desktop --update-snapshots` and review the `e2e/__snapshots__/sample-*-aria.txt` diff.
 6. If a label, id, option value or path changed, search for the old text (`git grep -n '<old text>'`) and update `e2e/sample.e2e.ts`, `e2e/example.e2e.ts`, `examples/sample-survey/test/example.test.ts` and the path description in [examples/sample-survey/README.md](../examples/sample-survey/README.md).
-7. Run `bun run verify:survey examples/sample-survey/survey.yaml`, `bun run check` and the sample e2e commands in [AGENTS.md](../AGENTS.md#verify-your-change).
+7. Run `bun run verify:survey examples/sample-survey/survey.yaml`, `bun run check` and the sample e2e commands in the [sample survey verification recipe](../.claude/skills/verify-surveysmith/features/sample-survey.md).
 
 `bun run check` names any stale JSON copy, golden hash or prompt snapshot and how to refresh it.
 

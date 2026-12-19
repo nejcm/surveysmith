@@ -115,6 +115,7 @@ test('repository markdown links resolve to files and headings', () => {
     'README.md',
     'examples/sample-survey/README.md',
     ...new Bun.Glob('docs/*.md').scanSync('.'),
+    ...new Bun.Glob('.claude/skills/**/*.md').scanSync('.'),
   ];
   for (const source of sources) {
     for (const [, target = '', fragment] of readFileSync(source, 'utf8').matchAll(/\]\(([^)#\s]*)(?:#([^)\s]+))?\)/g)) {
