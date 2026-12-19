@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "input-required-cycles",
+  "title": "Input required cycles",
+  "pagination": "section",
+  "sections": [
+    {
+      "id": "one",
+      "title": "Page one",
+      "questions": [{ "id": "start", "type": "text", "title": "Start" }]
+    },
+    {
+      "id": "two",
+      "title": "Page two",
+      "questions": [
+        { "id": "toggle", "type": "boolean", "title": "Show conditional fields" },
+        {
+          "id": "cond_opt_date",
+          "type": "date",
+          "title": "Conditional optional date",
+          "visibleIf": { "q": "toggle", "eq": true }
+        },
+        {
+          "id": "cond_req_date",
+          "type": "date",
+          "title": "Conditional required date",
+          "required": true,
+          "visibleIf": { "q": "toggle", "eq": true }
+        },
+        { "id": "opt_date", "type": "date", "title": "Optional date" },
+        { "id": "req_date", "type": "date", "title": "Required date", "required": true }
+      ]
+    }
+  ]
+}

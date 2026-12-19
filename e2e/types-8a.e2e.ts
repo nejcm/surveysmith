@@ -433,3 +433,149 @@ test.describe('phase 8a review round 2 regressions', () => {
     expect(submission.answers).toEqual({ opt_num: 42, req_num: 7, req_date: '2024-02-29' });
   });
 });
+
+test.describe('phase 8a review round 3 regressions', () => {
+  test('second partial date entry after Back/Next still reports an error', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-required-cycles.json');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const optional = page.locator('#sv-input-required-cycles-opt_date-input');
+    await optional.focus();
+    await page.keyboard.type('02');
+    expect(await optional.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await pressActionKey(page, 'back');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page one');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const remounted = page.locator('#sv-input-required-cycles-opt_date-input');
+    await expect(remounted).toHaveValue('');
+    await remounted.focus();
+    await page.keyboard.type('02');
+    expect(await remounted.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await page.locator('#sv-input-required-cycles-req_date-input').fill('2024-02-29');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('#submission')).toBeHidden();
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(1);
+    await expect(links).toContainText('Optional date: Enter a real date in YYYY-MM-DD format.');
+    await expect(remounted).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('second required partial date entry after Back/Next reports invalid-date', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-required-cycles.json');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const required = page.locator('#sv-input-required-cycles-req_date-input');
+    await required.focus();
+    await page.keyboard.type('02');
+    await pressActionKey(page, 'back');
+    await pressActionKey(page, 'next');
+    const remounted = page.locator('#sv-input-required-cycles-req_date-input');
+    await remounted.focus();
+    await page.keyboard.type('02');
+    expect(await remounted.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await pressActionKey(page, 'submit');
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(1);
+    await expect(links).toContainText('Required date: Enter a real date in YYYY-MM-DD format.');
+    await expect(page.locator('[data-sv-error-summary]')).not.toContainText('Answer this question.');
+  });
+
+  test('second partial date entry after visibleIf hide/show reports errors for optional and required dates', async ({
+    page,
+  }) => {
+    await loadFixture(page, 'e2e/fixtures/input-required-cycles.json');
+    await pressActionKey(page, 'next');
+    const toggleYes = await optionInputId(page, 'toggle', 'true');
+    const toggleNo = await optionInputId(page, 'toggle', 'false');
+    await page.locator(`#${toggleYes}`).focus();
+    await page.keyboard.press('Space');
+    const condOptional = page.locator('#sv-input-required-cycles-cond_opt_date-input');
+    const condRequired = page.locator('#sv-input-required-cycles-cond_req_date-input');
+    await condOptional.focus();
+    await page.keyboard.type('02');
+    await condRequired.focus();
+    await page.keyboard.type('02');
+    await page.locator(`#${toggleNo}`).focus();
+    await page.keyboard.press('Space');
+    await expect(condOptional).toHaveCount(0);
+    await expect(condRequired).toHaveCount(0);
+    await page.locator(`#${toggleYes}`).focus();
+    await page.keyboard.press('Space');
+    const shownOptional = page.locator('#sv-input-required-cycles-cond_opt_date-input');
+    const shownRequired = page.locator('#sv-input-required-cycles-cond_req_date-input');
+    await shownOptional.focus();
+    await page.keyboard.type('02');
+    await shownRequired.focus();
+    await page.keyboard.type('02');
+    expect(await shownOptional.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    expect(await shownRequired.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await page.locator('#sv-input-required-cycles-req_date-input').fill('2024-02-29');
+    await pressActionKey(page, 'submit');
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(2);
+    await expect(links.nth(0)).toContainText('Conditional optional date: Enter a real date in YYYY-MM-DD format.');
+    await expect(links.nth(1)).toContainText('Conditional required date: Enter a real date in YYYY-MM-DD format.');
+    await expect(page.locator('[data-sv-error-summary]')).not.toContainText('Answer this question.');
+  });
+
+  test('Enter on an error-summary link targeting a local badInput date keeps the error', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    await page.locator('#sv-input-validity-req_num-input').fill('7');
+    await page.locator('#sv-input-validity-req_date-input').fill('2024-02-29');
+    const optionalDate = page.locator('#sv-input-validity-opt_date-input');
+    await optionalDate.focus();
+    await page.keyboard.type('02');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    const link = page.locator('a.sv-error-summary-link');
+    await expect(link).toHaveCount(1);
+    await expect(link).toContainText('Optional date: Enter a real date in YYYY-MM-DD format.');
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(optionalDate).toBeFocused();
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(1);
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(1);
+    await expect(page.locator('.sv-error')).toHaveCount(1);
+    await expect(optionalDate).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  test('badInput submit reports sibling missing-required and out-of-range errors together', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    const optionalNumber = page.locator('#sv-input-validity-opt_num-input');
+    await optionalNumber.focus();
+    await page.keyboard.type('1e');
+    expect(await optionalNumber.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(3);
+    await expect(links.nth(0)).toContainText('Optional number: Enter a valid answer.');
+    await expect(links.nth(1)).toContainText('Required number: Answer this question.');
+    await expect(links.nth(2)).toContainText('Required date: Answer this question.');
+    await expect(page.locator('.sv-error')).toHaveCount(3);
+    await expect(optionalNumber).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#sv-input-validity-req_num-input')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#sv-input-validity-req_date-input')).toHaveAttribute('aria-invalid', 'true');
+
+    await page.locator('#sv-input-validity-req_num-input').fill('7');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(page.locator('.sv-error')).toHaveCount(0);
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    await expect(page.locator('a.sv-error-summary-link').nth(0)).toContainText(
+      'Optional number: Enter a valid answer.',
+    );
+    await expect(page.locator('a.sv-error-summary-link').nth(1)).toContainText('Required date: Answer this question.');
+
+    await page.locator('#sv-input-validity-req_num-input').fill('999');
+    await pressActionKey(page, 'submit');
+    const mixed = page.locator('a.sv-error-summary-link');
+    await expect(mixed).toHaveCount(3);
+    await expect(mixed.nth(0)).toContainText('Optional number: Enter a valid answer.');
+    await expect(mixed.nth(1)).toContainText('Required number: Choose a value in the allowed range.');
+    await expect(mixed.nth(2)).toContainText('Required date: Answer this question.');
+    await expect(page.locator('.sv-error')).toHaveCount(3);
+    await checkA11y(page, 'mixed badInput and core errors');
+  });
+});
