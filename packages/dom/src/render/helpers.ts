@@ -9,10 +9,9 @@ import type {
   QuestionRanking,
   QuestionSingle,
   QuestionType,
-  Section,
   SurveyDefinition,
 } from '@surveysmith/core';
-import { RENDERABLE_TYPE_NAMES, type RenderInput, type RenderableQuestion, type Renderer } from './types.js';
+import { RENDERABLE_TYPE_NAMES, type RenderInput, type Renderer } from './types.js';
 
 export const AGREE_LABELS = ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'];
 const ERROR_MESSAGES: Record<string, string> = {
@@ -292,20 +291,4 @@ export function rankingMoveId(
 export function rankingOrder(question: QuestionRanking, answers: Answers): QuestionRanking['options'] {
   const raw = answerAt(answers, question.id);
   return orderedOptions(question, Array.isArray(raw) ? raw : []);
-}
-
-export function buildQuestionMaps(def: SurveyDefinition) {
-  const questionMap = new Map<string, RenderableQuestion>();
-  const sectionMap = new Map<string, Section>();
-  const sectionByQuestion = new Map<string, string>();
-  for (const section of def.sections) {
-    if (!sectionMap.has(section.id)) sectionMap.set(section.id, section);
-    for (const question of section.questions) {
-      if (!questionMap.has(question.id)) {
-        questionMap.set(question.id, question);
-      }
-      if (!sectionByQuestion.has(question.id)) sectionByQuestion.set(question.id, section.id);
-    }
-  }
-  return { questionMap, sectionMap, sectionByQuestion };
 }

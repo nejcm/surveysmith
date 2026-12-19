@@ -1,28 +1,17 @@
-import type { Answers, Issue, Question, QuestionMulti, QuestionSingle, SurveyDefinition } from '@surveysmith/core';
+import type { Question, QuestionMulti, QuestionSingle } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode, VNodeChild, VNodeProps } from '../vdom.js';
-import type { QuestionChrome, RenderInput, RenderableQuestion } from './types.js';
+import type { QuestionChrome, RenderInput } from './types.js';
 import {
-  agreeInputId,
   answerAt,
-  authoredOptionIndex,
-  gridInputId,
-  isOtherEnabled,
   markAttr,
-  optionInputId,
-  orderedOptions,
   otherInputId,
-  otherOptionId,
   prefilledKeyMatches,
   questionErrors,
   questionMessage,
   questionPrefilled,
-  rankingMoveId,
-  rankingOrder,
   resolveLocalizedText,
-  selectsOther,
   surveyPrefix,
-  textInputId,
 } from './helpers.js';
 
 type HOptions = {
@@ -211,134 +200,6 @@ export function choiceQuestion(
             children: optionsNodes,
           }),
         ]),
-      }),
-    ],
-  });
-}
-
-function primaryControlId(
-  def: SurveyDefinition,
-  question: Question,
-  answers: Answers,
-  optionOrder?: (questionId: string) => string[],
-): string | null {
-  switch (question.type) {
-    case 'single':
-    case 'multi': {
-      const first = orderedOptions(question, optionOrder?.(question.id))[0];
-      if (first) return optionInputId(def, question.id, authoredOptionIndex(question, first.value));
-      return question.other === true ? otherOptionId(def, question.id) : null;
-    }
-    case 'agree':
-      return agreeInputId(def, question.id, 1);
-    case 'nps':
-    case 'rating':
-      return optionInputId(def, question.id, 0);
-    case 'ranking': {
-      const first = rankingOrder(question, answers)[0];
-      if (!first) return null;
-      const index = authoredOptionIndex(question, first.value);
-      return rankingMoveId(def, question.id, index, question.options.length > 1 ? 'down' : 'up');
-    }
-    case 'boolean':
-      return optionInputId(def, question.id, 0);
-    case 'grid': {
-      const row = question.rows[0];
-      if (!row) return null;
-      return gridInputId(def, question.id, row.value, 0);
-    }
-    case 'info':
-      return null;
-    default:
-      return textInputId(def, question.id);
-  }
-}
-
-function errorTargetId(input: RenderInput, question: Question, issue: Issue): string | null {
-  if (issue.path.endsWith('.other')) {
-    const base = answerAt(input.state.answers, question.id);
-    if (isOtherEnabled(question) && selectsOther(question, base)) {
-      return otherInputId(input.def, question.id);
-    }
-    return primaryControlId(input.def, question, input.state.answers, input.optionOrder);
-  }
-  if (question.type === 'grid') {
-    const prefix = `/answers/${question.id}/`;
-    if (issue.path.startsWith(prefix)) {
-      const remainder = issue.path.slice(prefix.length);
-      const slash = remainder.indexOf('/');
-      const rowKey = slash === -1 ? remainder : remainder.slice(0, slash);
-      if (question.rows.some((row) => row.value === rowKey)) {
-        return gridInputId(input.def, question.id, rowKey, 0);
-      }
-    }
-  }
-  return primaryControlId(input.def, question, input.state.answers, input.optionOrder);
-}
-
-type ErrorGroup = { targetId: string; title: string; messages: string[] };
-
-function errorGroups(input: RenderInput, questionMap: Map<string, RenderableQuestion>): ErrorGroup[] {
-  const groups = new Map<string, ErrorGroup>();
-  for (const questionId of input.state.page.questions) {
-    const question = questionMap.get(questionId);
-    if (!question) continue;
-    const issues = questionErrors(input, question);
-    if (issues.length === 0) continue;
-    const title = resolveLocalizedText(question.title, input.locale);
-    for (const issue of issues) {
-      const targetId = errorTargetId(input, question, issue);
-      if (targetId === null) continue;
-      const message = questionMessage(issue);
-      const existing = groups.get(targetId);
-      if (existing) {
-        if (!existing.messages.includes(message)) existing.messages.push(message);
-      } else {
-        groups.set(targetId, { targetId, title, messages: [message] });
-      }
-    }
-  }
-  return [...groups.values()];
-}
-
-export function renderErrorSummary(input: RenderInput, questionMap: Map<string, RenderableQuestion>): VNode | null {
-  const groups = errorGroups(input, questionMap);
-  if (groups.length === 0) return null;
-  const titleId = `${surveyPrefix(input.def)}-error-summary-title`;
-  const items: VNode[] = groups.map((group) =>
-    h('li', {
-      key: `summary-${group.targetId}`,
-      children: [
-        h('a', {
-          key: 'link',
-          attrs: {
-            class: SV_CLASS.errorSummaryLink,
-            href: `#${group.targetId}`,
-          },
-          children: [`${group.title}: ${group.messages.join(' ')}`],
-        }),
-      ],
-    }),
-  );
-  return h('div', {
-    key: 'error-summary',
-    attrs: {
-      class: SV_CLASS.errorSummary,
-      role: 'alert',
-      tabindex: '-1',
-      [SV_ATTR.errorSummary]: '',
-      'aria-labelledby': titleId,
-    },
-    children: [
-      h('h2', {
-        key: 'title',
-        attrs: { class: SV_CLASS.errorSummaryTitle, id: titleId },
-        children: ['There is a problem'],
-      }),
-      h('ul', {
-        key: 'list',
-        attrs: { class: SV_CLASS.errorSummaryList },
-        children: items,
       }),
     ],
   });
