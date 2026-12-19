@@ -32,8 +32,23 @@ From the checkout root, run `bun install --frozen-lockfile` and `bun run build`,
 3. **Validate** with `surveysmith validate survey.yaml --json`. Diagnostics have a stable `code`, an RFC 6901 `path`, `line`, `column`, `message`, an optional `hint`, and `severity` (`error` or `warning`). Exit code `0` means no errors, `1` means validation errors, and `2` means a usage error.
 4. **Fix and repeat** until validation exits `0`, then run `surveysmith lint survey.yaml` and resolve the warnings (warnings do not fail the command).
 5. **Compile** with `surveysmith validate survey.yaml --out survey.json`. Commit both files. The printed `sha256:` hash identifies this definition version.
-6. **Edit later** by changing the YAML and repeating steps 3 to 5. For a survey already collecting responses: never change or reuse an option `value` or question `id` (change the `label` instead); any edit changes the hash so stored responses stay tied to the definition that produced them; open pages with the old definition receive HTTP 409 on submit and must reload.
-7. **Offer the respondent agent link (optional)** with `surveysmith prompt survey.yaml --url https://your-survey.example/`. The command prints a prompt with rules first, then embeds the survey as one escaped JSON data block, then explains the `#prefill=` link format with a worked example. It refuses invalid definitions with the same diagnostics as `validate` (exit `1`) and reports usage problems with exit `2`.
+6. **Render it** from the checkout with `bun run verify:survey survey.yaml` (about 3 seconds; relative paths resolve from the checkout root). It repeats steps 3 to 5 without writing files, builds the respondent prompt, mounts the survey in headless Chromium, answers each required question with its first option by keyboard, submits, checks the submission with `validateSubmission` and runs axe on every page. Exit `0` means the survey renders and submits; exit `1` prints the failing step. It walks one branch; pass hidden fields with `--query src=referral` to take another.
+7. **Edit later** by changing the YAML and repeating steps 3 to 6. For a survey already collecting responses: never change or reuse an option `value` or question `id` (change the `label` instead); any edit changes the hash so stored responses stay tied to the definition that produced them; open pages with the old definition receive HTTP 409 on submit and must reload.
+8. **Offer the respondent agent link (optional)** with `surveysmith prompt survey.yaml --url https://your-survey.example/`. The command prints a prompt with rules first, then embeds the survey as one escaped JSON data block, then explains the `#prefill=` link format with a worked example. It refuses invalid definitions with the same diagnostics as `validate` (exit `1`) and reports usage problems with exit `2`.
+
+## Editing the sample survey
+
+[examples/sample-survey/survey.yaml](../examples/sample-survey/survey.yaml) is also a test fixture. After editing it, from the checkout root:
+
+1. Run `bun run build`, then `bun run --cwd examples/sample-survey build:survey`. It writes `examples/sample-survey/survey.json` and prints the new `sha256:` hash.
+2. Copy that file over `packages/dom/demo/survey.json` and `packages/react/demo/survey.json`.
+3. Replace the `examples/sample-survey/survey.yaml` hash in `fixtures/hashes.json` with the printed hash.
+4. Regenerate the prompt snapshot with `bun packages/cli/dist/cli.js prompt examples/sample-survey/survey.yaml --url https://survey.example/ > packages/core/test/__snapshots__/respondent-prompt.txt`.
+5. If rendered text or structure changed, run `bunx playwright test e2e/sample.e2e.ts --project chromium-desktop --update-snapshots` and review the `e2e/__snapshots__/sample-*-aria.txt` diff.
+6. If an id, option value or path changed, search for it (`git grep -n <id>`) and update `e2e/sample.e2e.ts`, `e2e/example.e2e.ts`, `examples/sample-survey/test/example.test.ts` and the path description in [examples/sample-survey/README.md](../examples/sample-survey/README.md).
+7. Run `bun run verify:survey examples/sample-survey/survey.yaml`, `bun run check` and the sample e2e commands in [AGENTS.md](../AGENTS.md#verify-your-change).
+
+`bun run check` names any stale JSON copy, golden hash or prompt snapshot and how to refresh it.
 
 ## Respondent prompt and opinion questions
 

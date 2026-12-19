@@ -42,6 +42,7 @@
 | Dependency check      | `bun run deps:check`            |
 | End to end            | `bun run e2e`                   |
 | Verify                | `bun run check`                 |
+| Verify a survey file  | `bun run verify:survey <file>`  |
 
 ## Change workflow
 
@@ -51,3 +52,18 @@
 - Run the narrowest relevant checks while working, then `bun run check` before reporting done.
 - Run e2e only when the change touches `packages/dom/`, `packages/react/`, `site/`, `e2e/`, `playwright.config.ts`, the site build script or `examples/sample-survey/`; run only the affected spec files and projects. A core-only, server-only, cli-only or docs-only change runs `bun run check` and no e2e. CI still runs the full suite.
 - Do not weaken checks to make a change pass; explain intentional exceptions beside the config and here.
+
+## Verify your change
+
+Times are local measurements with a warm build.
+
+| Change                                                   | Run                                                                                                                                                                                                                                                   | Time             | Green means                                                                                                                                                                          |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Any survey definition file                               | `bun run verify:survey <file>`; add `--query src=referral` to set hidden fields                                                                                                                                                                       | ~3 s             | It validates, lints, builds the respondent prompt, and walks one path by keyboard in headless Chromium to a submission that `validateSubmission` accepts, with no axe or page errors |
+| `examples/sample-survey/survey.yaml`                     | [Editing the sample survey](docs/authoring.md#editing-the-sample-survey), then `bun run check`, `bunx playwright test e2e/sample.e2e.ts e2e/exit.e2e.ts --project chromium-desktop --project webkit-desktop` and `bun run e2e:example`                | ~5 s, 15 s, 40 s | Every committed copy, golden hash and snapshot matches the YAML, and every path submits to the Worker, exports and analyzes                                                          |
+| `core`, `server`, `cli`, `schema/`, `scripts/` or docs   | `bun run check`                                                                                                                                                                                                                                       | ~5 s             | Build, generated types, format, lint, types, unit and docs tests, size budgets and dependency policy pass                                                                            |
+| `dom`, `react`, `site/`, `e2e/` or the sample Worker app | `bun run check`, then `bun run build` and the affected specs with `--project chromium-desktop --project webkit-desktop`; add the `-320`, `-375`, `-zoom-200` or `*-react-*` projects for layout or React changes; `bun run site` before `site.e2e.ts` | ~5 s, 15-60 s    | The affected specs pass in Chromium and WebKit                                                                                                                                       |
+| Release or CI parity                                     | `bun run e2e`                                                                                                                                                                                                                                         | ~6 min           | The full Playwright suite and the Worker example pass                                                                                                                                |
+
+- `bun test <path>` resolves cross-package `@surveysmith/*` imports to `packages/*/dist`, and `bunx playwright test` serves `dist/`; neither builds. After editing a package, run `bun run build` before them. `bun run check` builds first.
+- `verify:survey` answers only required questions, picking the first option, so it walks one branch. Cover other branches with `--query` or an e2e spec.

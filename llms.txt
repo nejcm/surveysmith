@@ -27,7 +27,8 @@
 2. Run `surveysmith validate survey.yaml --json` and fix errors until exit code 0.
 3. Run `surveysmith lint survey.yaml` and fix warnings.
 4. Run `surveysmith validate survey.yaml --out survey.json` and commit both files with the printed `sha256:` hash.
-5. Optionally run `surveysmith prompt survey.yaml --url https://your-survey.example/` to print a respondent agent prompt.
+5. From a checkout, run `bun run verify:survey survey.yaml` to render and submit it in headless Chromium.
+6. Optionally run `surveysmith prompt survey.yaml --url https://your-survey.example/` to print a respondent agent prompt.
 
 ## Notes
 

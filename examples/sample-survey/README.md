@@ -42,7 +42,7 @@ After editing `survey.yaml`, regenerate the normalized definition (run `bun run 
 bun run build:survey
 ```
 
-Commit both `survey.yaml` and `survey.json`. Any edit changes the definition hash; open pages with the old definition get `409 submission/hash-mismatch`.
+Commit both `survey.yaml` and `survey.json`. Any edit changes the definition hash; open pages with the old definition get `409 submission/hash-mismatch`. The YAML is also a test fixture: follow [Editing the sample survey](../../docs/authoring.md#editing-the-sample-survey) to refresh the demo copies, golden hash and snapshots.
 
 ### Dump, export and analyze
 

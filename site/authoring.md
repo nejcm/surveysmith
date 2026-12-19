@@ -7,6 +7,7 @@ Start with [llms.txt](../llms.txt), the [schema](schema.md) and a [working defin
 1. Write `survey.yaml`. Run `surveysmith validate survey.yaml --json` and fix the reported paths until exit code 0.
 2. Run `surveysmith lint survey.yaml` to catch usability issues. Warnings do not fail this command.
 3. Run `surveysmith validate survey.yaml --out survey.json`. Keep both files and the printed definition hash together.
+4. Run `bun run verify:survey survey.yaml` to render the survey in headless Chromium, answer the required questions by keyboard and check the submission.
 
 ## Respondent review
 
