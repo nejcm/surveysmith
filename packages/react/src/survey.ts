@@ -218,32 +218,18 @@ function focusElementByIdAt(root: HTMLElement | null, id: string): void {
   if (element) element.focus();
 }
 
-const activeFadeListeners = new WeakMap<HTMLElement, (event: Event) => void>();
-
-function clearFadeAt(root: HTMLElement | null): void {
-  if (root === null) return;
-  const previous = activeFadeListeners.get(root);
-  if (previous === undefined) return;
-  root.removeEventListener('animationend', previous);
-  activeFadeListeners.delete(root);
-}
-
 function runFadeAt(root: HTMLElement | null, unstyledMode: boolean): (() => void) | undefined {
   if (unstyledMode || root === null) return undefined;
-  clearFadeAt(root);
   root.classList.remove(SV_CLASS.fade);
   void root.offsetWidth;
   root.classList.add(SV_CLASS.fade);
   const clear = (event: Event): void => {
     if (event.target !== root) return;
     root.classList.remove(SV_CLASS.fade);
-    clearFadeAt(root);
+    root.removeEventListener('animationend', clear);
   };
-  activeFadeListeners.set(root, clear);
   root.addEventListener('animationend', clear);
-  return () => {
-    if (activeFadeListeners.get(root) === clear) clearFadeAt(root);
-  };
+  return () => root.removeEventListener('animationend', clear);
 }
 
 function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): ReactNode {
