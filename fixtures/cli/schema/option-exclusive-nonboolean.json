@@ -9,7 +9,7 @@
       "line": 11,
       "column": 54,
       "message": "Value must be of type boolean.",
-      "hint": "Use a boolean value."
+      "hint": "Use true or false; YAML 1.2 reads yes, no, on and off as strings."
     }
   ]
 }

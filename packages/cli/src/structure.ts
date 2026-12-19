@@ -249,7 +249,9 @@ function mapAjvError(error: ErrorObject, fullPath: string, context: ErrorContext
             ? 'Use a mapping/object.'
             : expected === 'array'
               ? 'Use a list/array.'
-              : `Use a ${expected} value.`;
+              : expected === 'boolean'
+                ? 'Use true or false; YAML 1.2 reads yes, no, on and off as strings.'
+                : `Use a ${expected} value.`;
       break;
     }
     case 'required': {
