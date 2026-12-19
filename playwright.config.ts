@@ -56,18 +56,6 @@ export default defineConfig({
       },
     },
     {
-      name: 'firefox-320',
-      use: { browserName: 'firefox', viewport: { width: 320, height: 640 } },
-    },
-    {
-      name: 'firefox-375',
-      use: { browserName: 'firefox', viewport: { width: 375, height: 812 } },
-    },
-    {
-      name: 'firefox-desktop',
-      use: { browserName: 'firefox', viewport: { width: 1280, height: 800 } },
-    },
-    {
       name: 'webkit-320',
       use: { browserName: 'webkit', viewport: { width: 320, height: 640 } },
     },

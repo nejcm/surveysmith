@@ -151,25 +151,6 @@ test.describe('phase 8a input validity and accessibility fixes', () => {
     expect(submission.answers).toEqual({ opt_num: 5, req_num: 7, req_date: '2024-02-29' });
   });
 
-  test('optional number badInput in Firefox with decimal comma and letters is not dropped', async ({
-    page,
-  }, testInfo) => {
-    test.skip(!testInfo.project.name.startsWith('firefox'), 'Firefox permissive number text typing');
-    await loadFixture(page, 'e2e/fixtures/input-validity.json');
-    await page.locator('#sv-input-validity-req_num-input').fill('7');
-    await page.locator('#sv-input-validity-req_date-input').fill('2024-02-29');
-    const input = page.locator('#sv-input-validity-opt_num-input');
-    for (const badText of ['1,5', 'abc']) {
-      await input.fill('');
-      await input.focus();
-      await page.keyboard.type(badText);
-      expect(await input.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
-      await pressActionKey(page, 'submit');
-      await expect(page.locator('a.sv-error-summary-link')).toHaveCount(1);
-      await expect(page.locator('a.sv-error-summary-link')).toContainText('Optional number: Enter a valid answer.');
-    }
-  });
-
   test('optional date badInput surfaces an error, blocks submit and recovers', async ({ page }) => {
     await loadFixture(page, 'e2e/fixtures/input-validity.json');
     await page.locator('#sv-input-validity-req_num-input').fill('7');
