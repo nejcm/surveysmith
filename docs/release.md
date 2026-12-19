@@ -49,7 +49,7 @@ None of these have been performed by the repository; they require the owner's ac
 - **Publish `0.1.0`:** if it was not published locally during bootstrap, manually dispatch the `publish` workflow from `main`. Publishing is an irreversible, outward-facing action; it must be triggered manually. `npm publish --provenance` also requires the GitHub repository to be public.
 - **Survey repo pin:** after the publish succeeds, pin the exact `0.1.0` version of the packages in the separate research survey repo (plan §9 Q7). Do not use a range there.
 
-Other open gates from earlier phases remain separate: the deployed sample survey, real Turnstile/Worker secrets, the 5-person trial run, the owner's manual screen-reader pass, and private vulnerability reporting.
+Other open gates from earlier phases remain separate: the deployed sample survey, real Turnstile/Worker secrets, the 5-person trial run, the owner's [manual screen-reader pass](a11y-checklist.md), and private vulnerability reporting.
 
 ## Documentation site
 

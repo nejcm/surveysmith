@@ -7,6 +7,7 @@
 - [Quick start](README.md), [configuration](site/config.md) and [custom types](site/custom.md). Run `bun run site` to assemble the static docs in `build/site/`. The docs test checks fenced examples and links. See [Pages deployment](docs/release.md#documentation-site).
 - Read [docs/library-plan.md](docs/library-plan.md) before changing behavior; it is the design plan and phase map.
 - React adapter usage: [docs/react.md](docs/react.md).
+- Manual screen-reader and device checks: [docs/a11y-checklist.md](docs/a11y-checklist.md).
 - Read [docs/decisions.md](docs/decisions.md) for the fixed decisions the plan is built on.
 - Server handler, guards and deployment notes: [docs/server.md](docs/server.md).
 - Authoring or editing a survey definition: read [llms.txt](llms.txt) and [docs/authoring.md](docs/authoring.md), and use the `surveysmith validate` / `surveysmith lint` / `surveysmith prompt` loop.
