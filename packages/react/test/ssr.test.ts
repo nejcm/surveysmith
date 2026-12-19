@@ -8,23 +8,20 @@ import { SV_CLASS } from '../src/contract';
 import { Survey, errorMessage, resolveLocalizedText } from '../src/index';
 
 const root = join(import.meta.dir, '../../..');
-const firstTypes = new Set(['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info']);
 
 function loadFixture(path: string): SurveyDefinition {
   const text = readFileSync(join(root, path), 'utf8');
   return (path.endsWith('.json') ? JSON.parse(text) : Bun.YAML.parse(text)) as SurveyDefinition;
 }
 
-function firstTypeFixtures(): string[] {
+function fixturePaths(): string[] {
   const valid = readdirSync(join(root, 'fixtures/valid'))
     .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
     .map((name) => `fixtures/valid/${name}`);
-  return [...valid, 'examples/sample-survey/survey.yaml']
-    .filter((path) => {
-      const def = loadFixture(path);
-      return def.sections.every((section) => section.questions.every((question) => firstTypes.has(question.type)));
-    })
-    .toSorted();
+  const schemaOnly = readdirSync(join(root, 'fixtures/schema-only'))
+    .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
+    .map((name) => `fixtures/schema-only/${name}`);
+  return [...valid, ...schemaOnly, 'examples/sample-survey/survey.yaml'].toSorted();
 }
 
 function withoutBrowserGlobals<T>(run: () => T): T {
@@ -52,14 +49,17 @@ function withoutBrowserGlobals<T>(run: () => T): T {
 }
 
 describe('react server rendering', () => {
-  const fixtures = firstTypeFixtures();
+  const fixtures = fixturePaths();
 
-  test('covers all first-type valid fixtures and the sample survey', () => {
+  test('covers every valid fixture, schema-only fixture and the sample survey', () => {
     expect(fixtures).toContain('fixtures/valid/basic.json');
     expect(fixtures).toContain('fixtures/valid/logic.yaml');
-    expect(fixtures).toContain('fixtures/valid/ai-team-practices.yaml');
+    expect(fixtures).toContain('fixtures/valid/types-8a.yaml');
+    expect(fixtures).toContain('fixtures/valid/types-8b.yaml');
+    expect(fixtures).toContain('fixtures/schema-only/dropdown.yaml');
+    expect(fixtures).toContain('fixtures/schema-only/ranking.yaml');
     expect(fixtures).toContain('examples/sample-survey/survey.yaml');
-    expect(fixtures.length).toBe(11);
+    expect(fixtures.length).toBe(21);
   });
 
   for (const path of fixtures) {
@@ -167,10 +167,20 @@ describe('react server rendering', () => {
     expect(html).not.toContain('aria-busy');
   });
 
-  test('fails loudly for remaining question types', () => {
-    const def = loadFixture('fixtures/valid/types-8a.yaml');
+  test('fails loudly for unknown question types', () => {
+    const def = {
+      schemaVersion: 1,
+      id: 'unsupported-type',
+      title: 'Unsupported type',
+      sections: [
+        {
+          id: 'main',
+          questions: [{ id: 'future_q', type: 'future_widget', title: 'Future question' }],
+        },
+      ],
+    } as unknown as SurveyDefinition;
     expect(() => renderToString(createElement(Survey, { definition: def }))).toThrow(
-      'surveysmith: unsupported question type "dropdown" for question "country"',
+      'surveysmith: unsupported question type "future_widget" for question "future_q"',
     );
   });
 

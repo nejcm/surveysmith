@@ -15,6 +15,7 @@ test('fails above budget and passes after oversized fixture is removed', async (
   try {
     await writeEntry(root, 'core', 'export {};\n');
     await writeEntry(root, 'dom', 'export {};\n');
+    await writeEntry(root, 'react', 'export {};\n');
     await writeEntry(root, 'server', 'export {};\n');
     await writeEntry(root, 'cli', 'export {};\n');
     expect((await checkSize(defaultEntries(root))).ok).toBe(true);
@@ -42,6 +43,27 @@ test('dom budget excludes core', async () => {
     const dom = defaultEntries(root).find((entry) => entry.name === 'dom');
     expect(dom).toBeDefined();
     expect((await checkSize(dom ? [dom] : [])).ok).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('react budget excludes core and react and fails above its 20 KB budget', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'surveysmith-size-'));
+  try {
+    await writeEntry(root, 'core', 'export const noise = 1;\n');
+    await writeEntry(
+      root,
+      'react',
+      "import { noise } from '@surveysmith/core';\nimport { createElement } from 'react';\nexport { noise, createElement };\n",
+    );
+    const react = defaultEntries(root).find((entry) => entry.name === 'react');
+    expect(react).toBeDefined();
+    expect((await checkSize(react ? [react] : [])).ok).toBe(true);
+
+    const noise = Buffer.from(crypto.getRandomValues(new Uint8Array(40_000))).toString('base64');
+    await writeEntry(root, 'react', `export const noise = ${JSON.stringify(noise)};\n`);
+    expect((await checkSize(react ? [react] : [])).ok).toBe(false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

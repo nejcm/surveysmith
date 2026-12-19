@@ -8,6 +8,7 @@ import type {
   State,
   StepChangedEvent,
   Submission,
+  Survey as CoreSurvey,
   SurveyDefinition,
   SurveyOptions,
 } from '@surveysmith/core';
@@ -57,6 +58,7 @@ export type SurveyProps = {
   types?: readonly QuestionType[];
   onExit?: SurveyExitHandler;
   exitTimeoutMs?: number;
+  onSurvey?: (survey: CoreSurvey) => void;
 };
 
 type PreparedSnapshot = {
@@ -85,11 +87,11 @@ function sameAnswers(left: Answers, right: Answers): boolean {
 }
 
 function prepareSetupKey(
-  definition: SurveyDefinition,
+  definitionFingerprint: string,
   hidden: HiddenValues | undefined,
   prefill: string | undefined,
 ): string {
-  return `${definitionKey(definition)}\n${normalizePrefillFragment(prefill ?? '')}\n${canonicalValue(hidden ?? {})}`;
+  return `${definitionFingerprint}\n${normalizePrefillFragment(prefill ?? '')}\n${canonicalValue(hidden ?? {})}`;
 }
 
 function prepareSnapshot(
@@ -118,7 +120,8 @@ function prepareSnapshot(
 
 export function Survey(props: SurveyProps): ReactNode {
   const { definition, options, locale, types, prefill, hidden: hiddenProp } = props;
-  const setupKey = prepareSetupKey(definition, hiddenProp ?? options?.hidden, prefill);
+  const definitionFingerprint = useMemo(() => definitionKey(definition), [definition]);
+  const setupKey = prepareSetupKey(definitionFingerprint, hiddenProp ?? options?.hidden, prefill);
   const [current, setCurrent] = useState<PreparedState>(() => {
     const explicit = hiddenProp ?? options?.hidden;
     const hidden = readHiddenFields(definition, '', explicit);
@@ -244,6 +247,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     previousState: new Cell<State | null>(null),
     skipFocus: new Cell(false),
   }));
+  const [notifiedSurvey] = useState(() => new Cell<CoreSurvey | null>(null));
   const setRoot = useCallback(
     (element: HTMLDivElement | null) => {
       cell.root.set(element);
@@ -259,6 +263,14 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
             cell.skipFocus.set(true);
             updateLocalErrors(null);
           }
+          const exit = cell.activeExit.value;
+          if (exit !== null) {
+            exit.handle.cancel();
+            cleanupActiveExit();
+            setFrozenState(null);
+            setPageKey((previousKey) => previousKey + 1);
+            requestFocus('page-heading');
+          }
         }
         onStoreChange();
       }),
@@ -272,6 +284,27 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
 
   function clearRankingStatus(): void {
     setRankingStatus((previous) => (Object.keys(previous).length === 0 ? previous : {}));
+  }
+
+  function pruneRankingStatus(): void {
+    const activeIds = new Set(survey.getState().page.questions);
+    setRankingStatus((previous) => {
+      const keys = Object.keys(previous);
+      if (keys.every((key) => activeIds.has(key))) return previous;
+      const next: Record<string, string> = {};
+      for (const key of keys) {
+        if (activeIds.has(key)) next[key] = previous[key] ?? '';
+      }
+      return next;
+    });
+  }
+
+  function requestFocus(intent: FocusIntent): void {
+    cell.pendingFocus.set(intent);
+  }
+
+  function requestFocusId(id: string): void {
+    cell.pendingFocusId.set(id);
   }
 
   function updateLocalErrors(value: Record<string, Issue[]> | null): void {
@@ -295,6 +328,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
   function applyAnswer(action: () => void, keepRankingStatus = false): void {
     if (!keepRankingStatus) clearRankingStatus();
     withActing(action);
+    pruneRankingStatus();
     updateLocalErrors(null);
   }
 
@@ -411,15 +445,15 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         if (mode === 'fade') setFadeRequest((request) => request + 1);
         const current = survey.getState();
         if (Object.keys(current.errors).length > 0) {
-          cell.pendingFocus.set('error-summary');
+          requestFocus('error-summary');
           return;
         }
         if (current.status !== 'in-progress') {
-          cell.pendingFocus.set('page-heading');
+          requestFocus('page-heading');
           void submit();
           return;
         }
-        cell.pendingFocus.set(focusIntent(previous, current) ?? 'page-heading');
+        requestFocus(focusIntent(previous, current) ?? 'page-heading');
       },
     });
   }
@@ -476,7 +510,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         }
       }
       updateLocalErrors(merged);
-      cell.pendingFocus.set('error-summary');
+      requestFocus('error-summary');
       return;
     }
     beginStep(() => survey.next());
@@ -495,7 +529,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         setFrozenState(null);
         setPageKey((previousKey) => previousKey + 1);
         withActing(() => survey.back());
-        cell.pendingFocus.set('page-heading');
+        requestFocus('page-heading');
         return;
       }
       exit.handle.skip();
@@ -519,9 +553,11 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     cell.submitting.set(true);
     setSubmitting(true);
     setSubmitError(null);
-    cell.pendingFocus.set('page-heading');
+    requestFocus('page-heading');
     try {
       const hash = props.definitionHash ?? (await hashDefinition(definition));
+      if (cell.destroyed.value) return;
+      await Promise.resolve();
       if (cell.destroyed.value) return;
       const submission = survey.toSubmission(hash);
       const validation = validateSubmission(definition, submission, { types: resolvedTypes });
@@ -529,7 +565,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         cell.submitting.set(false);
         setSubmitting(false);
         setSubmitError('Your answers could not be submitted. Please try again.');
-        cell.pendingFocus.set('error-summary');
+        requestFocus('error-summary');
         return;
       }
       await props.onSubmit?.(submission);
@@ -537,13 +573,13 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       cell.submitting.set(false);
       setSubmitting(false);
       setSubmitError(null);
-      cell.pendingFocus.set('page-heading');
+      requestFocus('page-heading');
     } catch {
       if (cell.destroyed.value) return;
       cell.submitting.set(false);
       setSubmitting(false);
       setSubmitError('Your answers could not be submitted. Please try again.');
-      cell.pendingFocus.set('error-summary');
+      requestFocus('error-summary');
     }
   }
 
@@ -698,7 +734,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     const label = option ? resolveLocalizedText(option.label, locale) : value;
     setRankingStatus({ [ranking.id]: `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}` });
     applyAnswer(() => survey.setAnswer(ranking.id, values), true);
-    cell.pendingFocusId.set(
+    requestFocusId(
       rankingMoveId(
         definition,
         ranking.id,
@@ -738,6 +774,13 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       }
     };
   }, [cell]);
+
+  const onSurvey = props.onSurvey;
+  useEffect(() => {
+    if (notifiedSurvey.value === survey) return;
+    notifiedSurvey.set(survey);
+    onSurvey?.(survey);
+  }, [notifiedSurvey, onSurvey, survey]);
 
   const baseState = frozenState ?? state;
   const viewState: State = localErrors === null ? baseState : { ...baseState, errors: localErrors };

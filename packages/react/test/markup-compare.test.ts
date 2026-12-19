@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Answers, State, SurveyDefinition } from '@surveysmith/core';
+import type { Answers, Issue, Question, State, SurveyDefinition } from '@surveysmith/core';
 import { createSurvey } from '@surveysmith/core';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -15,7 +15,7 @@ import type { RenderContext, SurveyHandlers } from '../src/render/context';
 import type { RenderInput } from '../src/render/shared';
 
 const root = join(import.meta.dir, '../../..');
-const firstTypes = new Set(['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info']);
+const seed = 'markup-compare';
 
 type CanonNode = {
   tag: string;
@@ -88,24 +88,6 @@ function parseHtml(html: string): CanonNode {
   return rootNode;
 }
 
-function normalizeParsed(node: CanonNode): CanonNode {
-  const attrs = { ...node.attrs };
-  const checked = Object.hasOwn(attrs, 'checked');
-  delete attrs.checked;
-  const disabled = Object.hasOwn(attrs, 'disabled');
-  delete attrs.disabled;
-  const hidden = Object.hasOwn(attrs, 'hidden');
-  delete attrs.hidden;
-  let value = node.value;
-  let children = node.children.map((child) => (typeof child === 'string' ? child : normalizeParsed(child)));
-  if (node.tag === 'textarea') {
-    value = children.filter((child): child is string => typeof child === 'string').join('');
-    children = [];
-    delete attrs.value;
-  }
-  return { tag: node.tag, attrs, checked, disabled, hidden, value, children: mergeText(children) };
-}
-
 function mergeText(children: Array<CanonNode | string>): Array<CanonNode | string> {
   const out: Array<CanonNode | string> = [];
   for (const child of children) {
@@ -121,6 +103,43 @@ function mergeText(children: Array<CanonNode | string>): Array<CanonNode | strin
   return out;
 }
 
+function extractInputValue(attrs: Record<string, string>, fallback: string | undefined): string | undefined {
+  if (!Object.hasOwn(attrs, 'value')) return fallback;
+  const value = attrs.value;
+  delete attrs.value;
+  return value;
+}
+
+function normalizeSelect(children: Array<CanonNode | string>): string | undefined {
+  let selected: string | undefined;
+  for (const child of children) {
+    if (typeof child === 'string' || child.tag !== 'option') continue;
+    if (!Object.hasOwn(child.attrs, 'selected')) continue;
+    selected = child.attrs.value ?? '';
+    delete child.attrs.selected;
+  }
+  return selected;
+}
+
+function normalizeParsed(node: CanonNode): CanonNode {
+  const attrs = { ...node.attrs };
+  const checked = Object.hasOwn(attrs, 'checked');
+  delete attrs.checked;
+  const disabled = Object.hasOwn(attrs, 'disabled');
+  delete attrs.disabled;
+  const hidden = Object.hasOwn(attrs, 'hidden');
+  delete attrs.hidden;
+  let value = node.value;
+  let children = node.children.map((child) => (typeof child === 'string' ? child : normalizeParsed(child)));
+  if (node.tag === 'input') value = extractInputValue(attrs, value);
+  if (node.tag === 'select') value = normalizeSelect(children);
+  if (node.tag === 'textarea') {
+    value = children.filter((child): child is string => typeof child === 'string').join('');
+    children = [];
+  }
+  return { tag: node.tag, attrs, checked, disabled, hidden, value, children: mergeText(children) };
+}
+
 function normalizeVNode(child: VNodeChild): CanonNode | string {
   if (typeof child === 'string') return child;
   const attrs: Record<string, string> = {};
@@ -132,6 +151,8 @@ function normalizeVNode(child: VNodeChild): CanonNode | string {
   const hidden = child.props?.hidden === true;
   let value = child.props?.value;
   let children = (child.children ?? []).map(normalizeVNode);
+  if (child.tag === 'input') value = extractInputValue(attrs, value);
+  if (child.tag === 'select') value = normalizeSelect(children) ?? value;
   if (child.tag === 'textarea') {
     value = child.props?.value ?? '';
     children = [];
@@ -150,8 +171,9 @@ function normalizeVNode(child: VNodeChild): CanonNode | string {
 function normalizeReact(html: string): CanonNode {
   const parsed = parseHtml(html);
   const rootNode = parsed.children[0];
-  if (rootNode === undefined || typeof rootNode === 'string')
+  if (rootNode === undefined || typeof rootNode === 'string') {
     throw new Error('renderToString produced no root element');
+  }
   return normalizeParsed(rootNode);
 }
 
@@ -166,23 +188,140 @@ function loadFixture(path: string): SurveyDefinition {
   return (path.endsWith('.json') ? JSON.parse(text) : Bun.YAML.parse(text)) as SurveyDefinition;
 }
 
-function usesFirstTypesOnly(def: SurveyDefinition): boolean {
-  for (const section of def.sections) {
-    for (const question of section.questions) {
-      if (!firstTypes.has(question.type)) return false;
-    }
-  }
-  return true;
-}
-
 function fixturePaths(): string[] {
   const valid = readdirSync(join(root, 'fixtures/valid'))
     .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
     .map((name) => `fixtures/valid/${name}`);
-  return [...valid, 'examples/sample-survey/survey.yaml'].toSorted();
+  const schemaOnly = readdirSync(join(root, 'fixtures/schema-only'))
+    .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
+    .map((name) => `fixtures/schema-only/${name}`);
+  return [...valid, ...schemaOnly, 'examples/sample-survey/survey.yaml'].toSorted();
 }
 
-const seed = 'markup-compare';
+function questionList(def: SurveyDefinition): Question[] {
+  const out: Question[] = [];
+  for (const section of def.sections) {
+    for (const question of section.questions) out.push(question);
+  }
+  return out;
+}
+
+function answerFor(question: Question): unknown {
+  switch (question.type) {
+    case 'info':
+      return undefined;
+    case 'single':
+    case 'dropdown':
+      return question.options[0]?.value;
+    case 'multi': {
+      const option = question.options[0];
+      return option === undefined ? undefined : [option.value];
+    }
+    case 'grid': {
+      const rowAnswer: Record<string, unknown> = {};
+      const column = question.columns[0];
+      if (column === undefined) return undefined;
+      for (const row of question.rows) {
+        rowAnswer[row.value] = question.mode === 'single' ? column.value : [column.value];
+      }
+      return rowAnswer;
+    }
+    case 'agree':
+      return 3;
+    case 'text':
+    case 'longtext':
+      return 'answer';
+    case 'number':
+      return question.min ?? (question.max !== undefined && question.max < 0 ? question.max : 0);
+    case 'boolean':
+      return true;
+    case 'date':
+      return '2024-02-29';
+    case 'nps':
+      return 7;
+    case 'rating':
+      return Math.min(3, question.max ?? 5);
+    case 'slider':
+      return question.min;
+    case 'ranking':
+      return question.options.map((option) => option.value);
+  }
+}
+
+function sampleAnswers(def: SurveyDefinition): Answers {
+  const answers: Answers = {};
+  for (const question of questionList(def)) {
+    const value = answerFor(question);
+    if (value !== undefined) answers[question.id] = value;
+  }
+  return answers;
+}
+
+function issue(code: string, path: string): Issue {
+  return { code, severity: 'error', path, message: code.slice(code.indexOf('/') + 1) };
+}
+
+function surfaceErrors(def: SurveyDefinition, state: State): State {
+  const errors: Record<string, Issue[]> = {};
+  let found = false;
+  for (const question of questionList(def)) {
+    if (!state.page.questions.includes(question.id) || question.type === 'info') continue;
+    found = true;
+    if (question.type === 'text' && question.format === 'email') {
+      errors[question.id] = [issue('submission/invalid-format', `/answers/${question.id}`)];
+    } else if (question.type === 'number') {
+      errors[question.id] = [issue('submission/out-of-range', `/answers/${question.id}`)];
+    } else if (question.type === 'date') {
+      errors[question.id] = [issue('submission/invalid-date', `/answers/${question.id}`)];
+    } else if (question.required === true) {
+      errors[question.id] = [issue('submission/missing-required', `/answers/${question.id}`)];
+    } else {
+      errors[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
+    }
+  }
+  if (!found) {
+    const question = questionList(def).find((candidate) => candidate.type !== 'info');
+    if (question !== undefined) errors[question.id] = [issue('submission/missing-required', `/answers/${question.id}`)];
+  }
+  return { ...state, errors };
+}
+
+function badInputState(def: SurveyDefinition, state: State): State {
+  const errors: Record<string, Issue[]> = {};
+  let found = false;
+  for (const question of questionList(def)) {
+    if (!state.page.questions.includes(question.id)) continue;
+    if (question.type === 'number') {
+      errors[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
+      found = true;
+    } else if (question.type === 'date') {
+      errors[question.id] = [issue('submission/invalid-date', `/answers/${question.id}`)];
+      found = true;
+    } else if (question.required === true && question.type !== 'info') {
+      errors[question.id] = [issue('submission/missing-required', `/answers/${question.id}`)];
+    }
+  }
+  if (!found) {
+    const question = questionList(def).find(
+      (candidate) => state.page.questions.includes(candidate.id) && candidate.type !== 'info',
+    );
+    if (question !== undefined) errors[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
+  }
+  return { ...state, errors };
+}
+
+function rankingMovedState(def: SurveyDefinition, state: State): { state: State; status: Record<string, string> } {
+  const answers: Answers = { ...state.answers };
+  const status: Record<string, string> = {};
+  for (const question of questionList(def)) {
+    if (question.type !== 'ranking' || question.options.length < 2) continue;
+    const moved = [question.options[question.options.length - 1]!, ...question.options.slice(0, -1)];
+    answers[question.id] = moved.map((option) => option.value);
+    const label = typeof moved[0]!.label === 'string' ? moved[0]!.label : Object.values(moved[0]!.label)[0]!;
+    status[question.id] = `Item "${label}" moved to position 1 of ${moved.length}`;
+  }
+  return { state: { ...state, answers }, status };
+}
 
 function compareFixture(def: SurveyDefinition, answers?: Answers, prefilled?: Answers): void {
   const survey = createSurvey(def, { seed, ...(answers === undefined ? {} : { answers }) });
@@ -206,61 +345,6 @@ function compareFixture(def: SurveyDefinition, answers?: Answers, prefilled?: An
   expect(normalizeReact(reactHtml)).toEqual(normalizeDom(domTree));
 }
 
-describe('react and dom markup parity', () => {
-  test('contract constants and stylesheet match the dom adapter', () => {
-    expect(SV_ATTR).toEqual(DOM_ATTR);
-    expect(SV_CLASS).toEqual(DOM_CLASS);
-    expect(readFileSync(join(import.meta.dir, '../src/styles.css'), 'utf8')).toBe(
-      readFileSync(join(import.meta.dir, '../../dom/src/styles.css'), 'utf8'),
-    );
-  });
-
-  for (const path of fixturePaths()) {
-    const def = loadFixture(path);
-    if (!usesFirstTypesOnly(def)) continue;
-    test(`initial page markup matches dom for ${path}`, () => {
-      compareFixture(def);
-    });
-  }
-
-  test('prefilled answers and notices match dom markup', () => {
-    const def = loadFixture('examples/sample-survey/survey.yaml');
-    compareFixture(
-      def,
-      { role: 'developer', 'role.other': 'Designer', email: 'a@b.co' },
-      {
-        role: 'other',
-        'role.other': 'Designer',
-        email: 'a@b.co',
-      },
-    );
-  });
-
-  test('ending screen matches dom markup', () => {
-    const def: SurveyDefinition = {
-      schemaVersion: 1,
-      id: 'ending-parity',
-      title: 'Ending',
-      sections: [],
-      endings: { complete: { title: 'All done', description: 'Saved.' } },
-    };
-    compareFixture(def);
-  });
-
-  test('unstyled mode matches dom markup', () => {
-    const def = loadFixture('fixtures/valid/basic.json');
-    const survey = createSurvey(def);
-    const domTree = renderSurvey({
-      def,
-      state: survey.getState(),
-      optionOrder: (questionId) => survey.getOptionOrder(questionId),
-      unstyled: true,
-    });
-    const reactHtml = renderToString(createElement(Survey, { definition: def, unstyled: true }));
-    expect(normalizeReact(reactHtml)).toEqual(normalizeDom(domTree));
-  });
-});
-
 const dummyHandlers: SurveyHandlers = {
   otherInput: () => {},
   controlInput: () => {},
@@ -275,11 +359,14 @@ const dummyHandlers: SurveyHandlers = {
   motionToggle: () => {},
 };
 
-function compareInput(input: RenderInput): void {
+function compareInput(input: RenderInput, label: string): void {
   const domTree = renderSurvey(input);
   const ctx: RenderContext = { input, handlers: dummyHandlers };
   const reactHtml = renderToString(createElement(SurveyView, { ctx }));
-  expect(normalizeReact(reactHtml)).toEqual(normalizeDom(domTree));
+  expect({ state: label, markup: normalizeReact(reactHtml) }).toEqual({
+    state: label,
+    markup: normalizeDom(domTree),
+  });
 }
 
 function parityDef(): SurveyDefinition {
@@ -368,17 +455,153 @@ function parityState(overrides: Partial<State>): State {
   };
 }
 
-describe('react and dom markup parity across states', () => {
+describe('react and dom markup parity', () => {
+  test('contract constants and stylesheet match the dom adapter', () => {
+    expect(SV_ATTR).toEqual(DOM_ATTR);
+    expect(SV_CLASS).toEqual(DOM_CLASS);
+    expect(readFileSync(join(import.meta.dir, '../src/styles.css'), 'utf8')).toBe(
+      readFileSync(join(import.meta.dir, '../../dom/src/styles.css'), 'utf8'),
+    );
+  });
+
+  const fixtures = fixturePaths();
+
+  test('covers every valid fixture, schema-only fixture and the sample survey', () => {
+    expect(fixtures).toContain('fixtures/valid/types-8a.yaml');
+    expect(fixtures).toContain('fixtures/valid/types-8b.yaml');
+    expect(fixtures).toContain('fixtures/schema-only/dropdown.yaml');
+    expect(fixtures).toContain('fixtures/schema-only/ranking.yaml');
+    expect(fixtures).toContain('examples/sample-survey/survey.yaml');
+    expect(fixtures.length).toBe(21);
+  });
+
+  for (const path of fixtures) {
+    test(`all states match dom for ${path}`, () => {
+      const def = loadFixture(path);
+      const answers = sampleAnswers(def);
+      compareFixture(def);
+      compareFixture(def, answers);
+      compareFixture(def, answers, answers);
+
+      const survey = createSurvey(def, { seed });
+      const base = survey.getState();
+      const optionOrder = (questionId: string): string[] => survey.getOptionOrder(questionId);
+      const answeredSurvey = createSurvey(def, { seed, answers });
+      const answeredState = answeredSurvey.getState();
+      const rankingMoved = rankingMovedState(def, answeredState);
+
+      compareInput({ def, state: base, optionOrder }, 'untouched');
+      compareInput({ def, state: answeredState, optionOrder }, 'answered');
+      compareInput({ def, state: surfaceErrors(def, base), optionOrder }, 'errors');
+      compareInput(
+        {
+          def,
+          state: answeredState,
+          optionOrder,
+          prefilled: answers,
+          rejectedCount: 1,
+        },
+        'prefilled',
+      );
+      compareInput(
+        {
+          def,
+          state: base,
+          optionOrder,
+          exitHook: true,
+          skipAnimations: false,
+        },
+        'exit',
+      );
+      compareInput(
+        {
+          def,
+          state: base,
+          optionOrder,
+          exitHook: true,
+          skipAnimations: true,
+        },
+        'exit skipped',
+      );
+      const completeState: State = {
+        ...base,
+        status: 'complete',
+        page: { sections: [], questions: [] },
+        errors: {},
+        canGoBack: false,
+        isLastPage: true,
+      };
+      compareInput({ def, state: completeState, optionOrder }, 'ending complete');
+      compareInput({ def, state: { ...completeState, status: 'screen-out' }, optionOrder }, 'ending screen-out');
+      compareInput(
+        { def, state: rankingMoved.state, optionOrder, rankingStatus: rankingMoved.status },
+        'ranking moved',
+      );
+      compareInput({ def, state: badInputState(def, base), optionOrder }, 'bad-input');
+    });
+  }
+
+  test('input validity badInput merge matches dom', () => {
+    const def = loadFixture('e2e/fixtures/input-validity.json');
+    const survey = createSurvey(def, { seed });
+    const base = survey.getState();
+    const errors: Record<string, Issue[]> = {
+      opt_num: [
+        issue('submission/wrong-shape', '/answers/opt_num'),
+        issue('submission/missing-required', '/answers/req_num'),
+      ],
+      req_num: [issue('submission/out-of-range', '/answers/req_num')],
+      req_date: [issue('submission/invalid-date', '/answers/req_date')],
+    };
+    compareInput(
+      {
+        def,
+        state: { ...base, errors },
+        optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      },
+      'mixed badInput and core errors',
+    );
+  });
+
+  test('ending screen matches dom markup', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'ending-parity',
+      title: 'Ending',
+      sections: [],
+      endings: { complete: { title: 'All done', description: 'Saved.' } },
+    };
+    compareFixture(def);
+  });
+
+  test('unstyled mode matches dom markup', () => {
+    const def = loadFixture('fixtures/valid/basic.json');
+    const survey = createSurvey(def);
+    const domTree = renderSurvey({
+      def,
+      state: survey.getState(),
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      unstyled: true,
+    });
+    const reactHtml = renderToString(createElement(Survey, { definition: def, unstyled: true }));
+    expect(normalizeReact(reactHtml)).toEqual(normalizeDom(domTree));
+  });
+});
+
+describe('react and dom markup parity across first-type states', () => {
   test('error summary and inline errors match dom for all first types', () => {
     const def = parityDef();
     const survey = createSurvey(def);
     survey.next();
     const state = survey.getState();
-    compareInput({
-      def,
-      state,
-      optionOrder: (questionId) => survey.getOptionOrder(questionId),
-    });
+    compareInput(
+      {
+        def,
+        state,
+        optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      },
+      'errors',
+    );
     const html = renderToString(
       createElement(SurveyView, {
         ctx: { input: { def, state }, handlers: dummyHandlers },
@@ -403,11 +626,14 @@ describe('react and dom markup parity across states', () => {
     });
     survey.next();
     const state = survey.getState();
-    compareInput({
-      def,
-      state,
-      optionOrder: (questionId) => survey.getOptionOrder(questionId),
-    });
+    compareInput(
+      {
+        def,
+        state,
+        optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      },
+      'other and email errors',
+    );
     const input: RenderInput = { def, state };
     const html = renderToString(createElement(SurveyView, { ctx: { input, handlers: dummyHandlers } }));
     expect(html).toContain('id="sv-parity-states-email-error"');
@@ -427,12 +653,15 @@ describe('react and dom markup parity across states', () => {
       note: 'Long answer',
     };
     const survey = createSurvey(def, { seed, answers });
-    compareInput({
-      def,
-      state: survey.getState(),
-      optionOrder: (questionId) => survey.getOptionOrder(questionId),
-      prefilled: answers,
-    });
+    compareInput(
+      {
+        def,
+        state: survey.getState(),
+        optionOrder: (questionId) => survey.getOptionOrder(questionId),
+        prefilled: answers,
+      },
+      'answered first types',
+    );
     const html = renderToString(
       createElement(Survey, { definition: def, options: { seed, answers, prefilled: answers } }),
     );
@@ -446,13 +675,16 @@ describe('react and dom markup parity across states', () => {
     const survey = createSurvey(def, {
       answers: { role: 'a', tools: ['x'], email: 'a@b.co' },
     });
-    compareInput({
-      def,
-      state: survey.getState(),
-      optionOrder: (questionId) => survey.getOptionOrder(questionId),
-      prefilled: { role: 'a', 'role.other': 'Designer', tools: ['y', 'x'], email: 'a@b.co' },
-      rejectedCount: 2,
-    });
+    compareInput(
+      {
+        def,
+        state: survey.getState(),
+        optionOrder: (questionId) => survey.getOptionOrder(questionId),
+        prefilled: { role: 'a', 'role.other': 'Designer', tools: ['y', 'x'], email: 'a@b.co' },
+        rejectedCount: 2,
+      },
+      'prefilled and rejected',
+    );
   });
 
   test('page two with Back and exit hook markup match dom', () => {
@@ -472,13 +704,16 @@ describe('react and dom markup parity across states', () => {
     expect(state.canGoBack).toBe(true);
     for (const exitHook of [true, false]) {
       for (const skipAnimations of [true, false]) {
-        compareInput({
-          def,
-          state,
-          optionOrder: (questionId) => survey.getOptionOrder(questionId),
-          exitHook,
-          skipAnimations,
-        });
+        compareInput(
+          {
+            def,
+            state,
+            optionOrder: (questionId) => survey.getOptionOrder(questionId),
+            exitHook,
+            skipAnimations,
+          },
+          `page two exitHook=${exitHook} skipAnimations=${skipAnimations}`,
+        );
       }
     }
   });
@@ -490,12 +725,15 @@ describe('react and dom markup parity across states', () => {
       answers: { role: 'developer', usage: 'daily', email: 'a@b.co' },
     });
     survey.next();
-    compareInput({
-      def,
-      state: survey.getState(),
-      optionOrder: (questionId) => survey.getOptionOrder(questionId),
-      prefilled: { role: 'developer', email: 'a@b.co' },
-    });
+    compareInput(
+      {
+        def,
+        state: survey.getState(),
+        optionOrder: (questionId) => survey.getOptionOrder(questionId),
+        prefilled: { role: 'developer', email: 'a@b.co' },
+      },
+      'sample page two',
+    );
   });
 
   test('ending states match dom: complete, screen-out, submitting and submit error', () => {
@@ -505,9 +743,12 @@ describe('react and dom markup parity across states', () => {
       parityState({ status: 'screen-out', page: { sections: [], questions: [] } }),
     ];
     for (const state of endingStates) {
-      compareInput({ def, state });
-      compareInput({ def, state, submitting: true });
-      compareInput({ def, state, submitError: 'Your answers could not be submitted. Please try again.' });
+      compareInput({ def, state }, `ending ${state.status}`);
+      compareInput({ def, state, submitting: true }, `submitting ${state.status}`);
+      compareInput(
+        { def, state, submitError: 'Your answers could not be submitted. Please try again.' },
+        `submit error ${state.status}`,
+      );
     }
   });
 });

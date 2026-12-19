@@ -5,6 +5,7 @@
 ## Start here
 
 - Read [docs/library-plan.md](docs/library-plan.md) before changing behavior; it is the design plan and phase map.
+- React adapter usage: [docs/react.md](docs/react.md).
 - Read [docs/decisions.md](docs/decisions.md) for the fixed decisions the plan is built on.
 - Server handler, guards and deployment notes: [docs/server.md](docs/server.md).
 - Authoring or editing a survey definition: read [llms.txt](llms.txt) and [docs/authoring.md](docs/authoring.md), and use the `surveysmith validate` / `surveysmith lint` / `surveysmith prompt` loop.

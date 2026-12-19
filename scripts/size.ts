@@ -19,6 +19,7 @@ const coreBudget = 10 * 1024;
 // LP §4 excludes the agent subpath from the 10 KB browser budget; 14 KB leaves room for phase 8 types.
 const coreAgentBudget = 14 * 1024;
 const domBudget = 20 * 1024;
+const reactBudget = 20 * 1024;
 const serverBudget = 6 * 1024;
 const cliBudget = 32 * 1024;
 
@@ -34,6 +35,12 @@ export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry
       entry: join(rootDir, 'packages/dom/src/index.ts'),
       budgetBytes: domBudget,
       external: ['@surveysmith/core', '@surveysmith/core/*'],
+    },
+    {
+      name: 'react',
+      entry: join(rootDir, 'packages/react/src/index.ts'),
+      budgetBytes: reactBudget,
+      external: ['@surveysmith/core', '@surveysmith/core/*', 'react', 'react/*'],
     },
     {
       name: 'server',

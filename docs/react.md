@@ -1,0 +1,87 @@
+# React adapter
+
+`@surveysmith/react` renders the same accessible markup and behavior as `@surveysmith/dom` from a headless `@surveysmith/core` survey. It supports all 15 question types: `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
+
+The package has an empty `dependencies` field and peers on `@surveysmith/core` and React. Import `@surveysmith/react/styles.css` yourself when you want the stylesheet; it is never imported automatically and matches the DOM adapter stylesheet.
+
+## `<Survey>`
+
+```tsx
+import { Survey } from '@surveysmith/react';
+import '@surveysmith/react/styles.css';
+import definition from './survey.json';
+
+export function SurveyPage() {
+  return (
+    <Survey
+      definition={definition}
+      onSubmit={(submission) => fetch('/api/submit', { method: 'POST', body: JSON.stringify(submission) })}
+    />
+  );
+}
+```
+
+Props:
+
+- `definition: SurveyDefinition` (required).
+- `options?: SurveyOptions`: initial core options (`answers`, `prefilled`, `hidden`, `locale`, `types`, `seed`, ...). The initial options are read when the prepared survey is created.
+- `onSubmit?: (submission: Submission) => void | Promise<void>`: called once on the last page after `hashDefinition` and `validateSubmission` pass. A missing `onSubmit` still renders the ending screen.
+- `definitionHash?: string`: supply a precomputed hash instead of computing it on submit.
+- `locale?: string`: locale for localized text maps.
+- `unstyled?: boolean`: adds `sv-unstyled` and skips motion CSS.
+- `prefill?: string`: explicit prefill fragment (`#prefill=...`). Without it, `location.hash` is read once after hydration; explicit prefill is parsed synchronously for deterministic SSR.
+- `hidden?: HiddenValues`: explicit hidden field values. Query-string hidden fields are read once after hydration together with this prop.
+- `types?: readonly QuestionType[]`: custom core types. `<Survey>` renders the 15 built-in question types and throws for an unsupported type.
+- `onExit?: (el: HTMLElement, context: ExitContext) => Promise<void>`: exit transition hook. The answer is committed before `onExit` is called; the promise is bounded by `exitTimeoutMs` (default `1500` ms), a rejected or synchronous throw is treated as resolved, reduced motion skips the hook and uses the CSS fade, and the header shows a `Skip animations` checkbox. During an exit the leaving page is `inert` and `aria-hidden`, clicks and key presses skip, and Back cancels a forward in-progress exit.
+- `exitTimeoutMs?: number`.
+- `onSurvey?: (survey: Survey) => void`: called once when the core survey instance is created (and again if the prepared survey is recreated after hydration/prefill props change). Useful for reading state or subscribing to core events.
+
+Changing the definition's canonical content resets the survey synchronously with a fresh core state. A structurally identical cloned definition (including key order changes or a root `$schema`) preserves the survey and its answers. Unrelated parent re-renders and inline `options` object identities do not reset an in-progress survey or wipe answers.
+
+## `useSurvey`
+
+```tsx
+import { useSurvey } from '@surveysmith/react';
+
+function CustomForm({ definition }: { definition: SurveyDefinition }) {
+  const { survey, state } = useSurvey(definition, { seed: 'demo' });
+  return (
+    <div>
+      <p>
+        Page {state.progress.currentPage} of {state.progress.totalPages}
+      </p>
+      <button type="button" onClick={() => survey.next()}>
+        Next
+      </button>
+    </div>
+  );
+}
+```
+
+`useSurvey(definition, options)` creates one core survey and subscribes with `useSyncExternalStore`. It returns `{ survey, state }`; `state` is the stable core snapshot and is safe to read during server rendering. Like `<Survey>`, it resets when the canonical definition content changes and preserves state for structurally identical clones. It never touches `window` or `document` during render, so `renderToString` works for every valid fixture, schema-only fixture and sample survey, and it is safe under `StrictMode`.
+
+## Server rendering and hydration
+
+`renderToString(createElement(Survey, { definition }))` works without `window` or `document`. Pass `prefill` and `hidden` props when the server already knows them to keep the server markup deterministic; otherwise `location.hash` and query-string hidden fields are applied once in a post-hydration effect without a hydration mismatch. Use the same tree for `hydrateRoot` on the client.
+
+```tsx
+// server entry
+const html = renderToString(createElement(Survey, { definition, prefill, hidden }));
+
+// client entry
+hydrateRoot(container, createElement(Survey, { definition, prefill, hidden }));
+```
+
+For `<textarea>` controls, React's SSR markup carries the value as text content while `@surveysmith/dom` sets the live value property; the live `.value`, classes, attributes, ARIA wiring and `data-sv-*` markers are identical. StrictMode double-invokes effects in development, but navigation, `onExit` and `onSubmit` each fire once.
+
+## Prefill, hidden fields and errors
+
+Prefill accepts the same `#prefill=` fragment format as the other adapters (`parsePrefill` validates the payload). Prefilled values are marked with `data-sv-prefilled`, the prefilled note is shown, and the notices report the prefilled count and rejected count. Hidden fields come from the definition query string and/or the `hidden` prop; page-supplied values win.
+
+`number` and `date` use live DOM validity checks (`validity.badInput`): partial dates, exponent text and unparseable numbers block submit with a normal inline and error-summary error, are never written into core answers or events, and preserve the raw DOM input while invalid. Editing clears displayed errors, and programmatic `setAnswer` replaces the DOM value. Number inputs use `step="any"` when no step is defined, an appropriate `inputmode`, and blur on wheel while focused.
+
+`ranking` renders an ordered list with `Move up` and `Move down` buttons. Boundary buttons are focusable with `aria-disabled="true"` and activation is a no-op; moving keeps focus on the moved item's same button and announces `Item "<label>" moved to position K of N` in a live region that resets on Back/Next, visibility changes, external `setAnswer`, and unmount.
+
+## Accessibility and tests
+
+The markup contract is shared with the DOM adapter: the same stable classes (`SV_CLASS`), data attributes (`SV_ATTR`), required markers, fieldset/legend radio groups, error summary links, focus behavior, ending screens and progress status regions. `packages/react/test/markup-compare.test.ts` compares the class and attribute snapshot against `@surveysmith/dom` for every valid fixture, schema-only fixture and the sample survey across untouched, answered, errors, prefilled, exit, ending, ranking-moved and bad-input states. The shared Playwright and axe suite also runs against React fixture pages across Chromium and WebKit at 320 px, 375 px, desktop and 200% zoom; the DOM adapter patch-internals tests for host-injected nodes stay DOM-only.

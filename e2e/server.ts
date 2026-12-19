@@ -3,6 +3,7 @@ import { join, resolve, sep } from 'node:path';
 const root = resolve(import.meta.dir, '..');
 const port = Number(process.env.E2E_PORT ?? 4173);
 const hostname = '127.0.0.1';
+const reactFixture = process.env.E2E_REACT_FIXTURE === '1';
 
 const contentTypes: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
@@ -24,33 +25,37 @@ function withinRoot(path: string): boolean {
   return path === root || path.startsWith(`${root}${sep}`);
 }
 
-let reactDemoBundle: Promise<ArrayBuffer> | null = null;
-
-function buildReactDemo(): Promise<ArrayBuffer> {
-  if (reactDemoBundle === null) {
-    reactDemoBundle = (async () => {
-      const options = {
-        entrypoints: [join(root, 'packages/react/demo/client.ts')],
-        format: 'esm' as const,
-        target: 'browser' as const,
-        write: false,
-        define: { 'process.env.NODE_ENV': '"development"' },
-      };
-      const result = await Bun.build(options);
-      if (!result.success) {
-        const details = result.logs.map((log) => log.message).join('\n');
-        throw new Error(`react demo build failed: ${details}`);
-      }
-      const output = result.outputs[0];
-      if (output === undefined) throw new Error('react demo build produced no output');
-      return await output.arrayBuffer();
-    })().catch((error) => {
-      reactDemoBundle = null;
-      throw error;
-    });
-  }
-  return reactDemoBundle;
+function cachedBundle(entry: string): () => Promise<ArrayBuffer> {
+  let bundle: Promise<ArrayBuffer> | null = null;
+  return () => {
+    if (bundle === null) {
+      bundle = (async () => {
+        const options = {
+          entrypoints: [join(root, entry)],
+          format: 'esm' as const,
+          target: 'browser' as const,
+          write: false,
+          define: { 'process.env.NODE_ENV': '"development"' },
+        };
+        const result = await Bun.build(options);
+        if (!result.success) {
+          const details = result.logs.map((log) => log.message).join('\n');
+          throw new Error(`${entry} build failed: ${details}`);
+        }
+        const output = result.outputs[0];
+        if (output === undefined) throw new Error(`${entry} build produced no output`);
+        return await output.arrayBuffer();
+      })().catch((error) => {
+        bundle = null;
+        throw error;
+      });
+    }
+    return bundle;
+  };
 }
+
+const buildReactDemo = cachedBundle('packages/react/demo/client.ts');
+const buildReactFixture = cachedBundle('e2e/react-fixture.ts');
 
 Bun.serve({
   port,
@@ -60,9 +65,9 @@ Bun.serve({
     if (url.pathname === '/') {
       return Response.redirect(new URL('/packages/dom/demo/', url).toString(), 302);
     }
-    if (url.pathname === '/packages/react/demo/client.js') {
+    if (url.pathname === '/packages/react/demo/client.js' || url.pathname === '/e2e/react-fixture.js') {
       try {
-        const bundle = await buildReactDemo();
+        const bundle = url.pathname === '/e2e/react-fixture.js' ? await buildReactFixture() : await buildReactDemo();
         return new Response(bundle, {
           headers: { 'content-type': 'text/javascript; charset=utf-8' },
         });
@@ -86,9 +91,16 @@ Bun.serve({
       }
     }
     const pathname = decodeURIComponent(url.pathname);
-    let filePath = resolve(root, `.${pathname}`);
-    if (!withinRoot(filePath)) return new Response('Not found', { status: 404 });
-    if (pathname.endsWith('/')) filePath = join(filePath, 'index.html');
+    let filePath: string;
+    if (reactFixture && (pathname === '/packages/dom/demo/' || pathname === '/packages/dom/demo')) {
+      filePath = join(root, 'e2e/react-sample.html');
+    } else if (reactFixture && (pathname === '/e2e/harness.html' || pathname === '/e2e/exit.html')) {
+      filePath = join(root, 'e2e/react-harness.html');
+    } else {
+      filePath = resolve(root, `.${pathname}`);
+      if (!withinRoot(filePath)) return new Response('Not found', { status: 404 });
+      if (pathname.endsWith('/')) filePath = join(filePath, 'index.html');
+    }
     const file = Bun.file(filePath);
     if (!(await file.exists())) return new Response('Not found', { status: 404 });
     const extension = filePath.includes('.') ? filePath.slice(filePath.lastIndexOf('.')) : '';

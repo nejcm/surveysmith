@@ -67,6 +67,22 @@ test('applies location prefill after hydration without mismatches', async ({ pag
   expect(diagnostics.errors).toEqual([]);
 });
 
+test('hydrates the remaining question types without warnings', async ({ page }) => {
+  const diagnostics = await collectDiagnostics(page);
+  await page.goto('/packages/react/demo/?ssr=1&def=fixtures/valid/types-8a.yaml');
+  await waitForReactSurvey(page);
+  await expect(page.locator('#sv-types-8a-country-input')).toHaveValue('');
+  await expect(page.locator('#sv-types-8a-age-input')).toHaveValue('');
+  await expect(page.locator('#sv-types-8a-satisfaction-none')).toBeChecked();
+  expect(diagnostics.errors).toEqual([]);
+
+  await page.goto('/packages/react/demo/?ssr=1&def=fixtures/valid/types-8b.yaml');
+  await waitForReactSurvey(page);
+  await expect(page.locator('#sv-types-8b-recommend-opt-0')).not.toBeChecked();
+  await expect(page.locator('#sv-types-8b-priorities-opt-0-down')).toBeVisible();
+  expect(diagnostics.errors).toEqual([]);
+});
+
 test('StrictMode fires navigation and submit once', async ({ page }) => {
   const diagnostics = await collectDiagnostics(page);
   await page.goto('/packages/react/demo/?def=e2e/fixtures/react-smoke.json');
@@ -302,6 +318,21 @@ test.describe('definition swap, other whitespace, exit and submit focus probes',
     await expect(page.locator('#submission')).toBeVisible();
     await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
     await expect(page.locator('[data-sv-page-heading]')).toHaveText('Thank you');
+    expect(await page.evaluate(() => (globalThis as unknown as { probeSubmitCalls?: number }).probeSubmitCalls)).toBe(
+      2,
+    );
+    expect(diagnostics.errors).toEqual([]);
+  });
+
+  test('a synchronous second retry rejection with a supplied definitionHash focuses the alert', async ({ page }) => {
+    const diagnostics = await collectDiagnostics(page);
+    await page.goto('/packages/react/demo/?probe=submit-sync&hash=1');
+    await waitForProbe(page);
+    await page.locator('button[data-sv-action="submit"]').click();
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    await expect(page.locator('[data-sv-error-summary]')).toHaveAttribute('role', 'alert');
+    await page.locator('button[data-sv-action="retry"]').click();
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
     expect(await page.evaluate(() => (globalThis as unknown as { probeSubmitCalls?: number }).probeSubmitCalls)).toBe(
       2,
     );

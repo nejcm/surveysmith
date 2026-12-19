@@ -2,7 +2,7 @@ import { createElement, StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server.browser';
 import { Survey } from '../dist/index.js';
-import { mountProbe } from './probe.js';
+import { mountProbe } from '../../../e2e/react-probe.js';
 
 const params = new URLSearchParams(location.search);
 const defPath = params.get('def');

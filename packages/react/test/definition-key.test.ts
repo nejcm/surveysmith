@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { SurveyDefinition } from '@surveysmith/core';
-import { definitionKey, normalizePrefillFragment } from '../src/definition-key';
+import { canonicalValue, definitionKey, normalizePrefillFragment } from '../src/definition-key';
 
 function def(): SurveyDefinition {
   return {
@@ -47,5 +47,17 @@ describe('definition identity', () => {
     expect(normalizePrefillFragment('anchor')).toBe('');
     expect(normalizePrefillFragment('#prefill=%7B%7D')).toBe('#prefill=%7B%7D');
     expect(normalizePrefillFragment('prefill=%7B%7D')).toBe('#prefill=%7B%7D');
+  });
+
+  test('canonicalValue matches JSON-style serialization for non-JSON values', () => {
+    expect(canonicalValue({ b: 1, a: 2 })).toBe('{"a":2,"b":1}');
+    expect(canonicalValue({ f: () => {}, s: Symbol('x'), u: undefined, n: 1 })).toBe('{"n":1}');
+    expect(canonicalValue([() => {}, undefined, Symbol('x'), 1])).toBe('[null,null,null,1]');
+    expect(canonicalValue(Array.from({ length: 2 }))).toBe('[null,null]');
+    expect(canonicalValue(10n)).toBe('null');
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(() => canonicalValue(circular)).toThrow(TypeError);
+    expect(() => canonicalValue(circular)).toThrow('circular');
   });
 });

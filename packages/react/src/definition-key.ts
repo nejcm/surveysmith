@@ -1,16 +1,33 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 
-export function canonicalValue(value: unknown): string {
-  if (value === undefined) return 'null';
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+function serialize(value: unknown, ancestors: Set<object>): string {
+  if (value === undefined || value === null) return 'null';
+  const kind = typeof value;
+  if (kind === 'string' || kind === 'number' || kind === 'boolean') return JSON.stringify(value);
+  if (kind === 'function' || kind === 'symbol' || kind !== 'object') return 'null';
+  if (ancestors.has(value)) throw new TypeError('circular');
+  ancestors.add(value);
+  let out: string;
   if (Array.isArray(value)) {
-    return `[${value.map((item) => (item === undefined ? 'null' : canonicalValue(item))).join(',')}]`;
+    const parts: string[] = [];
+    for (let index = 0; index < value.length; index += 1) parts.push(serialize(value[index], ancestors));
+    out = `[${parts.join(',')}]`;
+  } else {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record)
+      .filter((key) => {
+        const entry = record[key];
+        return entry !== undefined && typeof entry !== 'function' && typeof entry !== 'symbol';
+      })
+      .toSorted();
+    out = `{${keys.map((key) => `${JSON.stringify(key)}:${serialize(record[key], ancestors)}`).join(',')}}`;
   }
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record)
-    .filter((key) => record[key] !== undefined)
-    .toSorted();
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalValue(record[key])}`).join(',')}}`;
+  ancestors.delete(value);
+  return out;
+}
+
+export function canonicalValue(value: unknown): string {
+  return serialize(value, new Set());
 }
 
 export function definitionKey(definition: SurveyDefinition): string {

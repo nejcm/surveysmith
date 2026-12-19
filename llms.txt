@@ -9,6 +9,7 @@
 - [Complete example](examples/sample-survey/survey.yaml): valid survey config covering the core question types, branching and endings.
 - [CLI reference](docs/cli.md): `validate`, `lint`, `export`, `prompt`.
 - [Specification](docs/spec.md): condition semantics, pagination, prefill links, submission validation, CSV export and the full error catalogue.
+- [React adapter](docs/react.md): `useSurvey`, `<Survey>`, SSR/hydration, `StrictMode`, prefill, hidden fields, `onExit` and all 15 supported question types.
 - [Server handler](docs/server.md): submit endpoint, guards and Cloudflare Workers deployment notes.
 
 ## Authoring loop

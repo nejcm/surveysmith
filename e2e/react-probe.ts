@@ -1,7 +1,7 @@
 import { createElement, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Survey, useSurvey } from '../dist/index.js';
-import type { SurveyDefinition, SurveyOptions, Submission } from '@surveysmith/core';
+import { Survey, useSurvey } from '../packages/react/dist/index.js';
+import type { SurveyDefinition, SurveyOptions, Submission } from '../packages/core/dist/index.js';
 
 type ProbeProps = {
   container: HTMLElement;
@@ -267,6 +267,20 @@ function SubmitProbe({ output }: { output: HTMLElement }) {
   });
 }
 
+function SyncSubmitProbe({ withHash }: { withHash: boolean }) {
+  const globals = globalThis as unknown as Record<string, unknown>;
+  const onSubmit = () => {
+    globals.probeSubmitCalls = Number(globals.probeSubmitCalls ?? 0) + 1;
+    throw new Error('submit failed');
+  };
+  return createElement(Survey, {
+    definition: submitDef,
+    options: { seed: 'probe' },
+    definitionHash: withHash ? `sha256:${'0'.repeat(64)}` : undefined,
+    onSubmit,
+  });
+}
+
 function InlineProbe({ output }: { output: HTMLElement }) {
   const [definition] = useState<SurveyDefinition>(inlineDef);
   const [tick, setTick] = useState(0);
@@ -307,7 +321,9 @@ export function mountProbe({ container, output, params }: ProbeProps): boolean {
       output,
     });
   } else if (mode === 'submit-error') element = createElement(SubmitProbe, { output });
-  else if (mode === 'inline') element = createElement(InlineProbe, { output });
+  else if (mode === 'submit-sync') {
+    element = createElement(SyncSubmitProbe, { withHash: params.get('hash') === '1' });
+  } else if (mode === 'inline') element = createElement(InlineProbe, { output });
   else return false;
   createRoot(container).render(createElement(StrictMode, null, element));
   return true;

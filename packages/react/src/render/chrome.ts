@@ -1,5 +1,5 @@
-import { createElement, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import { createElement, useCallback, useEffect, useState } from 'react';
+import type { InputHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import type { Question } from '@surveysmith/core';
 import { SV_CLASS } from '../contract.js';
 import type { RenderContext } from './context.js';
@@ -15,6 +15,41 @@ import {
 } from './shared.js';
 
 const h = createElement;
+
+export type SyncedInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue'> & {
+  value: string;
+  'data-sv-prefilled'?: string | undefined;
+};
+
+class InputElementRef {
+  private element: HTMLInputElement | null = null;
+  get(): HTMLInputElement | null {
+    return this.element;
+  }
+  set(element: HTMLInputElement | null): void {
+    this.element = element;
+  }
+}
+
+export function SyncedInput({ value, ...props }: SyncedInputProps): ReactNode {
+  const [initial] = useState(value);
+  const [elementRef] = useState(() => new InputElementRef());
+  const attachRef = useCallback(
+    (element: HTMLInputElement | null) => {
+      elementRef.set(element);
+    },
+    [elementRef],
+  );
+  useEffect(() => {
+    const input = elementRef.get();
+    if (input === null) return;
+    const active = input.ownerDocument.activeElement === input;
+    const isBad = input.validity.badInput;
+    const skip = (active && !(isBad && value !== '')) || (isBad && value === '');
+    if (!skip && input.value !== value) input.value = value;
+  });
+  return h('input', { ...props, defaultValue: initial, ref: attachRef });
+}
 
 export function RequiredTitle({ chrome }: { chrome: QuestionChrome }): ReactNode {
   if (!chrome.required) return chrome.titleText;
