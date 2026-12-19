@@ -26,9 +26,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "scripts": {
-    "prepack": "node prepack.mjs"
-  },
   "dependencies": {
     "@surveysmith/core": "^0.1.0",
     "ajv": "^8.20.0",
