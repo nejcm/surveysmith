@@ -30,7 +30,7 @@ Start the Worker with a local D1 (migrations are applied to `.wrangler/state` fi
 bun run dev
 ```
 
-Open the printed URL (`http://127.0.0.1:8787/`). To apply migrations separately:
+Open the local URL Wrangler prints (normally `http://localhost:8787/`). To apply migrations separately:
 
 ```sh
 bunx wrangler d1 migrations apply DB --local --force

@@ -8,12 +8,16 @@
 import { createSubmitHandler, honeypot, minTime } from '@surveysmith/server';
 import type { Submission, SurveyDefinition } from '@surveysmith/core';
 
-const handler = createSubmitHandler(definition, {
-  guards: [honeypot(), minTime({ secret: env.START_TOKEN_SECRET })],
-  async onSubmit(submission: Submission, { request }) {
-    await store(submission, request);
-  },
-});
+export function endpoint(
+  definition: SurveyDefinition,
+  secret: string,
+  store: (value: Submission, request: Request) => Promise<void>,
+) {
+  return createSubmitHandler(definition, {
+    guards: [honeypot(), minTime({ secret })],
+    onSubmit: (submission, { request }) => store(submission, request),
+  });
+}
 ```
 
 `createSubmitHandler(definition, options)` returns `(request: Request) => Promise<Response>`.
@@ -71,7 +75,9 @@ A guard is `{ name: string, check(context): GuardResult | Promise<GuardResult> }
 ### `honeypot(options?)`
 
 ```ts
-honeypot({ field?: string }) // field defaults to "honeypot"
+import { honeypot } from '@surveysmith/server';
+
+honeypot({ field: 'honeypot' });
 ```
 
 Reads `meta.client[field]`. Missing, `null`, or `""` accepts. Any other value (non-empty/whitespace string, number, array, object) rejects with `400` `submission/honeypot` at `""`. Render a hidden input in the page (not via the library) and copy its value into `meta.client[field]` in the submit request.
@@ -79,8 +85,11 @@ Reads `meta.client[field]`. Missing, `null`, or `""` accepts. Any other value (n
 ### `minTime(options)` and `issueStartToken(secret)`
 
 ```ts
-minTime({ secret: string, seconds?: number, now?: () => number }) // seconds defaults to 3
-await issueStartToken(secret: string, now?: number): Promise<string>
+import { minTime, issueStartToken } from '@surveysmith/server';
+
+export async function timing(secret: string) {
+  return { guard: minTime({ secret, seconds: 3 }), token: await issueStartToken(secret) };
+}
 ```
 
 Token format: `v1.<issuedAtMillis>.<64 lowercase hex HMAC-SHA256>`. The HMAC is computed with Web Crypto over `v1.<issuedAtMillis>` using the UTF-8 secret. Verification recomputes the MAC and compares the 32-byte values with a constant-time XOR accumulation before checking age. The configured minimum accepts `age >= seconds * 1000`; `24 * 60 * 60` seconds (`START_TOKEN_MAX_AGE_SECONDS = 86400`) is the maximum accepted age. Age is `now - issuedAtMillis`.
@@ -92,16 +101,14 @@ Missing, empty, malformed, forged, wrong-secret, tampered-signature or tampered-
 ### `turnstile(options)`
 
 ```ts
-turnstile({
-  secret: string,
-  field?: string, // defaults to "cf-turnstile-response"
-  fetch?: TurnstileFetch, // (input, init) => Promise<Response>, defaults to globalThis.fetch at request time
-  timeoutMs?: number, // defaults to 5000
-  remoteip?: (request: Request) => string | undefined,
-})
+import { turnstile } from '@surveysmith/server';
+
+export function challenge(secret: string) {
+  return turnstile({ secret, field: 'cf-turnstile-response', timeoutMs: 5000 });
+}
 ```
 
-`TurnstileFetch` is exported from `@surveysmith/server`. Reads token from `meta.client[field]`; it must be a non-empty string of at most 2048 characters (otherwise rejects without calling siteverify). Sends `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` with `content-type: application/json` and JSON body `{ secret, response }`, adding `remoteip` when the option returns a non-empty string. Accepts only a 2xx response whose JSON is an object with `success === true`; non-2xx response bodies are cancelled and ignored. Non-2xx, invalid/non-object JSON, `success` not `true`, network errors, thrown fetch errors, and timeouts all fail closed with `400` `submission/turnstile-failed` at `""`. The request is bounded by `AbortController` and a timeout race, so a hung fetch rejects even if it ignores the abort signal. No secret, token, Cloudflare error code, or exception text is returned in the response body or headers.
+Optional `remoteip(request)` returns an IP string or undefined. To replace the default global fetch, pass `fetch`. Its type `TurnstileFetch` is exported from `@surveysmith/server`. Reads token from `meta.client[field]`; it must be a non-empty string of at most 2048 characters (otherwise rejects without calling siteverify). Sends `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` with `content-type: application/json` and JSON body `{ secret, response }`, adding `remoteip` when the option returns a non-empty string. Accepts only a 2xx response whose JSON is an object with `success === true`; non-2xx response bodies are cancelled and ignored. Non-2xx, invalid/non-object JSON, `success` not `true`, network errors, thrown fetch errors, and timeouts all fail closed with `400` `submission/turnstile-failed` at `""`. The request is bounded by `AbortController` and a timeout race, so a hung fetch rejects even if it ignores the abort signal. No secret, token, Cloudflare error code, or exception text is returned in the response body or headers.
 
 Cloudflare documentation checked 2026-12-19 (`https://developers.cloudflare.com/turnstile/get-started/server-side-validation/`): verified the siteverify URL, `POST` method, JSON/form-encoded request bodies, required `secret` and `response` fields, optional `remoteip` and `idempotency_key`, JSON response `{ success, "error-codes", challenge_ts, hostname, action, cdata, metadata }`, token maximum of 2048 characters, 300-second token validity, single-use intent, timeout guidance, and fail-closed error handling. `idempotency_key` is supported by the API but not sent by this guard. This guard checks only `success`; it does not verify `hostname` or `action`. If one sitekey is shared across hostnames or widgets, validate those fields yourself or use a dedicated sitekey per deployment.
 
@@ -110,11 +117,9 @@ The DOM adapter does not load the widget. The page loads Cloudflare's Turnstile 
 ### `rateLimit(options)`
 
 ```ts
-rateLimit({
-  limiter: { limit(input: { key: string }): Promise<{ success: boolean }> },
-  key?: string | ((request: Request) => string),
-  retryAfterSeconds?: number, // defaults to 60
-})
+import { createMemoryRateLimiter, rateLimit } from '@surveysmith/server';
+
+rateLimit({ limiter: createMemoryRateLimiter({ limit: 30 }), retryAfterSeconds: 60 });
 ```
 
 Calls `await limiter.limit({ key })` and accepts only when the returned object has `success === true`. Rejection returns `429` `submission/rate-limited` at `""` with `Retry-After: <retryAfterSeconds>`. If `limiter.limit()` rejects or throws, the handler fails closed with `500` `submission/internal-error` and no leaked error text; it never falls back to allowing the request.

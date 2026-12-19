@@ -4,6 +4,7 @@
 
 ## Start here
 
+- [Quick start](README.md), [configuration](site/config.md) and [custom types](site/custom.md). Run `bun run site` to assemble the static docs in `build/site/`. The docs test checks fenced examples and links. See [Pages deployment](docs/release.md#documentation-site).
 - Read [docs/library-plan.md](docs/library-plan.md) before changing behavior; it is the design plan and phase map.
 - React adapter usage: [docs/react.md](docs/react.md).
 - Read [docs/decisions.md](docs/decisions.md) for the fixed decisions the plan is built on.
@@ -47,4 +48,5 @@
 - Trace the relevant code path and callers before editing shared behavior.
 - Add or update tests for behavior changes and keep docs accurate.
 - Run the narrowest relevant checks while working, then `bun run check` before reporting done.
+- Run e2e only when the change touches `packages/dom/`, `packages/react/`, `site/`, `e2e/`, `playwright.config.ts`, the site build script or `examples/sample-survey/`; run only the affected spec files and projects. A core-only, server-only, cli-only or docs-only change runs `bun run check` and no e2e. CI still runs the full suite.
 - Do not weaken checks to make a change pass; explain intentional exceptions beside the config and here.

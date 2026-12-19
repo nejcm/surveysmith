@@ -7,6 +7,7 @@ The package has an empty `dependencies` field and peers on `@surveysmith/core` a
 ## `<Survey>`
 
 ```tsx
+import type { SurveyDefinition } from '@surveysmith/core';
 import { Survey } from '@surveysmith/react';
 import '@surveysmith/react/styles.css';
 import definition from './survey.json';
@@ -14,7 +15,7 @@ import definition from './survey.json';
 export function SurveyPage() {
   return (
     <Survey
-      definition={definition}
+      definition={definition as SurveyDefinition}
       onSubmit={async (submission) => {
         const response = await fetch('/api/submit', {
           method: 'POST',
@@ -48,9 +49,10 @@ Changing the definition's canonical content resets the survey synchronously with
 ## `useSurvey`
 
 ```tsx
+import type { SurveyDefinition } from '@surveysmith/core';
 import { useSurvey } from '@surveysmith/react';
 
-function CustomForm({ definition }: { definition: SurveyDefinition }) {
+export function CustomForm({ definition }: { definition: SurveyDefinition }) {
   const { survey, state } = useSurvey(definition, { seed: 'demo' });
   return (
     <div>
@@ -72,11 +74,18 @@ function CustomForm({ definition }: { definition: SurveyDefinition }) {
 `renderToString(createElement(Survey, { definition }))` works without `window` or `document`. Pass `prefill` and `hidden` props when the server already knows them to keep the server markup deterministic; otherwise `location.hash` and query-string hidden fields are applied once in a post-hydration effect without a hydration mismatch. Use the same tree for `hydrateRoot` on the client.
 
 ```tsx
-// server entry
-const html = renderToString(createElement(Survey, { definition, prefill, hidden }));
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
+import { Survey, type SurveyProps } from '@surveysmith/react';
 
-// client entry
-hydrateRoot(container, createElement(Survey, { definition, prefill, hidden }));
+export function render(props: SurveyProps) {
+  return renderToString(createElement(Survey, props));
+}
+
+export function hydrate(container: Element, props: SurveyProps) {
+  return hydrateRoot(container, createElement(Survey, props));
+}
 ```
 
 For `<textarea>` controls, React's SSR markup carries the value as text content while `@surveysmith/dom` sets the live value property; the live `.value`, classes, attributes, ARIA wiring and `data-sv-*` markers are identical. StrictMode double-invokes effects in development, but navigation, `onExit` and `onSubmit` each fire once.

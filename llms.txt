@@ -4,6 +4,9 @@
 
 ## Start here
 
+- [Quick start](README.md) and [configuration](site/config.md). The v1 schema ID is `https://nejcm.github.io/surveysmith/schema/v1.json`. Use the local schema before the first Pages deployment.
+- [Custom type example](site/custom.md) with [both views](site/custom.tsx). Define a unique type with `defineQuestionType({ type: 'tag', validate: value => typeof value === 'string' ? null : ['Expected text'] })` from core. Build the definition in code and cast only the custom question to `Question`. Pass `{ types: [tag] }` to `createSurvey` or React's `useSurvey`. Bind your own labeled input to `survey.setAnswer(id, value)`, then call `validateSubmission(def, survey.toSubmission(await hashDefinition(def)), { types: [tag] })`. Use only `result.clean` when `result.ok`. Pass the same types on the server. The schema, CLI, prefill parser, DOM `mount` and React `Survey` accept only built-ins.
+
 - [Authoring guide](docs/authoring.md): authoring loop, house rules, every error and lint code with its fix, and the respondent agent prompt.
 - [Schema](schema/v1.json): JSON Schema for `schemaVersion: 1` survey definitions.
 - [Complete example](examples/sample-survey/survey.yaml): valid survey config covering the core question types, branching and endings.
@@ -24,4 +27,4 @@
 
 - The schema defines 15 question types; `core`, `dom` and `react` implement all of them: `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
 - Conditions and `next` jumps only reference earlier questions and later sections.
-- `core`, `dom`, `react` and `server` have zero runtime dependencies (`dom` and `react` peer on `@surveysmith/core`; `react` also peers on React); the CLI depends only on `yaml`, `ajv` and `@surveysmith/core`.
+- `core`, `dom`, `react` and `server` have zero runtime dependencies (`dom`, `server` and `react` peer on `@surveysmith/core`; `react` also peers on React); the CLI depends only on `yaml`, `ajv` and `@surveysmith/core`.

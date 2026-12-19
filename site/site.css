@@ -1,0 +1,134 @@
+:root {
+  color-scheme: light;
+  font:
+    105%/1.65 system-ui,
+    sans-serif;
+  color: #19352e;
+  background: #fcfcf7;
+  overflow-wrap: anywhere;
+}
+body {
+  max-width: 68rem;
+  margin: auto;
+  padding: 0 clamp(1rem, 4vw, 3rem) 4rem;
+}
+header {
+  padding: 1.4rem 0;
+  border-bottom: 1px solid #baccc4;
+}
+header a {
+  font-weight: 800;
+  font-size: 1.3rem;
+  text-decoration: none;
+}
+header span {
+  color: #53665f;
+  margin-left: 1rem;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-block: 1rem;
+  align-self: start;
+}
+nav a {
+  padding: 0.35rem 0.65rem;
+  text-decoration: none;
+  border-radius: 0.35rem;
+}
+nav [aria-current],
+a:hover {
+  background: #d7f4e4;
+  color: #0c4f40;
+}
+nav [aria-current] {
+  font-weight: 700;
+}
+a {
+  color: #00634e;
+  text-underline-offset: 0.2em;
+}
+main {
+  max-width: 43rem;
+  min-width: 0;
+}
+main > h1 {
+  font:
+    700 clamp(2rem, 5vw, 3.5rem)/1.1 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+main > h2 {
+  margin-top: 2rem;
+  line-height: 1.25;
+}
+main > h1 + p {
+  font-size: 1.14rem;
+}
+li {
+  margin-block: 0.6rem;
+}
+code {
+  font-size: 0.92em;
+  background: #e8efe9;
+  border-radius: 0.25rem;
+  padding: 0.1em 0.2em;
+}
+pre {
+  white-space: pre-wrap;
+  background: #123730;
+  color: #f1fff6;
+  padding: 1rem;
+  border-radius: 0.6rem;
+  line-height: 1.5;
+}
+pre code {
+  background: none;
+  padding: 0;
+}
+#demo,
+#dom,
+#react {
+  border: 1px solid #baccc4;
+  border-radius: 0.75rem;
+  overflow: clip;
+}
+#dom,
+#react form {
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+:is(#dom, #react) :is(input, button) {
+  font: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #45655d;
+  border-radius: 0.4rem;
+}
+:is(#dom, #react) button {
+  background: #095644;
+  color: white;
+  cursor: pointer;
+}
+output:not(:empty) {
+  display: block;
+  padding: 0.5rem;
+  font-weight: 600;
+}
+@media (min-width: 48rem) {
+  body {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    column-gap: 3rem;
+  }
+  header {
+    grid-column: 1/-1;
+  }
+  nav {
+    flex-direction: column;
+    margin-top: 2rem;
+  }
+}

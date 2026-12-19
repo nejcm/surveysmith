@@ -1,0 +1,22 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["react"],
+    "allowJs": true,
+    "checkJs": true,
+    "paths": {
+      "@surveysmith/*": ["../packages/*/dist/index"],
+      "@surveysmith/dom/styles.css": ["../packages/dom/dist/styles.css"],
+      "@surveysmith/react/styles.css": ["../packages/react/dist/styles.css"]
+    }
+  },
+  "include": [
+    "*.ts",
+    "*.tsx",
+    "build/**/*",
+    "../e2e/react-dom-client.d.ts",
+    "../packages/react/test/react-dom-server.d.ts"
+  ]
+}

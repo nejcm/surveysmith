@@ -1,0 +1,33 @@
+# Quick start
+
+Use a browser bundler with JSON and CSS imports. In a checkout, run `bun install --frozen-lockfile` and `bun run site`, then serve `build/site/` on localhost. For a separate project after npm publication, install `@surveysmith/core` and `@surveysmith/dom` together, or follow the [React setup](react.md).
+
+## Mount the form
+
+Save [survey.json](survey.json) beside your entry point. Add `<div id="demo"></div><output id="receipt"></output>` to your HTML. Import `@surveysmith/dom/styles.css` for the optional [theme](styling.md). Run this TypeScript after the elements exist.
+
+[View source](demo.ts)
+
+<div id="demo"></div>
+<output id="receipt"></output>
+
+The local callback displays the payload's answers. In production, POST the **whole submission** as JSON to your [handler](server.md) and throw on non-2xx. Use HTTPS for definition hashing. Call `destroy()` on the returned mount when removing it.
+
+## Start from YAML
+
+Install `@surveysmith/cli` as a dev dependency. Save this as `survey.yaml` and run `surveysmith validate survey.yaml --out survey.json`. The CLI checks the schema and branching rules. The TypeScript assertion above assumes validated input.
+
+```yaml
+schemaVersion: 1
+id: visit
+title: 'Your visit'
+sections:
+  - id: main
+    questions:
+      - id: again
+        type: boolean
+        title: 'Would you visit again?'
+        required: true
+```
+
+Next, [add a conditional question](config.md#example).

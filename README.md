@@ -1,5 +1,65 @@
 # surveysmith
 
-Accessible, schema-validated surveys with a headless core, browser and React adapters, a server handler, and a CLI.
+Define accessible surveys in YAML 1.2 or JSON. The same headless state machine drives DOM and React forms, follows conditional branches, and rechecks submissions on the server. You choose where to store responses. No hosted service required.
 
-Read [docs/library-plan.md](docs/library-plan.md), [docs/react.md](docs/react.md), [docs/server.md](docs/server.md), [docs/cli.md](docs/cli.md), and [docs/release.md](docs/release.md). The reference Cloudflare Workers + D1 deployment is in [examples/sample-survey](examples/sample-survey/README.md).
+[Documentation](https://nejcm.github.io/surveysmith/) (pending Pages enablement) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
+
+## Install
+
+ES modules, Node 22+ or Bun 1.4.5. These packages are awaiting their [first npm release](docs/release.md). After publication, install `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring. In this checkout run `bun install --frozen-lockfile`, then `bun run site` to build the packages and static docs in `build/site/`.
+
+## Quick start
+
+Choose one adapter in a browser project with CSS imports. For DOM, put `<div id="survey"></div>` in the page. Both examples keep answers local. Replace the callback with an awaited POST to a [server handler](docs/server.md) and throw on failure so the respondent can retry.
+
+```ts
+import { mount } from '@surveysmith/dom';
+import '@surveysmith/dom/styles.css';
+
+const questions = [{ id: 'again', type: 'boolean' as const, title: 'Would you visit again?', required: true }];
+mount(
+  document.getElementById('survey')!,
+  { schemaVersion: 1, id: 'visit', title: 'Your visit', sections: [{ id: 'main', questions }] },
+  { onSubmit: ({ answers }) => console.log(answers) },
+);
+```
+
+For React, render this component in your app.
+
+```tsx
+import { Survey } from '@surveysmith/react';
+import '@surveysmith/react/styles.css';
+
+export function Visit() {
+  const questions = [{ id: 'again', type: 'boolean' as const, title: 'Would you visit again?', required: true }];
+  return (
+    <Survey
+      definition={{ schemaVersion: 1, id: 'visit', title: 'Your visit', sections: [{ id: 'main', questions }] }}
+      onSubmit={({ answers }) => console.log(answers)}
+    />
+  );
+}
+```
+
+For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate survey.yaml --out survey.json`, then pass the compiled object as the definition. See the [CLI](docs/cli.md), [React guide](docs/react.md) and [custom type example](site/custom.md). Custom types use `defineQuestionType` with a headless DOM form or `useSurvey`. The built-in renderers accept only the 15 schema types.
+
+## Styling and browsers
+
+Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). The optional stylesheet uses cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the import for your own theme. See [styling](site/styling.md).
+
+Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Chromium and WebKit, including 320 px widths. Physical iOS Safari and Android Chrome checks remain manual.
+
+## Packages
+
+Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The agent subpath is an alternate entry and shares code with core.
+
+| Entry                     | Purpose                                   |   KiB |
+| ------------------------- | ----------------------------------------- | ----: |
+| `@surveysmith/core`       | State, navigation, validation and hashing |  9.77 |
+| `@surveysmith/core/agent` | Respondent prompts and prefill links      | 10.36 |
+| `@surveysmith/dom`        | Browser renderer                          | 12.70 |
+| `@surveysmith/react`      | React 19 component and hook               | 13.26 |
+| `@surveysmith/server`     | Fetch handler and guards                  |  3.72 |
+| `@surveysmith/cli`        | Validate, lint, export and prompt         | 12.03 |
+
+[Design plan](docs/library-plan.md) · [MIT license](LICENSE)

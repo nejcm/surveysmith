@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "visit",
+  "title": "Your visit",
+  "sections": [
+    {
+      "id": "main",
+      "questions": [
+        { "id": "again", "type": "boolean", "title": "Would you visit again?", "required": true },
+        {
+          "id": "highlight",
+          "type": "text",
+          "title": "What would bring you back?",
+          "visibleIf": { "q": "again", "eq": true }
+        }
+      ]
+    }
+  ],
+  "endings": { "complete": { "title": "Thanks for visiting" } }
+}

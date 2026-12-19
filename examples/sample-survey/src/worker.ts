@@ -108,6 +108,7 @@ function renderPage(definitionHashValue: string, startToken: string, env: Env): 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(pageTitle())}</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 <style>
   body { margin: 0; background: #f8fafc; }

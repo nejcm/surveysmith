@@ -10,9 +10,10 @@
   "type": "module",
   "scripts": {
     "build": "bun run scripts/build.ts && tsc -b --force",
+    "site": "bun run build && bun scripts/site.ts",
     "check": "bun run gen:check && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run size && bun run deps:check",
     "deps:check": "bun scripts/check-deps.ts",
-    "e2e": "bun run build && bunx playwright test && bunx playwright test --config e2e/playwright.example.config.ts",
+    "e2e": "bun run site && bunx playwright test && bunx playwright test --config e2e/playwright.example.config.ts",
     "e2e:example": "bunx playwright test --config e2e/playwright.example.config.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

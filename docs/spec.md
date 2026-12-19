@@ -6,8 +6,8 @@ Behavioral contract for `schemaVersion: 1` survey definitions, the headless `cor
 
 - **Q3 clearing rule (LP §9 Q3, revised decision 3):** hidden answers stay in memory; they are dropped when a submission is built. See "Clearing and hidden answers".
 - **Fixture policy:** valid fixtures for phases 2-3 use first types only. The eight remaining types' fixtures live in `fixtures/schema-only/` and are exercised by parity and render suites for all eight types. Valid fixtures for the implemented types also live in `fixtures/valid/` (`types-8a.yaml`, `types-8b.yaml`). Semantic runtime behavior for all 15 types is specified here.
-- **Type scope:** all 15 built-in types are supported by `validateSubmission`, `toSubmission`, prefill and the DOM adapter. `info` is not answerable; unknown or unregistered custom type names still yield one `submission/invalid-value` at `/answers/<id>` (there is no custom-type escape hatch for reserved built-in type names).
-- **Core dependency rule:** `dom`, `server` and `react` declare `@surveysmith/core` in `peerDependencies` and in `devDependencies` as `workspace:*`, never in `dependencies`. `core`, `dom`, `server` and `react` keep an empty `dependencies` field; `react` also peers on `react`. `cli` has runtime dependencies `yaml`, a JSON Schema validator and `@surveysmith/core`.
+- **Type scope:** all 15 built-in types are supported by `validateSubmission`, `toSubmission`, prefill and both DOM and React adapters. `info` is not answerable; unknown or unregistered custom type names still yield one `submission/invalid-value` at `/answers/<id>` (there is no custom-type escape hatch for reserved built-in type names).
+- **Core dependency rule:** `dom`, `server` and `react` declare `@surveysmith/core` in `peerDependencies` and in `devDependencies` with compatible semver ranges, never in `dependencies`. `core`, `dom`, `server` and `react` keep an empty `dependencies` field; `react` also peers on `react`. `cli` has runtime dependencies `yaml`, a JSON Schema validator and `@surveysmith/core`.
 - **Deferred (LP §1 non-goals):** builder UI, hosted service, accounts, dashboards, storage, charts/results analysis, online-only types (image choice, file upload, signature, payment), UI translations beyond English (locale maps are accepted), loops/repeated sections, answer piping, quotas, computed scores, an expression-string condition language, direct agent submission, cross-reload persistence, Vue/Svelte/Solid adapters, survey-specific themes or exit effects. Exit transitions are the adapters' `onExit` hooks (`dom` and `react`); `core` only emits events.
 - **Runtime trust model (LP §4):** definitions are trusted after CLI validation; submissions never are. The browser and server do not re-validate definitions. `validateSubmission` re-checks every untrusted submission.
 
@@ -138,7 +138,9 @@ A mixed definition walks the path in order: a visible section with no visible qu
 
 ## Custom question types (programmatic only in v1)
 
-The published JSON Schema fixes `question.type` to the 15 built-in types, so `surveysmith validate`, `lint` and `export` reject any definition with a `type` outside that enum as `schema/enum` at `/sections/<i>/questions/<j>/type`; v1 has no schema escape hatch.
+See the [runnable custom type guide](../site/custom.md). Both built-in renderers reject unknown types. Use a custom DOM view over `createSurvey` or a React view over `useSurvey`.
+
+The [v1 JSON Schema](../schema/v1.json) has the stable identifier `https://nejcm.github.io/surveysmith/schema/v1.json`. It fixes `question.type` to the 15 built-in types, so `surveysmith validate`, `lint` and `export` reject any definition with a `type` outside that enum as `schema/enum` at `/sections/<i>/questions/<j>/type`; v1 has no schema escape hatch.
 
 Programmatic callers extend the core in-process: pass `types?: QuestionType[]` to `createSurvey(def, { ..., types? })` and `validateSubmission(def, submission, { maxClientBytes?, types? })`; each call builds a registry of `builtinTypes` plus the supplied types, with no global registry. A supplied type whose `type` duplicates a built-in or another supplied type throws `TypeError` when that registry is built (`createSurvey`/`validateSubmission`).
 
