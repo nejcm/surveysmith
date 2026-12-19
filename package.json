@@ -25,7 +25,7 @@
     "release:check": "bun scripts/release-check.ts",
     "size": "bun scripts/size.ts",
     "test": "bun test",
-    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p examples/sample-survey/tsconfig.json"
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p examples/sample-survey/tsconfig.json && tsc --noEmit -p site"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",

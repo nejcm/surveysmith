@@ -39,7 +39,11 @@ for (const [name, title] of Object.entries(pages)) {
   const nav = Object.entries(pages)
     .map(([slug, label]) => `<a href="${slug}.html"${name === slug ? ' aria-current="page"' : ''}>${label}</a>`)
     .join('\n');
-  let source = (await readFile(`site/${name}.md`, 'utf8')).replace(/\]\(([\w-]+)\.md/g, ']($1.html');
+  let source = (await readFile(`site/${name}.md`, 'utf8'))
+    .replace(/\]\(([\w-]+)\.md/g, ']($1.html')
+    .replaceAll('](../packages/dom/src/styles.css)', '](styles.css)')
+    .replaceAll('](../schema/v1.json)', '](schema/v1.json)')
+    .replaceAll('](../llms.txt)', '](llms.txt)');
   for (const [token, file] of source.matchAll(/^\[View source\]\(([\w.-]+)\)$/gm)) {
     if (!file) throw new Error(token);
     const code = await readFile(join('site', file), 'utf8');

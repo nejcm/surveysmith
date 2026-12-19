@@ -1,6 +1,6 @@
 # Styling
 
-Import `@surveysmith/dom/styles.css` or `@surveysmith/react/styles.css` once. Both expose the same [stylesheet](styles.css). Rules live in `sv.base` and `sv.theme` layers. Use unlayered CSS to override them.
+Import `@surveysmith/dom/styles.css` or `@surveysmith/react/styles.css` once. Both expose the same [stylesheet](../packages/dom/src/styles.css). Rules live in `sv.base` and `sv.theme` layers. Use unlayered CSS to override them.
 
 `.sv-root { --sv-radius: 1rem; --sv-space-4: 1.25rem; }` changes corners and spacing. Pair `--sv-color-accent` with `--sv-color-accent-text` and check contrast in dark mode. Keep focus outlines visible and respect reduced motion.
 

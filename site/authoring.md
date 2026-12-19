@@ -1,6 +1,8 @@
 # Authoring with agents
 
-Start with [llms.txt](llms.txt), the [schema](schema.md) and a [working definition](survey.json). Quote YAML labels and option values, including "yes", "no" and numbers. Keep IDs and option values stable across edits so existing responses stay interpretable.
+From the checkout root, run `bun install --frozen-lockfile` and `bun run build`, then replace `surveysmith` in the commands below with `bun packages/cli/dist/cli.js`.
+
+Start with [llms.txt](../llms.txt), the [schema](schema.md) and a [working definition](survey.json). Quote YAML labels and option values, including "yes", "no" and numbers. Keep IDs and option values stable across edits so existing responses stay interpretable.
 
 1. Write `survey.yaml`. Run `surveysmith validate survey.yaml --json` and fix the reported paths until exit code 0.
 2. Run `surveysmith lint survey.yaml` to catch usability issues. Warnings do not fail this command.

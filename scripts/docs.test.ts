@@ -69,7 +69,7 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
   const pages = new Map<string, Set<string>>();
   const links = new Set<string>();
   const base = 'https://nejcm.github.io/surveysmith/';
-  for (const file of new Bun.Glob('*.html').scanSync(root)) {
+  for (const file of [...new Bun.Glob('*.html').scanSync(root)].toSorted()) {
     const ids = new Set<string>();
     const html = readFileSync(join(root, file), 'utf8');
     for (const [, id] of html.matchAll(/\sid="([^"]+)"/g)) {
@@ -81,9 +81,15 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
   }
   for (const [, href] of readFileSync(join(root, 'llms.txt'), 'utf8').matchAll(/\]\(([^)]+)\)/g))
     links.add(new URL(href!, base).href);
-  expect([...pages.keys()].toSorted()).toEqual(
-    [...new Bun.Glob('*.md').scanSync('site')].map((name) => name.replace('.md', '.html')).toSorted(),
-  );
+  const sources = [...new Bun.Glob('*.md').scanSync('site')].toSorted();
+  expect([...pages.keys()]).toEqual(sources.map((name) => name.replace('.md', '.html')));
+  for (const source of sources) {
+    const markdown = readFileSync(join('site', source), 'utf8');
+    for (const [, target] of markdown.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
+      if (!target || target.includes('://')) continue;
+      expect(await Bun.file(join('site', target)).exists(), source + ' → ' + target).toBe(true);
+    }
+  }
   for (const link of links) {
     const url = new URL(link);
     if (url.origin !== new URL(base).origin) continue;
@@ -108,7 +114,8 @@ test('documentation examples compile and run against the built packages', async 
     cli('validate', sample);
     const modules: string[] = [];
     const used = new Set<string>();
-    for (const path of ['README.md', 'llms.txt', ...new Bun.Glob('{docs,site}/**/*.md').scanSync('.')]) {
+    const markdown = [...new Bun.Glob('{docs,site}/**/*.md').scanSync('.')].toSorted();
+    for (const path of ['README.md', 'llms.txt', ...markdown]) {
       const examples = blocks(path);
       for (const [i, { code, language }] of examples.entries()) {
         const key = path + '-' + (i + 1);
@@ -134,7 +141,6 @@ test('documentation examples compile and run against the built packages', async 
               [worker, code, exercise ? harness : '', exercise].join('\n'),
             );
             if (key === 'README.md-1') {
-              // Browser-only mount needs a real document. Bundle here and exercise the live DOM form in Playwright.
               await Bun.build({ entrypoints: [source], target: 'browser' });
             } else modules.push(source);
             break;
@@ -179,7 +185,8 @@ test('documentation examples compile and run against the built packages', async 
             break;
           case 'jsonl':
             expect(key).toBe('docs/spec.md-6');
-            expect(cli('export', join(dir, 'definition.yaml'), file('responses.jsonl', code))).toBe(
+            expect(examples[i - 1]?.language).toBe('yaml');
+            expect(cli('export', file('spec-export.yaml', examples[i - 1]!.code), file('responses.jsonl', code))).toBe(
               examples[i + 1]!.code,
             );
             break;

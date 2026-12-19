@@ -4,6 +4,8 @@
 
 ## Usage
 
+From the checkout root, run `bun install --frozen-lockfile` and `bun run build`, then replace `surveysmith` in the commands below with `bun packages/cli/dist/cli.js`.
+
 ```sh
 surveysmith validate <file> [--json] [--out <file>]
 surveysmith lint <file> [--json]

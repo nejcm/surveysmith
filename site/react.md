@@ -1,6 +1,6 @@
 # React
 
-Install React 19, React DOM 19, `@surveysmith/core` and `@surveysmith/react`. Save [survey.json](survey.json) beside your component. The CSS import is optional.
+Install React 19, React DOM 19, `@surveysmith/core` and `@surveysmith/react`. For TypeScript add `@types/react@19` and `@types/react-dom@19` as dev dependencies. Save [survey.json](survey.json) beside your component. The CSS import is optional.
 
 ```tsx
 import type { SurveyDefinition } from '@surveysmith/core';

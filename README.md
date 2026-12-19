@@ -6,7 +6,13 @@ Define accessible surveys in YAML 1.2 or JSON. The same headless state machine d
 
 ## Install
 
-ES modules, Node 22+ or Bun 1.4.5. These packages are awaiting their [first npm release](docs/release.md). After publication, install `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring. In this checkout run `bun install --frozen-lockfile`, then `bun run site` to build the packages and static docs in `build/site/`.
+ES modules, Node 22+ or Bun 1.4.5. These packages are awaiting their [first npm release](docs/release.md). After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring. For TypeScript with React 19, add `npm install -D @types/react@19 @types/react-dom@19`.
+
+### From a checkout
+
+Run `bun install --frozen-lockfile` and `bun run build` at the repository root. Use `bun packages/cli/dist/cli.js` in place of `surveysmith`, for example `bun packages/cli/dist/cli.js validate site/survey.json --json`.
+
+The root has no `@surveysmith/*` aliases. For a scratch file at the root, import `./packages/core/dist/index.js` or `./packages/dom/dist/index.js` and the corresponding CSS from `./packages/dom/dist/styles.css`. To use the package imports below unchanged, put the file under `site/` where Bun and TypeScript read [the local path mappings](site/tsconfig.json). Run `bun run site` to build the docs and demos in `build/site/`.
 
 ## Quick start
 
@@ -41,7 +47,9 @@ export function Visit() {
 }
 ```
 
-For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate survey.yaml --out survey.json`, then pass the compiled object as the definition. See the [CLI](docs/cli.md), [React guide](docs/react.md) and [custom type example](site/custom.md). Custom types use `defineQuestionType` with a headless DOM form or `useSurvey`. The built-in renderers accept only the 15 schema types.
+For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate survey.yaml --out survey.json`, then pass the compiled object as the definition. See the [CLI](docs/cli.md) and [React guide](docs/react.md).
+
+**Custom questions require your own view for the entire survey.** Even one custom question makes `mount()` and `<Survey>` throw, including on mixed forms. Their `types` option supplies core validators only. Use [the custom type example](site/custom.md) with `createSurvey` or React's `useSurvey` and the [state and event API](docs/spec.md#core-state-and-events).
 
 ## Styling and browsers
 

@@ -39,12 +39,15 @@ test('static docs under a project path', async ({ page, request }, info) => {
     if (file === 'custom.html') {
       for (const id of ['#dom', '#react']) {
         const form = page.locator(id);
+        await form.getByRole('button').click();
+        await expect(form.locator('output')).toHaveText('Answer this question.');
         await form.getByRole('textbox').fill('coffee');
         await form.getByRole('button').click();
         await expect(form.locator('output')).toHaveText('Use # followed by lowercase letters.');
         await form.getByRole('textbox').fill('#coffee');
         await form.getByRole('button').click();
         await expect(form.locator('output')).toHaveText('Local submission {"topic":"#coffee"}');
+        await expect(form.getByRole('button')).toBeDisabled();
       }
     }
     await checkA11y(page, file);

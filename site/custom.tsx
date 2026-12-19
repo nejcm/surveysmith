@@ -1,6 +1,6 @@
 import { createSurvey, defineQuestionType, hashDefinition, validateSubmission } from '@surveysmith/core';
 import type { Question, Survey, SurveyDefinition } from '@surveysmith/core';
-import { useSurvey } from '@surveysmith/react';
+import { errorMessage, useSurvey } from '@surveysmith/react';
 import { createRoot } from 'react-dom/client';
 
 const tag = defineQuestionType({
@@ -21,11 +21,20 @@ const definition: SurveyDefinition = {
 async function submit(form: HTMLFormElement, survey: Survey) {
   const output = form.querySelector('output')!;
   survey.setAnswer(question.id, new FormData(form).get(question.id));
+  survey.next();
+  const state = survey.getState();
+  const issues = state.errors[question.id];
+  if (issues?.length) {
+    const invalid = issues.find((issue) => issue.code === 'submission/invalid-value');
+    output.value = invalid?.message ?? errorMessage(issues[0]!);
+    return;
+  }
+  if (state.status === 'in-progress') return;
+  form.querySelector('input')!.readOnly = true;
+  form.querySelector('button')!.disabled = true;
   const body = survey.toSubmission(await hashDefinition(definition));
   const result = validateSubmission(definition, body, { types });
-  output.value = result.ok
-    ? 'Local submission ' + JSON.stringify(result.clean.answers)
-    : (result.issues[0]?.message ?? 'Invalid tag');
+  output.value = result.ok ? 'Local submission ' + JSON.stringify(result.clean.answers) : 'Submission rejected.';
 }
 
 const form = document.querySelector<HTMLFormElement>('#dom')!;
@@ -39,6 +48,7 @@ function TagForm() {
   const { survey } = useSurvey(definition, { types });
   return (
     <form
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void submit(event.currentTarget, survey);
