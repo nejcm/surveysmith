@@ -45,7 +45,7 @@ Run before the first drive and again after any surprising failure:
 .claude/skills/verify-surveysmith/doctor.sh
 ```
 
-It is read-only and prints the Bun version against the pinned `packageManager`, the current commit, whether each package's `dist/` is newer than its `src/`, and who holds ports `E2E_PORT`, `E2E_REACT_PORT` and `E2E_EXAMPLE_PORT` (default 4173, 4174 and 8788). Exit `1` means Bun is missing, a build is stale or missing, the ports cannot be checked, 4173 or 4174 is held by another checkout, or 8788 is held at all. A `warn` line for 4173 or 4174 held in this checkout means Playwright will reuse that server, so make sure it serves this build; `bun run e2e:example` never reuses one, so 8788 must be free.
+It is read-only and prints the Bun version against the pinned `packageManager`, the current commit, whether each package's `dist/` is newer than its `src/`, and who holds ports `E2E_PORT`, `E2E_REACT_PORT` and `E2E_EXAMPLE_PORT` (default 4173, 4174 and 8788). Exit `1` means Bun is missing, a build is stale or missing (run `bun run build`, then doctor again), the ports cannot be checked, 4173 or 4174 is held by another checkout, or 8788 is held at all. A Bun version `warn` is not a failure: carry on and say which version you ran. A `warn` line for 4173 or 4174 held in this checkout means Playwright will reuse that server, so make sure it serves this build; `bun run e2e:example` never reuses one, so 8788 must be free.
 
 ## Drive
 
