@@ -34,7 +34,7 @@ const builds = [
   },
   {
     package: 'cli',
-    entrypoints: ['src/index.ts', 'src/cli.ts'],
+    entrypoints: ['src/cli.ts'],
     target: 'node' as const,
     external: ['@surveysmith/core', '@surveysmith/core/*', 'ajv', 'yaml'],
   },
@@ -74,6 +74,7 @@ for (const build of builds) {
     await copyFile(join(dir, source), join(dir, 'dist', name));
   }
   if (build.package === 'cli') {
+    for (const file of ['index.js', 'index.d.ts']) await writeFile(join(dir, 'dist', file), 'export {};\n');
     const cliPath = join(dir, 'dist/cli.js');
     const code = await readFile(cliPath, 'utf8');
     if (!code.startsWith('#!')) await writeFile(cliPath, `#!/usr/bin/env node\n${code}`);

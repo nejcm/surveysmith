@@ -1,5 +1,3 @@
-export const packageName = '@surveysmith/server';
-
 export { DEFAULT_MAX_BODY_BYTES, createSubmitHandler } from './handler.js';
 export type { SubmitContext, SubmitHandler, SubmitHandlerOptions, SubmitResult } from './handler.js';
 export {
