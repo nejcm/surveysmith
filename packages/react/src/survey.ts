@@ -31,6 +31,17 @@ import {
 import { readHiddenFields } from './query.js';
 import { beginTransition, exitBackAction, type ExitContext, type TransitionHandle } from './exit.js';
 import { focusIntent, type FocusIntent } from './focus.js';
+import { canonicalValue, definitionKey, normalizePrefillFragment } from './definition-key.js';
+
+class Cell<T> {
+  value: T;
+  constructor(value: T) {
+    this.value = value;
+  }
+  set(value: T): void {
+    this.value = value;
+  }
+}
 
 export type SurveyExitHandler = (el: HTMLElement, context: ExitContext) => Promise<void>;
 
@@ -56,11 +67,29 @@ type PreparedSnapshot = {
   rejectedCount: number;
 };
 
+type PreparedState = {
+  setupKey: string;
+  prepared: PreparedSnapshot;
+  revision: number;
+};
+
 function sameHidden(left: HiddenValues, right: HiddenValues): boolean {
   const leftKeys = Object.keys(left);
   const rightKeys = Object.keys(right);
   if (leftKeys.length !== rightKeys.length) return false;
   return leftKeys.every((key) => Object.hasOwn(right, key) && left[key] === right[key]);
+}
+
+function sameAnswers(left: Answers, right: Answers): boolean {
+  return canonicalValue(left) === canonicalValue(right);
+}
+
+function prepareSetupKey(
+  definition: SurveyDefinition,
+  hidden: HiddenValues | undefined,
+  prefill: string | undefined,
+): string {
+  return `${definitionKey(definition)}\n${normalizePrefillFragment(prefill ?? '')}\n${canonicalValue(hidden ?? {})}`;
 }
 
 function prepareSnapshot(
@@ -89,45 +118,55 @@ function prepareSnapshot(
 
 export function Survey(props: SurveyProps): ReactNode {
   const { definition, options, locale, types, prefill, hidden: hiddenProp } = props;
-  const [current, setCurrent] = useState(() => {
+  const setupKey = prepareSetupKey(definition, hiddenProp ?? options?.hidden, prefill);
+  const [current, setCurrent] = useState<PreparedState>(() => {
     const explicit = hiddenProp ?? options?.hidden;
     const hidden = readHiddenFields(definition, '', explicit);
-    const fragment = prefill ?? '';
+    const fragment = normalizePrefillFragment(prefill ?? '');
     return {
+      setupKey,
       revision: 0,
       prepared: prepareSnapshot(definition, options, locale, types, fragment, hidden),
     };
   });
+  const [locationCell] = useState(() => new Cell<string | null>(null));
+  let active = current;
+  if (current.setupKey !== setupKey) {
+    const explicit = hiddenProp ?? options?.hidden;
+    const hidden = readHiddenFields(definition, '', explicit);
+    const fragment = normalizePrefillFragment(prefill ?? '');
+    active = {
+      setupKey,
+      revision: current.revision + 1,
+      prepared: prepareSnapshot(definition, options, locale, types, fragment, hidden),
+    };
+    setCurrent(active);
+  }
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const fragment = prefill !== undefined ? prefill : window.location.hash;
+    if (locationCell.value === setupKey) return;
+    locationCell.set(setupKey);
+    const rawFragment = prefill !== undefined ? prefill : window.location.hash;
+    const fragment = normalizePrefillFragment(rawFragment);
     const explicit = hiddenProp ?? options?.hidden;
     const hidden = readHiddenFields(definition, window.location.search, explicit);
     const next = prepareSnapshot(definition, options, locale, types, fragment, hidden);
-    // Location prefill and query hidden fields are read after hydration so server markup cannot depend on window.
+    // Location prefill and query hidden fields are read once after hydration so server markup cannot depend on window.
     // oxlint-disable-next-line react/set-state-in-effect
     setCurrent((previous) => {
+      if (previous.setupKey !== setupKey) return previous;
       if (
-        previous.prepared.fragment === next.fragment &&
-        sameHidden(previous.prepared.hidden, next.hidden) &&
-        previous.prepared.rejectedCount === next.rejectedCount
+        previous.prepared.fragment === fragment &&
+        sameHidden(previous.prepared.hidden, hidden) &&
+        previous.prepared.rejectedCount === next.rejectedCount &&
+        sameAnswers(previous.prepared.prefilled, next.prefilled)
       ) {
         return previous;
       }
-      return { revision: previous.revision + 1, prepared: next };
+      return { ...previous, revision: previous.revision + 1, prepared: next };
     });
-  }, [definition, hiddenProp, options, prefill, locale, types]);
-  return createElement(SurveyRuntime, { ...props, key: current.revision, prepared: current.prepared });
-}
-
-class Cell<T> {
-  value: T;
-  constructor(value: T) {
-    this.value = value;
-  }
-  set(value: T): void {
-    this.value = value;
-  }
+  }, [definition, hiddenProp, options, prefill, locale, types, setupKey, locationCell]);
+  return createElement(SurveyRuntime, { ...props, key: active.revision, prepared: active.prepared });
 }
 
 type ActiveExit = {
@@ -169,6 +208,18 @@ function focusElementByIdAt(root: HTMLElement | null, id: string): void {
   if (element) element.focus();
 }
 
+function runFadeAt(root: HTMLElement | null, unstyledMode: boolean): void {
+  if (unstyledMode || root === null) return;
+  root.classList.remove(SV_CLASS.fade);
+  void root.offsetWidth;
+  root.classList.add(SV_CLASS.fade);
+  const clear = (): void => {
+    root.classList.remove(SV_CLASS.fade);
+    root.removeEventListener('animationend', clear);
+  };
+  root.addEventListener('animationend', clear);
+}
+
 function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): ReactNode {
   const { definition, prepared } = props;
   const [survey] = useState(() => createSurvey(definition, prepared.coreOptions));
@@ -178,6 +229,8 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [rankingStatus, setRankingStatus] = useState<Record<string, string>>({});
   const [skipAnimations, setSkipAnimations] = useState(false);
+  const [pageKey, setPageKey] = useState(0);
+  const [fadeRequest, setFadeRequest] = useState(0);
   const [cell] = useState(() => ({
     root: new Cell<HTMLDivElement | null>(null),
     destroyed: new Cell(false),
@@ -197,9 +250,6 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     },
     [cell],
   );
-  useEffect(() => {
-    cell.localErrors.set(localErrors);
-  }, [localErrors, cell]);
   const [subscribe] = useState(
     () => (onStoreChange: () => void) =>
       survey.subscribe(() => {
@@ -207,8 +257,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
           setRankingStatus((previous) => (Object.keys(previous).length === 0 ? previous : {}));
           if (cell.localErrors.value !== null) {
             cell.skipFocus.set(true);
-            cell.localErrors.set(null);
-            setLocalErrors(null);
+            updateLocalErrors(null);
           }
         }
         onStoreChange();
@@ -225,8 +274,13 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     setRankingStatus((previous) => (Object.keys(previous).length === 0 ? previous : {}));
   }
 
+  function updateLocalErrors(value: Record<string, Issue[]> | null): void {
+    cell.localErrors.set(value);
+    setLocalErrors(value);
+  }
+
   function clearDisplayedErrors(): void {
-    setLocalErrors((previous) => (previous === null ? previous : {}));
+    updateLocalErrors({});
   }
 
   function withActing(action: () => void): void {
@@ -241,7 +295,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
   function applyAnswer(action: () => void, keepRankingStatus = false): void {
     if (!keepRankingStatus) clearRankingStatus();
     withActing(action);
-    setLocalErrors(null);
+    updateLocalErrors(null);
   }
 
   function leavingScreen(): HTMLElement | null {
@@ -314,20 +368,6 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     doc?.addEventListener('keydown', onKeyExit, true);
   }
 
-  function runFade(): void {
-    if (unstyled) return;
-    const root = cell.root.value;
-    if (root === null) return;
-    root.classList.remove(SV_CLASS.fade);
-    void root.offsetWidth;
-    root.classList.add(SV_CLASS.fade);
-    const clear = (): void => {
-      root.classList.remove(SV_CLASS.fade);
-      root.removeEventListener('animationend', clear);
-    };
-    root.addEventListener('animationend', clear);
-  }
-
   function beginStep(commitCore: () => void): TransitionHandle | null {
     let previous = survey.getState();
     return beginTransition({
@@ -343,7 +383,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       motionEnabled: cell.motion.value.userMotion && !prefersReducedMotion(),
       commit: () => {
         previous = survey.getState();
-        setLocalErrors(null);
+        updateLocalErrors(null);
         clearRankingStatus();
         if (props.onExit !== undefined) setFrozenState(previous);
         let step: StepChangedEvent | null = null;
@@ -367,6 +407,8 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         cleanupActiveExit();
         if (cell.destroyed.value) return;
         setFrozenState(null);
+        setPageKey((previousKey) => previousKey + 1);
+        if (mode === 'fade') setFadeRequest((request) => request + 1);
         const current = survey.getState();
         if (Object.keys(current.errors).length > 0) {
           cell.pendingFocus.set('error-summary');
@@ -375,11 +417,9 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         if (current.status !== 'in-progress') {
           cell.pendingFocus.set('page-heading');
           void submit();
-          if (mode === 'fade') runFade();
           return;
         }
         cell.pendingFocus.set(focusIntent(previous, current) ?? 'page-heading');
-        if (mode === 'fade') runFade();
       },
     });
   }
@@ -435,7 +475,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
           (merged[id] ??= []).push(issue);
         }
       }
-      setLocalErrors(merged);
+      updateLocalErrors(merged);
       cell.pendingFocus.set('error-summary');
       return;
     }
@@ -450,9 +490,10 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       if (exitBackAction(exit.context, current.status) === 'back') {
         exit.handle.cancel();
         cleanupActiveExit();
-        setLocalErrors(null);
+        updateLocalErrors(null);
         clearRankingStatus();
         setFrozenState(null);
+        setPageKey((previousKey) => previousKey + 1);
         withActing(() => survey.back());
         cell.pendingFocus.set('page-heading');
         return;
@@ -726,10 +767,16 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     }
     const previous = cell.previousState.value;
     cell.previousState.set(state);
+    if (submitting || submitError !== null) return;
     const nextView = localErrors === null ? baseState : { ...baseState, errors: localErrors };
     const intent = focusIntent(previous, nextView);
     if (intent !== null) focusIntentTargetAt(cell.root.value, intent);
-  }, [baseState, frozenState, localErrors, state, cell]);
+  }, [baseState, frozenState, localErrors, state, cell, submitting, submitError]);
+
+  useEffect(() => {
+    if (fadeRequest === 0) return;
+    runFadeAt(cell.root.value, unstyled);
+  }, [fadeRequest, cell, unstyled]);
 
   const handlers: SurveyHandlers = {
     otherInput,
@@ -761,6 +808,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       submitError,
       exitHook,
       skipAnimations,
+      pageKey,
     },
     handlers,
   };

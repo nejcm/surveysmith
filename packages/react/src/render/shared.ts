@@ -56,10 +56,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   'submission/invalid-value': 'Enter a valid answer.',
 };
 
-export function isRenderableQuestion(question: Question): question is RenderableQuestion {
-  return (RENDERABLE_TYPE_NAMES as readonly string[]).includes(question.type);
-}
-
 export function resolveLocalizedText(value: LocalizedText | undefined, locale?: string): string {
   if (typeof value === 'string') return value;
   if (typeof value !== 'object' || value === null) return '';
@@ -242,6 +238,7 @@ export type RenderInput = {
   submitError?: string | null;
   exitHook?: boolean;
   skipAnimations?: boolean;
+  pageKey?: number;
 };
 
 export function prefilledKeyMatches(input: RenderInput, question: Question, key: string): boolean {
@@ -493,8 +490,8 @@ export function buildQuestionMaps(def: SurveyDefinition): QuestionMaps {
   for (const section of def.sections) {
     if (!sectionMap.has(section.id)) sectionMap.set(section.id, section);
     for (const question of section.questions) {
-      if (!questionMap.has(question.id) && isRenderableQuestion(question)) {
-        questionMap.set(question.id, question);
+      if (!questionMap.has(question.id)) {
+        questionMap.set(question.id, question as RenderableQuestion);
       }
       if (!sectionByQuestion.has(question.id)) sectionByQuestion.set(question.id, section.id);
     }

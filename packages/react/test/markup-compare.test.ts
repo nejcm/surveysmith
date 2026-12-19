@@ -10,6 +10,9 @@ import { renderSurvey } from '../../dom/src/render';
 import type { VNode, VNodeChild } from '../../dom/src/vdom';
 import { SV_ATTR, SV_CLASS } from '../src/contract';
 import { Survey } from '../src/index';
+import { SurveyView } from '../src/render/SurveyView';
+import type { RenderContext, SurveyHandlers } from '../src/render/context';
+import type { RenderInput } from '../src/render/shared';
 
 const root = join(import.meta.dir, '../../..');
 const firstTypes = new Set(['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info']);
@@ -255,5 +258,256 @@ describe('react and dom markup parity', () => {
     });
     const reactHtml = renderToString(createElement(Survey, { definition: def, unstyled: true }));
     expect(normalizeReact(reactHtml)).toEqual(normalizeDom(domTree));
+  });
+});
+
+const dummyHandlers: SurveyHandlers = {
+  otherInput: () => {},
+  controlInput: () => {},
+  controlChange: () => {},
+  controlKeyUp: () => {},
+  controlWheel: () => {},
+  rankMove: () => {},
+  summaryClick: () => {},
+  formSubmit: () => {},
+  goBack: () => {},
+  retry: () => {},
+  motionToggle: () => {},
+};
+
+function compareInput(input: RenderInput): void {
+  const domTree = renderSurvey(input);
+  const ctx: RenderContext = { input, handlers: dummyHandlers };
+  const reactHtml = renderToString(createElement(SurveyView, { ctx }));
+  expect(normalizeReact(reactHtml)).toEqual(normalizeDom(domTree));
+}
+
+function parityDef(): SurveyDefinition {
+  return {
+    schemaVersion: 1,
+    id: 'parity-states',
+    title: 'Parity states',
+    description: 'All first types',
+    pagination: 'section',
+    hidden: [{ id: 'src', values: ['a', 'b'] }],
+    endings: {
+      complete: { title: 'Done', description: 'Saved.' },
+      'screen-out': { title: 'Not eligible' },
+    },
+    sections: [
+      {
+        id: 'one',
+        title: 'One',
+        description: 'Section one',
+        questions: [
+          { id: 'intro', type: 'info', title: 'Info', description: 'Info text' },
+          {
+            id: 'role',
+            type: 'single',
+            title: 'Role',
+            description: 'Pick a role',
+            required: true,
+            other: true,
+            options: [
+              { value: 'a', label: 'Alpha' },
+              { value: 'b', label: 'Beta' },
+            ],
+          },
+          {
+            id: 'tools',
+            type: 'multi',
+            title: 'Tools',
+            required: true,
+            other: true,
+            options: [
+              { value: 'x', label: 'X' },
+              { value: 'y', label: 'Y' },
+              { value: 'none', label: 'None', exclusive: true },
+            ],
+          },
+          {
+            id: 'matrix',
+            type: 'grid',
+            title: 'Matrix',
+            mode: 'single',
+            required: true,
+            rows: [
+              { value: 'r1', label: 'Row 1' },
+              { value: 'r2', label: 'Row 2' },
+            ],
+            columns: [
+              { value: 'c1', label: 'C1' },
+              { value: 'c2', label: 'C2' },
+            ],
+          },
+          { id: 'scale', type: 'agree', title: 'Scale', required: true, naOption: { label: 'Not sure' } },
+          { id: 'email', type: 'text', title: 'Email', format: 'email', required: true },
+          { id: 'note', type: 'longtext', title: 'Note', required: true },
+        ],
+      },
+      {
+        id: 'two',
+        title: 'Two',
+        questions: [{ id: 'followup', type: 'text', title: 'Followup' }],
+      },
+    ],
+  };
+}
+
+function parityState(overrides: Partial<State>): State {
+  return {
+    status: 'in-progress',
+    page: { sections: ['one'], questions: [] },
+    answers: {},
+    hidden: {},
+    errors: {},
+    progress: { currentPage: 1, totalPages: 1, answered: 0, total: 0 },
+    canGoBack: false,
+    isLastPage: true,
+    ...overrides,
+  };
+}
+
+describe('react and dom markup parity across states', () => {
+  test('error summary and inline errors match dom for all first types', () => {
+    const def = parityDef();
+    const survey = createSurvey(def);
+    survey.next();
+    const state = survey.getState();
+    compareInput({
+      def,
+      state,
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+    });
+    const html = renderToString(
+      createElement(SurveyView, {
+        ctx: { input: { def, state }, handlers: dummyHandlers },
+      }),
+    );
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('data-sv-error-summary=""');
+  });
+
+  test('missing Other text and invalid email errors match dom', () => {
+    const def = parityDef();
+    const survey = createSurvey(def, {
+      answers: {
+        role: 'other',
+        tools: ['x'],
+        matrix: { r1: 'c1' },
+        scale: 3,
+        email: 'not-an-email',
+        note: '',
+      },
+    });
+    survey.next();
+    const state = survey.getState();
+    compareInput({
+      def,
+      state,
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+    });
+    const input: RenderInput = { def, state };
+    const html = renderToString(createElement(SurveyView, { ctx: { input, handlers: dummyHandlers } }));
+    expect(html).toContain('id="sv-parity-states-email-error"');
+    expect(html).toContain('href="#sv-parity-states-role-other"');
+    expect(html).toContain('aria-invalid="true"');
+  });
+
+  test('answered states with Other, grid, agree, text and longtext match dom', () => {
+    const def = parityDef();
+    const answers: Answers = {
+      role: 'other',
+      'role.other': 'Designer',
+      tools: ['x', 'y'],
+      matrix: { r1: 'c1', r2: 'c2' },
+      scale: 'na',
+      email: 'a@b.co',
+      note: 'Long answer',
+    };
+    const survey = createSurvey(def, { seed, answers });
+    compareInput({
+      def,
+      state: survey.getState(),
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      prefilled: answers,
+    });
+    const html = renderToString(
+      createElement(Survey, { definition: def, options: { seed, answers, prefilled: answers } }),
+    );
+    expect(html).toContain('data-sv-prefilled="true"');
+    expect(html).toContain('checked=""');
+    expect(html).toContain('Long answer');
+  });
+
+  test('prefilled mapping and rejected count match dom', () => {
+    const def = parityDef();
+    const survey = createSurvey(def, {
+      answers: { role: 'a', tools: ['x'], email: 'a@b.co' },
+    });
+    compareInput({
+      def,
+      state: survey.getState(),
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      prefilled: { role: 'a', 'role.other': 'Designer', tools: ['y', 'x'], email: 'a@b.co' },
+      rejectedCount: 2,
+    });
+  });
+
+  test('page two with Back and exit hook markup match dom', () => {
+    const def = parityDef();
+    const survey = createSurvey(def, {
+      answers: {
+        role: 'a',
+        tools: ['x'],
+        matrix: { r1: 'c1', r2: 'c2' },
+        scale: 3,
+        email: 'a@b.co',
+        note: 'done',
+      },
+    });
+    survey.next();
+    const state = survey.getState();
+    expect(state.canGoBack).toBe(true);
+    for (const exitHook of [true, false]) {
+      for (const skipAnimations of [true, false]) {
+        compareInput({
+          def,
+          state,
+          optionOrder: (questionId) => survey.getOptionOrder(questionId),
+          exitHook,
+          skipAnimations,
+        });
+      }
+    }
+  });
+
+  test('answered sample survey page two with Back matches dom', () => {
+    const def = loadFixture('examples/sample-survey/survey.yaml');
+    const survey = createSurvey(def, {
+      seed,
+      answers: { role: 'developer', usage: 'daily', email: 'a@b.co' },
+    });
+    survey.next();
+    compareInput({
+      def,
+      state: survey.getState(),
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      prefilled: { role: 'developer', email: 'a@b.co' },
+    });
+  });
+
+  test('ending states match dom: complete, screen-out, submitting and submit error', () => {
+    const def = parityDef();
+    const endingStates: State[] = [
+      parityState({ status: 'complete', page: { sections: [], questions: [] } }),
+      parityState({ status: 'screen-out', page: { sections: [], questions: [] } }),
+    ];
+    for (const state of endingStates) {
+      compareInput({ def, state });
+      compareInput({ def, state, submitting: true });
+      compareInput({ def, state, submitError: 'Your answers could not be submitted. Please try again.' });
+    }
   });
 });

@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
-import type { SurveyDefinition } from '@surveysmith/core';
+import type { Question, SurveyDefinition } from '@surveysmith/core';
 import type { QuestionRendererProps } from './context.js';
-import type { RenderableType } from './shared.js';
+import type { RenderableQuestion, RenderableType } from './shared.js';
 import { AgreeRenderer } from './types/agree.js';
 import { GridRenderer } from './types/grid.js';
 import { InfoRenderer } from './types/info.js';
@@ -38,3 +38,7 @@ export function assertRenderable(def: SurveyDefinition): void {
 }
 
 export const RENDERABLE_TYPES: ReadonlySet<string> = new Set(Object.keys(QUESTION_RENDERERS));
+
+export function isRenderableQuestion(question: Question): question is RenderableQuestion {
+  return RENDERABLE_TYPES.has(question.type);
+}

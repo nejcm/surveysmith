@@ -184,3 +184,73 @@ describe('react server rendering', () => {
     expect(errorMessage({ code: 'custom', severity: 'error', path: '/x', message: '' })).toBe('Check this answer.');
   });
 });
+
+describe('other field and definition edge cases', () => {
+  const otherDef: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'other-edge',
+    title: 'Other edge',
+    sections: [
+      {
+        id: 'main',
+        questions: [
+          {
+            id: 'q',
+            type: 'single',
+            title: 'Pick',
+            other: true,
+            options: [{ value: 'a', label: 'A' }],
+          },
+          {
+            id: 'm',
+            type: 'multi',
+            title: 'Many',
+            other: true,
+            options: [{ value: 'x', label: 'X' }],
+          },
+        ],
+      },
+    ],
+  };
+
+  test('renders whitespace-padded, empty and whitespace-only Other answers without looping', () => {
+    for (const otherText of ['  padded  ', '', '   ']) {
+      const html = renderToString(
+        createElement(Survey, {
+          definition: otherDef,
+          options: { answers: { q: 'other', 'q.other': otherText, m: ['other'], 'm.other': otherText } },
+        }),
+      );
+      expect(html).toContain('data-sv-other-for="q"');
+      expect(html).toContain('id="sv-other-edge-q-other"');
+      expect(html).not.toContain('Too many re-renders');
+    }
+    const padded = renderToString(
+      createElement(Survey, {
+        definition: otherDef,
+        options: { answers: { q: 'other', 'q.other': '  padded  ' } },
+      }),
+    );
+    expect(padded).toContain('value="  padded  "');
+    expect(padded).toContain('checked=""');
+  });
+
+  test('renders a different definition with its own questions', () => {
+    const def2: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'def-two',
+      title: 'Survey Two',
+      sections: [
+        {
+          id: 'main',
+          questions: [{ id: 'q2', type: 'text', title: 'Second question' }],
+        },
+      ],
+    };
+    const html = renderToString(createElement(Survey, { definition: def2 }));
+    expect(html).toContain('data-sv-id="def-two"');
+    expect(html).toContain('data-sv-id="q2"');
+    expect(html).toContain('Second question');
+    expect(html).not.toContain('data-sv-id="q1"');
+  });
+});

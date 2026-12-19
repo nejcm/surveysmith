@@ -93,12 +93,18 @@ export function OtherField({
   const raw = answerAt(ctx.input.state.answers, `${question.id}.other`);
   const text = typeof raw === 'string' ? raw : '';
   const prefilledOther = prefilledKeyMatches(ctx.input, question, `${question.id}.other`);
-  const [draft, setDraft] = useState(text);
+  const [field, setField] = useState({ synced: text, draft: text });
+  let currentField = field;
   if (!selectedOther) {
-    if (draft !== text) setDraft(text);
-  } else if (text !== draft.trim()) {
-    setDraft(text);
+    if (field.synced !== text || field.draft !== text) {
+      currentField = { synced: text, draft: text };
+      setField(currentField);
+    }
+  } else if (field.synced !== text) {
+    currentField = { synced: text, draft: text };
+    setField(currentField);
   }
+  const draft = currentField.draft;
   return h(
     'div',
     {
@@ -119,7 +125,7 @@ export function OtherField({
       disabled: !selectedOther,
       onChange: (event: { currentTarget: HTMLInputElement }) => {
         const value = event.currentTarget.value;
-        setDraft(value);
+        setField({ synced: value.trim(), draft: value });
         ctx.handlers.otherInput(question.id, value);
       },
     }),

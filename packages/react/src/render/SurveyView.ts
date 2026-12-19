@@ -107,7 +107,7 @@ function PageView({
   const splitActions = input.exitHook === true;
   const page = h(
     'section',
-    { className: SV_CLASS.page, [SV_ATTR.page]: String(state.progress.currentPage) },
+    { className: SV_CLASS.page, [SV_ATTR.page]: String(state.progress.currentPage), key: `page-${input.pageKey ?? 0}` },
     h(ErrorSummary, { input, questionMap, ctx }),
     h(
       'h2',
