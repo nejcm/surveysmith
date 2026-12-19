@@ -1,29 +1,22 @@
 import { createElement, useCallback, useEffect, useState } from 'react';
 import type { InputHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import type { Question } from '@surveysmith/core';
-import { SV_CLASS } from '../contract.js';
+import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { RenderContext } from './context.js';
-import {
-  answerAt,
-  errorGroups,
-  otherInputId,
-  prefilledKeyMatches,
-  questionAttrs,
-  surveyPrefix,
-  type QuestionChrome,
-  type RenderInput,
-  type RenderableQuestion,
-} from './shared.js';
+import { errorGroups, questionAttrs, type QuestionChrome } from './errors.js';
+import { otherInputId, surveyPrefix } from './ids.js';
+import { answerAt, prefilledKeyMatches } from './prefill.js';
+import type { RenderInput, RenderableQuestion } from './shared.js';
 
 const h = createElement;
 
 export type SyncedInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue'> & {
   value: string;
-  'data-sv-prefilled'?: string | undefined;
+  [SV_ATTR.prefilled]?: string | undefined;
 };
 
 export type OptionControlProps = InputHTMLAttributes<HTMLInputElement> & {
-  'data-sv-prefilled'?: string | undefined;
+  [SV_ATTR.prefilled]?: string | undefined;
 };
 
 class InputElementRef {
@@ -149,7 +142,7 @@ export function OtherField({
     'div',
     {
       className: SV_CLASS.other,
-      'data-sv-other-for': question.id,
+      [SV_ATTR.otherFor]: question.id,
       hidden: !selectedOther,
     },
     h('label', { className: SV_CLASS.label, htmlFor: otherId }, 'Other (please specify)'),
@@ -157,10 +150,10 @@ export function OtherField({
       className: `${SV_CLASS.textInput} ${SV_CLASS.otherInput}`,
       type: 'text',
       id: otherId,
-      'data-sv-other-input': question.id,
+      [SV_ATTR.otherInput]: question.id,
       value: draft,
       'aria-invalid': otherInvalid ? 'true' : undefined,
-      'data-sv-prefilled': prefilledOther ? 'true' : undefined,
+      [SV_ATTR.prefilled]: prefilledOther ? 'true' : undefined,
       'aria-describedby': chrome.describedBy,
       disabled: !selectedOther,
       onChange: (event: { currentTarget: HTMLInputElement }) => {
@@ -190,7 +183,7 @@ export function ErrorSummary({
       className: SV_CLASS.errorSummary,
       role: 'alert',
       tabIndex: -1,
-      'data-sv-error-summary': '',
+      [SV_ATTR.errorSummary]: '',
       'aria-labelledby': titleId,
     },
     h('h2', { className: SV_CLASS.errorSummaryTitle, id: titleId }, 'There is a problem'),

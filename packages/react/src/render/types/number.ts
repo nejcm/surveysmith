@@ -1,10 +1,13 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionNumber } from '@surveysmith/core';
-import { SV_CLASS } from '../../contract.js';
+import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle, SyncedInput } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import { answerAt, markAttr, prefilledKeyMatches, questionAttrs, questionChrome, textInputId } from '../shared.js';
+import { questionAttrs, questionChrome } from '../errors.js';
+import { textInputId } from '../ids.js';
+import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { markAttr } from '../shared.js';
 
 export function NumberRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionNumber;
@@ -42,7 +45,7 @@ export function NumberRenderer({ question: rawQuestion, ctx }: QuestionRendererP
       inputMode: numeric ? 'numeric' : 'decimal',
       required: chrome.required,
       'aria-invalid': markAttr(chrome.errors.length > 0),
-      'data-sv-prefilled': markAttr(prefilled),
+      [SV_ATTR.prefilled]: markAttr(prefilled),
       'aria-describedby': chrome.describedBy,
       onInput: (event) => ctx.handlers.controlChange(question, event),
       onChange: (event) => ctx.handlers.controlChange(question, event),

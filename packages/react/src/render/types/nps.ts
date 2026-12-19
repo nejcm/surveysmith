@@ -1,10 +1,13 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionNps } from '@surveysmith/core';
-import { SV_CLASS } from '../../contract.js';
+import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import { answerAt, markAttr, optionInputId, prefilledKeyMatches, questionChrome } from '../shared.js';
+import { questionChrome } from '../errors.js';
+import { optionInputId } from '../ids.js';
+import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { markAttr } from '../shared.js';
 
 export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionNps;
@@ -24,7 +27,7 @@ export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProp
       value: String(value),
       required: chrome.required,
       'aria-invalid': markAttr(invalid),
-      'data-sv-prefilled': markAttr(prefilledBase && prefilledValue === value),
+      [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === value),
       'aria-describedby': chrome.describedBy,
       checked: selected === value,
       onChange: (event) => ctx.handlers.controlChange(question, event),
@@ -32,7 +35,7 @@ export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProp
     optionNodes.push(
       createElement(
         'label',
-        { className: SV_CLASS.option, 'data-sv-value': String(value), key: `option-${value}` },
+        { className: SV_CLASS.option, [SV_ATTR.value]: String(value), key: `option-${value}` },
         createElement('input', controlProps),
         createElement('span', { className: SV_CLASS.agreeValue }, String(value)),
       ),

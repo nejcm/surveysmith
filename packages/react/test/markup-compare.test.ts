@@ -457,13 +457,18 @@ function parityState(overrides: Partial<State>): State {
 }
 
 describe('react and dom markup parity', () => {
-  test('contract constants and stylesheet match the dom adapter', () => {
+  test('contract constants match the dom adapter', () => {
     expect(SV_ATTR).toEqual(DOM_ATTR);
     expect(SV_CLASS).toEqual(DOM_CLASS);
-    expect(readFileSync(join(import.meta.dir, '../src/styles.css'), 'utf8')).toBe(
-      readFileSync(join(import.meta.dir, '../../dom/src/styles.css'), 'utf8'),
-    );
   });
+
+  for (const file of ['contract.ts', 'focus.ts', 'query.ts', 'exit.ts', 'styles.css']) {
+    test(`${file} matches the dom adapter byte for byte`, () => {
+      expect(readFileSync(join(import.meta.dir, '../src', file))).toEqual(
+        readFileSync(join(import.meta.dir, '../../dom/src', file)),
+      );
+    });
+  }
 
   const fixtures = fixturePaths();
 

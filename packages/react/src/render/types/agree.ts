@@ -1,18 +1,13 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionAgree } from '@surveysmith/core';
-import { SV_CLASS } from '../../contract.js';
+import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import {
-  AGREE_LABELS,
-  agreeInputId,
-  answerAt,
-  markAttr,
-  prefilledKeyMatches,
-  questionChrome,
-  resolveLocalizedText,
-} from '../shared.js';
+import { questionChrome } from '../errors.js';
+import { agreeInputId } from '../ids.js';
+import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { AGREE_LABELS, markAttr, resolveLocalizedText } from '../shared.js';
 
 export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionAgree;
@@ -32,14 +27,14 @@ export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
       value: String(value),
       required: chrome.required,
       'aria-invalid': markAttr(invalid),
-      'data-sv-prefilled': markAttr(prefilledBase && prefilledValue === value),
+      [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === value),
       'aria-describedby': chrome.describedBy,
       checked: selected === value,
       onChange: (event) => ctx.handlers.controlChange(question, event),
     };
     return createElement(
       'label',
-      { className: SV_CLASS.option, 'data-sv-value': String(value), key: `option-${value}` },
+      { className: SV_CLASS.option, [SV_ATTR.value]: String(value), key: `option-${value}` },
       createElement('input', controlProps),
       createElement('span', { className: SV_CLASS.agreeValue, 'aria-hidden': 'true' }, String(value)),
       createElement('span', { className: SV_CLASS.optionLabel }, label),
@@ -54,7 +49,7 @@ export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
       value: 'na',
       required: chrome.required,
       'aria-invalid': markAttr(invalid),
-      'data-sv-prefilled': markAttr(prefilledBase && prefilledValue === 'na'),
+      [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === 'na'),
       'aria-describedby': chrome.describedBy,
       checked: selected === 'na',
       onChange: (event) => ctx.handlers.controlChange(question, event),
@@ -62,7 +57,7 @@ export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
     optionNodes.push(
       createElement(
         'label',
-        { className: SV_CLASS.option, 'data-sv-value': 'na', key: 'option-na' },
+        { className: SV_CLASS.option, [SV_ATTR.value]: 'na', key: 'option-na' },
         createElement('input', controlProps),
         createElement(
           'span',

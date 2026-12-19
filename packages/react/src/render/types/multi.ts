@@ -1,22 +1,13 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionMulti } from '@surveysmith/core';
-import { SV_CLASS } from '../../contract.js';
+import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { ChoiceQuestion, OtherField, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import {
-  answerAt,
-  arrayContains,
-  authoredOptionIndex,
-  baseErrorKeys,
-  markAttr,
-  optionInputId,
-  orderedOptions,
-  otherOptionId,
-  prefilledKeyMatches,
-  questionChrome,
-  resolveLocalizedText,
-} from '../shared.js';
+import { baseErrorKeys, questionChrome } from '../errors.js';
+import { optionInputId, otherOptionId } from '../ids.js';
+import { answerAt, arrayContains, authoredOptionIndex, orderedOptions, prefilledKeyMatches } from '../prefill.js';
+import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionMulti;
@@ -37,14 +28,14 @@ export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
       name: `${chrome.prefix}-${question.id}`,
       value: option.value,
       'aria-invalid': markAttr(errors.base),
-      'data-sv-prefilled': markAttr(prefilledBase && arrayContains(prefilledValue, option.value)),
+      [SV_ATTR.prefilled]: markAttr(prefilledBase && arrayContains(prefilledValue, option.value)),
       'aria-describedby': chrome.describedBy,
       checked: arrayContains(selected, option.value),
       onChange: (event) => ctx.handlers.controlChange(question, event),
     };
     return createElement(
       'label',
-      { className: SV_CLASS.option, 'data-sv-value': option.value, key: `option-${optionIndex}` },
+      { className: SV_CLASS.option, [SV_ATTR.value]: option.value, key: `option-${optionIndex}` },
       createElement('input', controlProps),
       createElement('span', { className: SV_CLASS.optionLabel }, resolveLocalizedText(option.label, input.locale)),
     );
@@ -57,7 +48,7 @@ export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
       name: `${chrome.prefix}-${question.id}`,
       value: 'other',
       'aria-invalid': markAttr(errors.base),
-      'data-sv-prefilled': markAttr(prefilledBase && arrayContains(prefilledValue, 'other')),
+      [SV_ATTR.prefilled]: markAttr(prefilledBase && arrayContains(prefilledValue, 'other')),
       'aria-describedby': chrome.describedBy,
       checked: selectedOther,
       onChange: (event) => ctx.handlers.controlChange(question, event),
@@ -65,7 +56,7 @@ export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
     optionNodes.push(
       createElement(
         'label',
-        { className: SV_CLASS.option, 'data-sv-value': 'other', key: 'option-other' },
+        { className: SV_CLASS.option, [SV_ATTR.value]: 'other', key: 'option-other' },
         createElement('input', otherProps),
         createElement('span', { className: SV_CLASS.optionLabel }, 'Other'),
       ),

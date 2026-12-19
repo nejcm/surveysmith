@@ -4,15 +4,10 @@ import type { QuestionSlider } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import {
-  answerAt,
-  markAttr,
-  prefilledKeyMatches,
-  questionAttrs,
-  questionChrome,
-  sliderNoneId,
-  textInputId,
-} from '../shared.js';
+import { questionAttrs, questionChrome } from '../errors.js';
+import { sliderNoneId, textInputId } from '../ids.js';
+import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { markAttr } from '../shared.js';
 
 export function SliderRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionSlider;
@@ -50,7 +45,7 @@ export function SliderRenderer({ question: rawQuestion, ctx }: QuestionRendererP
         value: String(rangeValue),
         'aria-valuetext': display,
         'aria-invalid': markAttr(chrome.errors.length > 0),
-        'data-sv-prefilled': markAttr(prefilled),
+        [SV_ATTR.prefilled]: markAttr(prefilled),
         'aria-describedby': chrome.describedBy,
         onChange: (event) => ctx.handlers.controlChange(question, event),
       }),

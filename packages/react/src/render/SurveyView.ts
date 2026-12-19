@@ -1,20 +1,19 @@
-import { createElement } from 'react';
+import { createElement, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Section } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import { ErrorSummary, RequiredTitle, QuestionMeta } from './chrome.js';
 import type { RenderContext } from './context.js';
 import { assertRenderable, rendererFor } from './registry.js';
+import { questionAttrs, questionChrome } from './errors.js';
+import { textInputId, surveyPrefix } from './ids.js';
+import { answerAt } from './prefill.js';
 import {
   buildQuestionMaps,
-  answerAt,
+  type QuestionMaps,
   markAttr,
-  questionAttrs,
-  questionChrome,
-  textInputId,
   progressText,
   resolveLocalizedText,
-  surveyPrefix,
   type HeadingTag,
   type RenderInput,
   type RenderableQuestion,
@@ -146,7 +145,7 @@ function PageView({
       {
         className: SV_CLASS.pageHeading,
         id: headingId,
-        'data-sv-page-heading': '',
+        [SV_ATTR.pageHeading]: '',
         tabIndex: -1,
       },
       headingText,
@@ -183,7 +182,7 @@ function EndingView({ input, ctx }: { input: RenderInput; ctx: RenderContext }):
       'h2',
       {
         className: `${SV_CLASS.pageHeading} ${SV_CLASS.endingTitle}`,
-        'data-sv-page-heading': '',
+        [SV_ATTR.pageHeading]: '',
         tabIndex: -1,
       },
       title,
@@ -197,7 +196,7 @@ function EndingView({ input, ctx }: { input: RenderInput; ctx: RenderContext }):
             className: `${SV_CLASS.errorSummary} ${SV_CLASS.submitError}`,
             role: 'alert',
             tabIndex: -1,
-            'data-sv-error-summary': '',
+            [SV_ATTR.errorSummary]: '',
           },
           h('p', { className: SV_CLASS.errorMessage }, submitError),
           h(
@@ -217,15 +216,19 @@ function EndingView({ input, ctx }: { input: RenderInput; ctx: RenderContext }):
 
 export function SurveyView({
   ctx,
+  maps,
   attachRoot,
 }: {
   ctx: RenderContext;
+  maps?: QuestionMaps;
   attachRoot?: (element: HTMLDivElement | null) => void;
 }): ReactNode {
   const input = ctx.input;
   const state = input.state;
-  assertRenderable(input.def, ctx.renderers, ctx.types);
-  const { questionMap, sectionMap, sectionByQuestion } = buildQuestionMaps(input.def);
+  const { questionMap, sectionMap, sectionByQuestion } = useMemo(() => {
+    assertRenderable(input.def, ctx.renderers, ctx.types);
+    return maps ?? buildQuestionMaps(input.def);
+  }, [input.def, ctx.renderers, ctx.types, maps]);
   const prefilledCount = Object.keys(input.prefilled ?? {}).length;
   const rejectedCount = input.rejectedCount ?? 0;
   const title = resolveLocalizedText(input.def.title, input.locale);
@@ -233,7 +236,7 @@ export function SurveyView({
     input.def.description === undefined ? '' : resolveLocalizedText(input.def.description, input.locale);
   const progress =
     state.status === 'in-progress' && state.progress.totalPages > 0
-      ? h('p', { className: SV_CLASS.progress, role: 'status', 'data-sv-progress': '' }, progressText(state.progress))
+      ? h('p', { className: SV_CLASS.progress, role: 'status', [SV_ATTR.progress]: '' }, progressText(state.progress))
       : null;
   const className = input.unstyled === true ? `${SV_CLASS.root} ${SV_CLASS.unstyled}` : SV_CLASS.root;
   return h(
@@ -255,7 +258,7 @@ export function SurveyView({
             { className: SV_CLASS.motionToggle },
             h('input', {
               type: 'checkbox',
-              'data-sv-motion-toggle': '',
+              [SV_ATTR.motionToggle]: '',
               checked: input.skipAnimations === true,
               onChange: (event: { currentTarget: HTMLInputElement }) =>
                 ctx.handlers.motionToggle(event.currentTarget.checked),
@@ -270,7 +273,7 @@ export function SurveyView({
           {
             className: `${SV_CLASS.notice} ${SV_CLASS.prefillNotice}`,
             role: 'status',
-            'data-sv-notice': 'prefilled',
+            [SV_ATTR.notice]: 'prefilled',
           },
           `${prefilledCount} answers were prefilled, please review`,
         )
@@ -281,7 +284,7 @@ export function SurveyView({
           {
             className: `${SV_CLASS.notice} ${SV_CLASS.prefillRejected}`,
             role: 'status',
-            'data-sv-notice': 'prefill-rejected',
+            [SV_ATTR.notice]: 'prefill-rejected',
           },
           `${rejectedCount} prefilled ${rejectedCount === 1 ? 'answer was' : 'answers were'} invalid and ignored.`,
         )

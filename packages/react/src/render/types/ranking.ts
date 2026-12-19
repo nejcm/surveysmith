@@ -4,15 +4,10 @@ import type { QuestionRanking } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import {
-  markAttr,
-  questionAttrs,
-  questionChrome,
-  rankingMoveId,
-  rankingOptionIndex,
-  rankingOrder,
-  resolveLocalizedText,
-} from '../shared.js';
+import { questionAttrs, questionChrome } from '../errors.js';
+import { rankingMoveId } from '../ids.js';
+import { rankingOptionIndex, rankingOrder } from '../prefill.js';
+import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function RankingRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionRanking;
@@ -63,7 +58,7 @@ export function RankingRenderer({ question: rawQuestion, ctx }: QuestionRenderer
         createElement(RequiredTitle, { chrome }),
       ),
       createElement(QuestionMeta, { chrome }),
-      createElement('ol', { className: SV_CLASS.ranking, 'data-sv-prefilled': markAttr(chrome.prefilled) }, itemNodes),
+      createElement('ol', { className: SV_CLASS.ranking, [SV_ATTR.prefilled]: markAttr(chrome.prefilled) }, itemNodes),
       createElement('p', { className: `${SV_CLASS.rankingStatus} ${SV_CLASS.visuallyHidden}`, role: 'status' }, status),
     ),
   );

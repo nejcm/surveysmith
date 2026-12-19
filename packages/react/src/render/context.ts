@@ -1,5 +1,6 @@
 import type { ComponentType, FormEvent, MouseEvent } from 'react';
 import type { Issue, Question, QuestionType } from '@surveysmith/core';
+import type { SV_ATTR } from '../contract.js';
 import type { HeadingTag, RenderInput, RenderableQuestion } from './shared.js';
 
 export type RendererContext = {
@@ -10,7 +11,7 @@ export type RendererContext = {
   prefilled: boolean;
   controlProps: {
     id: string;
-    'data-sv-prefilled'?: 'true';
+    [SV_ATTR.prefilled]?: 'true';
     'aria-required'?: 'true';
     'aria-invalid'?: 'true';
     'aria-describedby'?: string;

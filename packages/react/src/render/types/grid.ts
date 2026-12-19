@@ -4,19 +4,10 @@ import type { QuestionGrid } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
-import {
-  arrayContains,
-  gridInputId,
-  gridRowAnswer,
-  gridRowInvalid,
-  isRecord,
-  markAttr,
-  prefilledKeyMatches,
-  questionAttrs,
-  questionChrome,
-  resolveLocalizedText,
-  surveyPrefix,
-} from '../shared.js';
+import { gridRowInvalid, questionAttrs, questionChrome } from '../errors.js';
+import { gridInputId, surveyPrefix } from '../ids.js';
+import { arrayContains, gridRowAnswer, isRecord, prefilledKeyMatches } from '../prefill.js';
+import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function GridRenderer({ question: rawQuestion, headingTag, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionGrid;
@@ -52,7 +43,7 @@ export function GridRenderer({ question: rawQuestion, headingTag, ctx }: Questio
           value: column.value,
           required: question.mode === 'single' && chrome.required,
           'aria-invalid': markAttr(rowInvalid),
-          'data-sv-prefilled': markAttr(prefilledBase && prefilledMark),
+          [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledMark),
           'aria-describedby': chrome.describedBy,
           checked,
           onChange: (event: { currentTarget: HTMLInputElement }) => ctx.handlers.controlChange(question, event),
