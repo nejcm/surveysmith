@@ -27,7 +27,7 @@ The implemented question types are `single`, `multi`, `grid`, `agree`, `text`, `
 
 From the checkout root, run `bun install --frozen-lockfile` and `bun run build`, then replace `surveysmith` in the commands below with `bun packages/cli/dist/cli.js`.
 
-1. **Read** [llms.txt](../llms.txt), the schema and the complete [sample survey](../examples/sample-survey/survey.yaml).
+1. **Read** [llms.txt](../llms.txt), the schema and the complete [weekend farmers market survey](../examples/sample-survey/survey.yaml).
 2. **Write** `survey.yaml`.
 3. **Validate** with `surveysmith validate survey.yaml --json`. Diagnostics have a stable `code`, an RFC 6901 `path`, `line`, `column`, `message`, an optional `hint`, and `severity` (`error` or `warning`). Exit code `0` means no errors, `1` means validation errors, and `2` means a usage error.
 4. **Fix and repeat** until validation exits `0`, then run `surveysmith lint survey.yaml` and resolve the warnings (warnings do not fail the command).

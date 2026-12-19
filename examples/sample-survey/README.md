@@ -9,7 +9,7 @@ A small, copyable reference deployment for `examples/sample-survey`:
 - `scripts/analyze.ts`: sample analysis reading the normalized `survey.json` (never `survey.yaml`, per risk R2) plus the exported CSV.
 - `survey.json`: normalized output of `surveysmith validate survey.yaml --out survey.json`. Commit it with `survey.yaml`; the Workers bundles it and `analyze.ts` reads it.
 
-The survey has the three visible paths (section skipped via `visibleIf`, jump taken via `next`, full path) plus a screen-out branch: `?src=referral` ends with `meta.outcome: "screen-out"` after the About section.
+The weekend farmers market survey asks how often visitors came before today. “Never” skips Shopping at the market via `visibleIf`, “Rarely” jumps to Before you go via `next`, and “Weekly” or “Monthly” takes the full path. With `?src=referral`, any answer ends the survey after Getting here with `meta.outcome: "screen-out"`.
 
 ## Local run
 

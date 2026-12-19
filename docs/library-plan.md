@@ -675,7 +675,7 @@ Rules:
 - **A13. The docs site** is hand-written static pages on GitHub Pages.
 - **A14. The prefill link** is percent-encoded JSON in the fragment, uncompressed, with a warning above 2000 characters. The 2000 figure is a conservative convention; I did not verify per-browser limits.
 - **A15. Class prefix** is `sv-` whatever the package name.
-- **A16 (new). The sample survey** is about 12 questions of developer-tool feedback, written for the repo. It uses all 7 first types and has three paths: a section skipped by `visibleIf`, a `next` jump, and the full path. It includes one "Other" text, one exclusive option, one shuffled list, one `naOption`, one hidden field and an optional email. The topic is my pick and can change; the coverage is what the gates rely on.
+- **A16 (new). The sample survey** collects weekend farmers market visitor feedback in 11 questions and two info blocks. It uses all 7 first types and has three paths: a section skipped by `visibleIf`, a `next` jump, and the full path. It includes two "Other" text fields, one exclusive option, one shuffled list, one `naOption`, one hidden field and an optional email. The topic is my pick and can change; the coverage is what the gates rely on.
 - **A17 (new). The realistic fixture is optional.** No gate names it. It can be dropped or replaced by any config that covers the same rows of the table in section 3. (12-18) Synthetic text until the research survey closes (Q2).
 - **A18 (new). The trial run** (5 people on the deployed sample survey) is the real-use check before `1.0.0`. It is a library quality gate, not a research pilot.
 

@@ -15,7 +15,7 @@
 - Once status is `complete` or `screen-out`, call `validateSubmission(def, survey.toSubmission(await hashDefinition(def)), { types: [tag] })`. Use only `result.clean` when `result.ok`. Pass the same types on the server.
 - [Authoring guide](docs/authoring.md): rules, errors, fixes and respondent prompt.
 - [Schema](schema/v1.json): JSON Schema for `schemaVersion: 1` survey definitions.
-- [Complete example](examples/sample-survey/survey.yaml): branching and endings.
+- [Weekend farmers market example](examples/sample-survey/survey.yaml): branching and endings.
 - [CLI reference](docs/cli.md): `validate`, `lint`, `export`, `prompt`.
 - [Specification](docs/spec.md): conditions, prefill, validation and CSV.
 - [React adapter](docs/react.md): hook, component, SSR and hydration.
