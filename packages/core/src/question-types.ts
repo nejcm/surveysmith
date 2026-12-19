@@ -35,6 +35,9 @@ const builtinTypeEntries: QuestionType[] = (
     'boolean',
     'date',
     'slider',
+    'nps',
+    'rating',
+    'ranking',
   ] as const
 ).map(builtinEntry);
 

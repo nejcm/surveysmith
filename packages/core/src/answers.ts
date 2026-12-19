@@ -8,6 +8,9 @@ import type {
   QuestionLongtext,
   QuestionMulti,
   QuestionNumber,
+  QuestionNps,
+  QuestionRanking,
+  QuestionRating,
   QuestionSingle,
   QuestionSlider,
   QuestionText,
@@ -34,8 +37,7 @@ export type AnswerState = {
   missing: boolean;
 };
 
-const OTHER_LIMIT = 5000;
-const DEFAULT_TEXT_LIMIT = 5000;
+const TEXT_LIMIT = 5000;
 const VALIDATION_ISSUE_LIMIT = 101;
 
 function isValidEmail(value: string): boolean {
@@ -351,8 +353,8 @@ function validateOtherKey(id: string, selected: boolean, answers: Answers, other
     issues.push(issue('submission/missing-other', otherPath, `Add ${id}`));
     return;
   }
-  if (codePointLength(trimmed) > OTHER_LIMIT) {
-    issues.push(issue('submission/too-long', otherPath, `Max ${OTHER_LIMIT}`));
+  if (codePointLength(trimmed) > TEXT_LIMIT) {
+    issues.push(issue('submission/too-long', otherPath, `Max ${TEXT_LIMIT}`));
   }
 }
 
@@ -492,19 +494,41 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
   return issues;
 }
 
-function validateAgree(question: QuestionAgree, answers: Answers, root: string): Issue[] {
+function validateScale(
+  question: QuestionAgree | QuestionNps | QuestionRating,
+  answers: Answers,
+  root: string,
+): Issue[] {
   const id = question.id;
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   const path = basePath(root, id);
-  if (raw === 'na') {
+  if (question.type === 'agree' && raw === 'na') {
     return Object.hasOwn(question, 'naOption') && question.naOption !== undefined ? [] : [optionNotInList(path)];
   }
   if (typeof raw !== 'number') return [wrongShape(path, 'an integer', id)];
-  if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 1 || raw > 5) {
-    return [issue('submission/out-of-range', path, '1..5/na')];
+  const max = question.type === 'agree' ? 5 : question.type === 'nps' ? 10 : (question.max ?? 5);
+  const min = question.type === 'nps' ? 0 : 1;
+  if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < min || raw > max) {
+    return [issue('submission/out-of-range', path)];
   }
   return [];
+}
+
+function validateRanking(question: QuestionRanking, answers: Answers, root: string): Issue[] {
+  const id = question.id;
+  const raw = ownProp(answers, id);
+  if (raw === undefined) return [];
+  const path = basePath(root, id);
+  if (!Array.isArray(raw)) return [wrongShape(path, 'an array', id)];
+  if (raw.length === 0) return [];
+  const needed = new Set(question.options.map((option) => option.value));
+  let ok = raw.length === needed.size;
+  for (let index = 0; ok && index < raw.length; index += 1) {
+    const value = ownProp(raw, String(index));
+    if (typeof value !== 'string' || !needed.delete(value)) ok = false;
+  }
+  return ok ? [] : [issue('submission/invalid-ranking', path)];
 }
 
 function validateNumeric(question: QuestionNumber | QuestionSlider, answers: Answers, root: string): Issue[] {
@@ -515,7 +539,7 @@ function validateNumeric(question: QuestionNumber | QuestionSlider, answers: Ans
   if (typeof raw !== 'number') return [wrongShape(path, 'a number', id)];
   if (!Number.isFinite(raw)) return [issue('submission/out-of-range', path, 'Number')];
   if ((question.min !== undefined && raw < question.min) || (question.max !== undefined && raw > question.max)) {
-    return [issue('submission/out-of-range', path, 'Range')];
+    return [issue('submission/out-of-range', path)];
   }
   const step = question.type === 'slider' ? (question.step ?? 1) : question.step;
   if (step !== undefined) {
@@ -557,7 +581,7 @@ function validateText(question: QuestionText | QuestionLongtext, answers: Answer
   if (raw.trim() === '') return issues;
 
   const length = codePointLength(raw);
-  const maxLength = Math.min(question.maxLength ?? DEFAULT_TEXT_LIMIT, DEFAULT_TEXT_LIMIT);
+  const maxLength = Math.min(question.maxLength ?? TEXT_LIMIT, TEXT_LIMIT);
   if (question.minLength !== undefined && length < question.minLength) {
     issues.push(issue('submission/too-short', path, `Min ${question.minLength}`));
   }
@@ -628,7 +652,11 @@ export function validateQuestionValue(
     case 'grid':
       return validateGrid(question, answers, root);
     case 'agree':
-      return validateAgree(question, answers, root);
+    case 'nps':
+    case 'rating':
+      return validateScale(question, answers, root);
+    case 'ranking':
+      return validateRanking(question, answers, root);
     case 'text':
     case 'longtext':
       return validateText(question, answers, root);

@@ -102,6 +102,10 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
       ),
   ],
   [
+    'Extra: phase 8b types',
+    (def) => ['nps', 'rating', 'ranking'].every((type) => allQuestions(def).some((question) => question.type === type)),
+  ],
+  [
     'LP §3 Single choice with "Other" text',
     (def) => allQuestions(def).some((question) => question.type === 'single' && question.other === true),
   ],

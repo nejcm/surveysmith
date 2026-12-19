@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { State, SurveyDefinition } from '@surveysmith/core';
+import type { Question, State, SurveyDefinition } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../src/contract';
 import { focusIntent } from '../src/focus';
 import { assertRenderable, errorMessage, progressText, renderSurvey, resolveLocalizedText } from '../src/render';
@@ -178,6 +178,12 @@ describe('markup contract snapshot', () => {
       agreeValue: 'sv-agree-value',
       slider: 'sv-slider',
       sliderValue: 'sv-slider-value',
+      scale: 'sv-scale',
+      ranking: 'sv-ranking',
+      rankingItem: 'sv-ranking-item',
+      rankingLabel: 'sv-ranking-label',
+      rankingStatus: 'sv-ranking-status',
+      rankingMove: 'sv-ranking-move',
       info: 'sv-info',
       infoTitle: 'sv-info-title',
       required: 'sv-required',
@@ -220,6 +226,7 @@ describe('markup contract snapshot', () => {
       action: 'data-sv-action',
       motionToggle: 'data-sv-motion-toggle',
       sliderNone: 'data-sv-slider-none',
+      rankMove: 'data-sv-rank-move',
     });
     for (const key of Object.keys(SV_CLASS)) {
       const className = SV_CLASS[key as keyof typeof SV_CLASS];
@@ -531,10 +538,13 @@ describe('question renderers', () => {
 
   test('a definition with an unsupported question type fails loudly', () => {
     const def = fullDef();
-    def.sections[0]?.questions.push({ id: 'pick_nps', type: 'nps', title: 'Pick from scale' });
-    expect(() => assertRenderable(def)).toThrow('surveysmith: unsupported question type "nps" for question "pick_nps"');
-    expect(() => render({ def, state: stateFor(['pick_nps']) })).toThrow(
-      'surveysmith: unsupported question type "nps" for question "pick_nps"',
+    const question = { id: 'pick_future', type: 'future', title: 'Pick from future' } as unknown as Question;
+    def.sections[0]?.questions.push(question);
+    expect(() => assertRenderable(def)).toThrow(
+      'surveysmith: unsupported question type "future" for question "pick_future"',
+    );
+    expect(() => render({ def, state: stateFor(['pick_future']) })).toThrow(
+      'surveysmith: unsupported question type "future" for question "pick_future"',
     );
   });
 });

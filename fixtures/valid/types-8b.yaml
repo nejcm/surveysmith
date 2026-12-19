@@ -1,0 +1,44 @@
+schemaVersion: 1
+id: types-8b
+title: 'Phase 8b question types'
+pagination: section
+hidden:
+  - id: src
+sections:
+  - id: main
+    title: 'Feedback'
+    questions:
+      - id: recommend
+        type: nps
+        title: 'How likely are you to recommend us?'
+        required: true
+      - id: stars
+        type: rating
+        title: 'Rate your experience'
+        required: true
+      - id: priorities
+        type: ranking
+        title: 'Rank these priorities'
+        required: true
+        options:
+          - { value: speed, label: 'Speed' }
+          - { value: quality, label: 'Quality' }
+          - { value: cost, label: 'Cost' }
+  - id: extra
+    visibleIf: { q: recommend, gte: 9 }
+    title: 'More detail'
+    questions:
+      - id: optional_nps
+        type: nps
+        title: 'Optional follow-up NPS'
+      - id: five_star
+        type: rating
+        title: 'Optional seven point rating'
+        max: 7
+      - id: optional_rank
+        type: ranking
+        title: 'Rank secondary items'
+        options:
+          - { value: a, label: 'Alpha' }
+          - { value: b, label: 'Beta' }
+          - { value: c, label: 'Gamma' }

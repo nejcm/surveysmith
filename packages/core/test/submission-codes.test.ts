@@ -65,6 +65,15 @@ function scenarioDef(): SurveyDefinition {
             visibleIf: { q: 'single', eq: 'b' },
           },
           { id: 'agree', type: 'agree', title: 'Agree' },
+          {
+            id: 'rank',
+            type: 'ranking',
+            title: 'Rank',
+            options: [
+              { value: 'a', label: 'A' },
+              { value: 'b', label: 'B' },
+            ],
+          },
           { id: 'num', type: 'number', title: 'Number', step: 2 },
           { id: 'day', type: 'date', title: 'Day' },
           { id: 'req', type: 'text', title: 'Required', required: true },
@@ -170,6 +179,11 @@ const scenarios: Scenario[] = [
   { code: 'submission/step-mismatch', path: '/answers/num', submission: withAnswers({ num: 1 }) },
   { code: 'submission/invalid-date', path: '/answers/day', submission: withAnswers({ day: '2026-02-30' }) },
   {
+    code: 'submission/invalid-ranking',
+    path: '/answers/rank',
+    submission: withAnswers({ rank: ['a'] }),
+  },
+  {
     code: 'submission/unknown-hidden',
     path: '/hidden/nope',
     submission: { ...validSubmission(), hidden: { nope: 'x' } },
@@ -193,7 +207,6 @@ const deferredCodes = [
   'submission/honeypot',
   'submission/internal-error',
   'submission/invalid-json',
-  'submission/invalid-ranking',
   'submission/method-not-allowed',
   'submission/min-time',
   'submission/prefill-invalid',

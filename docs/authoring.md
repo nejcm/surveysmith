@@ -12,13 +12,16 @@
 
 ## Question types
 
-The implemented question types are `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `date` and `slider` (`nps`, `rating` and `ranking` are schema-valid only until phase 8b).
+The implemented question types are `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
 
 - `dropdown` uses `options` like `single` but has no `other` or `shuffle`.
 - `number` accepts `min`, `max` and `step`; `step` is measured from `min ?? 0`, and a finite number without `step` is any value in bounds (the rendered input uses `step="any"`).
 - `boolean` stores `true` or `false` (`false` counts as answered).
 - `date` stores a real Gregorian `YYYY-MM-DD` date (no time or time zone; leap years are checked).
 - `slider` requires `min` and `max`, optional `step` (defaults to `1` from `min`), and starts with no answer until the respondent moves it or chooses the minimum; the `No answer` control clears it so an untouched slider is never submitted as a value.
+- `nps` is an integer `0`-`10` radio group; `0` is a real answer (unanswered is distinct).
+- `rating` is an integer `1`..`max` radio group (`max` defaults to `5`); each radio is accessible-named `N of max`.
+- `ranking` stores a full permutation of all option values in ranked order. It renders an ordered list with `Move up`/`Move down` buttons per item (no drag-only interaction); boundary buttons are announced as unavailable but stay focusable, focus stays on the moved item's button, and a live region announces the new position (`Item "<label>" moved to position K of N`). An untouched ranking has no answer; any move submits the full order.
 
 ## Authoring loop
 

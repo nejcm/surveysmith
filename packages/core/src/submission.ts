@@ -16,7 +16,7 @@ import {
   validateRequiredAnswer,
   type AnswerLookupContext,
 } from './answers.js';
-import { buildTypeRegistry, builtinTypes } from './question-types.js';
+import { buildTypeRegistry } from './question-types.js';
 import { indexDefinition, type DefinitionIndex } from './references.js';
 import { resolvePath } from './path.js';
 
@@ -34,7 +34,6 @@ type KeyTarget = { kind: 'question'; question: Question } | { kind: 'other'; que
 declare const TextEncoder: { new (): { encode(input: string): Uint8Array } };
 
 const MAX_SUBMISSION_ISSUES = 100;
-const SUPPORTED_TYPES = new Set(builtinTypes.map((type) => type.type));
 const TOP_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'schemaVersion',
   'surveyId',
@@ -189,8 +188,14 @@ function normalizeQuestionAnswer(
       return;
     case 'number':
     case 'slider':
+    case 'nps':
+    case 'rating':
       if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
       setOwn(out, id, raw);
+      return;
+    case 'ranking':
+      if (!Array.isArray(raw) || raw.length === 0) return;
+      setOwn(out, id, raw.slice());
       return;
     case 'boolean':
       if (typeof raw !== 'boolean') return;
@@ -236,6 +241,7 @@ function normalizePrefilled(meta: Record<string, unknown>, index: DefinitionInde
     }
     let normalized = value;
     if (target.question.type === 'multi' && Array.isArray(value)) normalized = orderMulti(target.question, value);
+    else if (target.question.type === 'ranking' && Array.isArray(value)) normalized = value.slice();
     else if (target.question.type === 'grid' && isPlainObject(value))
       normalized = normalizeGrid(target.question, value) ?? {};
     setOwn(out, key, normalized);
@@ -412,10 +418,6 @@ function validateSubmissionChecked(
       if (truncated) break;
       const question = entry.question;
       if (!path.visible.has(question.id) || question.type === 'info') continue;
-      if (!SUPPORTED_TYPES.has(question.type) && !findCustomType(question, types)) {
-        add('submission/invalid-value', `/answers/${escapePointerSegment(question.id)}`, `Fix ${question.id}`);
-        continue;
-      }
       for (const issue of validateQuestionValue(question, answers, { root: '/answers', context })) record(issue);
       if (truncated) break;
       for (const issue of validateRequiredAnswer(question, answers, { root: '/answers', context })) record(issue);

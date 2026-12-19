@@ -6,7 +6,7 @@ import { isQuestionAnswered, validateRequiredAnswer, type AnswerLookupContext } 
 import type { Answers, HiddenValues } from '../src/types';
 
 describe('question type registry', () => {
-  test('builtinTypes contains the twelve implemented types', () => {
+  test('builtinTypes contains the fifteen implemented types', () => {
     expect(builtinTypes.map((type) => type.type).toSorted()).toEqual([
       'agree',
       'boolean',
@@ -16,7 +16,10 @@ describe('question type registry', () => {
       'info',
       'longtext',
       'multi',
+      'nps',
       'number',
+      'ranking',
+      'rating',
       'single',
       'slider',
       'text',

@@ -22,7 +22,7 @@ import {
 } from './exit.js';
 import { focusIntent, type FocusIntent } from './focus.js';
 import { readHiddenFields } from './query.js';
-import { assertRenderable, renderSurvey, type RenderInput } from './render.js';
+import { assertRenderable, renderSurvey, resolveLocalizedText, type RenderInput } from './render.js';
 import {
   childrenMatchDom,
   matchChildren,
@@ -193,6 +193,19 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+function findRankingButton(questionHost: Element, value: string, direction: string): HTMLButtonElement | null {
+  const list = questionHost.querySelector(`.${SV_CLASS.ranking}`);
+  if (list) {
+    for (const item of Array.from(list.children)) {
+      if (item.getAttribute(SV_ATTR.value) !== value) continue;
+      for (const candidate of Array.from(item.querySelectorAll('button'))) {
+        if (candidate.getAttribute(SV_ATTR.rankMove) === direction) return candidate;
+      }
+    }
+  }
+  return null;
+}
+
 export function mount(target: HTMLElement, def: SurveyDefinition, options: MountOptions): MountedSurvey {
   assertRenderable(def);
   const doc = target.ownerDocument;
@@ -223,12 +236,14 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let acting = false;
   let submitting = false;
   let submitError: string | null = null;
+  const rankingStatus: Record<string, string> = {};
   let destroyed = false;
   let activeExit: ActiveExit | null = null;
   let localErrors: Record<string, Issue[]> | null = null;
   const initialTree = renderSurvey({
     def,
     state,
+    rankingStatus,
     locale: options.locale,
     unstyled: options.unstyled,
     prefilled,
@@ -275,6 +290,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     return {
       def,
       state: viewState(),
+      rankingStatus,
       locale: options.locale,
       unstyled: options.unstyled,
       prefilled,
@@ -602,6 +618,41 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     }
   }
 
+  function moveRanking(button: HTMLButtonElement): void {
+    if (button.getAttribute('aria-disabled') === 'true') return;
+    const direction = button.getAttribute(SV_ATTR.rankMove);
+    const item = button.closest('li');
+    const host = button.closest(`[${SV_ATTR.type}]`);
+    if ((direction !== 'up' && direction !== 'down') || !item || !host) return;
+    const questionId = host.getAttribute(SV_ATTR.id);
+    const type = host.getAttribute(SV_ATTR.type);
+    if (questionId === null || type !== 'ranking') return;
+    const question = questionById.get(questionId);
+    if (!question || question.type !== 'ranking') return;
+    const value = item.getAttribute(SV_ATTR.value);
+    if (value === null) return;
+    const list = host.querySelector(`.${SV_CLASS.ranking}`);
+    if (!list) return;
+    const values: string[] = [];
+    for (const child of Array.from(list.children)) {
+      const childValue = child.getAttribute(SV_ATTR.value);
+      if (childValue !== null) values.push(childValue);
+    }
+    const index = values.indexOf(value);
+    if (index === -1) return;
+    const nextIndex = direction === 'up' ? index - 1 : index + 1;
+    if (nextIndex < 0 || nextIndex >= values.length) return;
+    const swapped = values[index]!;
+    values[index] = values[nextIndex]!;
+    values[nextIndex] = swapped;
+    const option = question.options.find((candidate) => candidate.value === value);
+    const label = option ? resolveLocalizedText(option.label, options.locale) : value;
+    rankingStatus[questionId] = `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}`;
+    applyAnswer(() => survey.setAnswer(questionId, values));
+    const moved = findRankingButton(host, value, direction);
+    if (moved) moved.focus();
+  }
+
   function onInput(event: Event): void {
     const element = event.target;
     if (!(element instanceof Element) || !root.contains(element)) return;
@@ -676,6 +727,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (type === 'agree') {
       const value = element.value === 'na' ? 'na' : Number(element.value);
       applyAnswer(() => survey.setAnswer(questionId, value));
+      return;
+    }
+    if (type === 'nps' || type === 'rating') {
+      applyAnswer(() => survey.setAnswer(questionId, Number(element.value)));
       return;
     }
     if (type === 'grid') {
@@ -754,6 +809,11 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         }
         return;
       }
+    }
+    const moveButton = element.closest(`[${SV_ATTR.rankMove}]`);
+    if (moveButton !== null) {
+      if (moveButton instanceof HTMLButtonElement) moveRanking(moveButton);
+      return;
     }
     const button = element.closest(`[${SV_ATTR.action}]`);
     if (button === null || !(button instanceof HTMLButtonElement)) return;

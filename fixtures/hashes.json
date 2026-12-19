@@ -133,5 +133,6 @@
   "fixtures/valid/schema-reference.json": "sha256:f151f9e2db60bb03ef94f96df1764345774f0585fdf714586d33277da3e56cbb",
   "fixtures/valid/text-and-scale.yaml": "sha256:628cbe891cce3ccc0737c919bb7fe736af02cce1647990120f96d2634815eee9",
   "fixtures/valid/types-8a.yaml": "sha256:7f666fe18d04e6275a7fbbe85edb18312816e2b9ab043d1f6fc48783cd3e8c0a",
+  "fixtures/valid/types-8b.yaml": "sha256:969f55d766619ea62439ecf731563bc4fcb313920b7561e2828d4a4cced11fb9",
   "fixtures/valid/underscore-id.yaml": "sha256:2173c9b43de7bd0091d319055acbe2d0b19a4a3ca66bf8df7782033d2a8e76de"
 }

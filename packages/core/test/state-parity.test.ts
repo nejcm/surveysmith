@@ -45,6 +45,9 @@ const SUPPORTED_TYPES = new Set([
   'boolean',
   'date',
   'slider',
+  'nps',
+  'rating',
+  'ranking',
 ]);
 
 function schemaOnlyFixtures(): string[] {
@@ -363,6 +366,14 @@ function runSequence(
         tamperedAnswers = { ...submission.answers, [question.id]: '2026-02-30' };
         expectedPath = `/answers/${question.id}`;
         expectedCode = 'submission/invalid-date';
+      } else if (question.type === 'nps' || question.type === 'rating') {
+        tamperedAnswers = { ...submission.answers, [question.id]: '__not_a_number__' };
+        expectedPath = `/answers/${question.id}`;
+        expectedCode = 'submission/wrong-shape';
+      } else if (question.type === 'ranking') {
+        tamperedAnswers = { ...submission.answers, [question.id]: ['__not_an_option__'] };
+        expectedPath = `/answers/${question.id}`;
+        expectedCode = 'submission/invalid-ranking';
       }
       if (!tamperedAnswers || !expectedPath || !expectedCode) continue;
       const result = validateSubmission(def, { ...submission, answers: tamperedAnswers });
@@ -416,6 +427,9 @@ test('parity: state-machine submissions are accepted and tampered submissions re
     boolean: 0,
     date: 0,
     slider: 0,
+    nps: 0,
+    rating: 0,
+    ranking: 0,
   };
   let totalBackRevisions = 0;
   let totalHiddenRetained = 0;
@@ -453,6 +467,9 @@ test('parity: state-machine submissions are accepted and tampered submissions re
   expect(optionTamperTypes.boolean).toBeGreaterThan(0);
   expect(optionTamperTypes.date).toBeGreaterThan(0);
   expect(optionTamperTypes.slider).toBeGreaterThan(0);
+  expect(optionTamperTypes.nps).toBeGreaterThan(0);
+  expect(optionTamperTypes.rating).toBeGreaterThan(0);
+  expect(optionTamperTypes.ranking).toBeGreaterThan(0);
   expect(totalBackRevisions).toBeGreaterThan(0);
   expect(totalHiddenRetained).toBeGreaterThan(0);
 });

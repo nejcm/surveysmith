@@ -9,7 +9,9 @@ const validFixtures = [
   ...readdirSync(join(root, 'fixtures/valid'))
     .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
     .map((name) => `fixtures/valid/${name}`),
-  ...['boolean', 'date', 'dropdown', 'number', 'slider'].map((name) => `fixtures/schema-only/${name}.yaml`),
+  ...['boolean', 'date', 'dropdown', 'nps', 'number', 'ranking', 'rating', 'slider'].map(
+    (name) => `fixtures/schema-only/${name}.yaml`,
+  ),
 ].toSorted();
 
 async function loadHarness(page: Page, defPath: string): Promise<void> {

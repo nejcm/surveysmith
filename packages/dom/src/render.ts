@@ -11,6 +11,9 @@ import type {
   QuestionGrid,
   QuestionMulti,
   QuestionNumber,
+  QuestionNps,
+  QuestionRanking,
+  QuestionRating,
   QuestionSingle,
   QuestionSlider,
   Section,
@@ -23,6 +26,7 @@ import type { VNode, VNodeChild, VNodeProps } from './vdom.js';
 export type RenderInput = {
   def: SurveyDefinition;
   state: State;
+  rankingStatus?: Record<string, string>;
   locale?: string;
   unstyled?: boolean;
   prefilled?: Answers;
@@ -49,6 +53,9 @@ const RENDERABLE_TYPE_NAMES = [
   'boolean',
   'date',
   'slider',
+  'nps',
+  'rating',
+  'ranking',
 ] as const;
 
 type RenderableType = (typeof RENDERABLE_TYPE_NAMES)[number];
@@ -198,6 +205,13 @@ function arrayValues(value: unknown): unknown[] | null {
   return out;
 }
 
+function sameOrderedStringArray(left: unknown, right: unknown): boolean {
+  const values = arrayValues(left);
+  const expected = arrayValues(right);
+  if (!values || !expected || values.length !== expected.length) return false;
+  return values.every((value, index) => typeof value === 'string' && value === expected[index]);
+}
+
 function sameStringArray(left: unknown, right: unknown): boolean {
   const values = arrayValues(left);
   const expected = arrayValues(right);
@@ -285,12 +299,16 @@ function prefilledKeyMatches(input: RenderInput, question: Question, key: string
     case 'longtext':
     case 'dropdown':
     case 'number':
+    case 'nps':
+    case 'rating':
     case 'boolean':
     case 'date':
     case 'slider':
       return current === prefilled;
     case 'multi':
       return sameStringArray(current, prefilled);
+    case 'ranking':
+      return sameOrderedStringArray(current, prefilled);
     case 'grid':
       return sameGridAnswer(question, current, prefilled);
     default:
@@ -719,6 +737,148 @@ function renderAgree(input: RenderInput, question: QuestionAgree): VNode {
     );
   }
   return choiceQuestion(question, chrome, SV_CLASS.agree, optionNodes);
+}
+
+function renderScaleChoice(input: RenderInput, question: QuestionNps | QuestionRating): VNode {
+  const chrome = questionChrome(input, question);
+  const selected = answerAt(input.state.answers, question.id);
+  const prefilledBase = prefilledKeyMatches(input, question, question.id);
+  const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
+  const invalid = chrome.errors.length > 0;
+  const rating = question.type === 'rating';
+  const min = rating ? 1 : 0;
+  const max = rating ? (question.max ?? 5) : 10;
+  const optionNodes: VNode[] = [];
+  for (let value = min; value <= max; value += 1) {
+    const inputId = optionInputId(input.def, question.id, value - min);
+    optionNodes.push(
+      h('label', {
+        key: `option-${value}`,
+        attrs: { class: SV_CLASS.option, [SV_ATTR.value]: String(value) },
+        children: [
+          optionControl(
+            {
+              class: SV_CLASS.optionInput,
+              type: 'radio',
+              id: inputId,
+              name: `${chrome.prefix}-${question.id}`,
+              value: String(value),
+              required: chrome.required ? '' : undefined,
+              'aria-invalid': markAttr(invalid),
+              'aria-label': rating ? `${value} of ${max}` : undefined,
+              [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledValue === value),
+              'aria-describedby': chrome.describedBy,
+            },
+            selected === value,
+          ),
+          h('span', {
+            key: 'value',
+            attrs: { class: SV_CLASS.agreeValue },
+            children: [String(value)],
+          }),
+        ],
+      }),
+    );
+  }
+  return choiceQuestion(question, chrome, SV_CLASS.scale, optionNodes);
+}
+
+function rankingOptionIndex(question: QuestionRanking, value: string): number {
+  return question.options.findIndex((option) => option.value === value);
+}
+
+function rankingMoveId(def: SurveyDefinition, questionId: string, index: number, direction: 'up' | 'down'): string {
+  return `${surveyPrefix(def)}-${questionId}-opt-${index}-${direction}`;
+}
+
+function rankingOrder(question: QuestionRanking, answers: Answers): QuestionRanking['options'] {
+  const byValue = new Map(question.options.map((option) => [option.value, option]));
+  const out: QuestionRanking['options'] = [];
+  const used = new Set<string>();
+  const raw = answerAt(answers, question.id);
+  if (Array.isArray(raw)) {
+    for (const value of raw) {
+      if (typeof value !== 'string' || used.has(value)) continue;
+      const option = byValue.get(value);
+      if (!option) continue;
+      out.push(option);
+      used.add(value);
+    }
+  }
+  for (const option of question.options) {
+    if (used.has(option.value)) continue;
+    out.push(option);
+    used.add(option.value);
+  }
+  return out;
+}
+
+function renderRanking(input: RenderInput, question: QuestionRanking): VNode {
+  const chrome = questionChrome(input, question);
+  const prefilled = chrome.prefilled;
+  const order = rankingOrder(question, input.state.answers);
+  const count = order.length;
+  const itemNodes: VNode[] = order.map((option, position) => {
+    const index = rankingOptionIndex(question, option.value);
+    const label = resolveLocalizedText(option.label, input.locale);
+    const directionButton = (direction: 'up' | 'down', unavailable: boolean): VNode =>
+      h('button', {
+        key: direction,
+        attrs: {
+          type: 'button',
+          class: `${SV_CLASS.button} ${SV_CLASS.rankingMove}`,
+          id: rankingMoveId(input.def, question.id, index, direction),
+          [SV_ATTR.rankMove]: direction,
+          'aria-label': direction === 'up' ? `Move up ${label}` : `Move down ${label}`,
+          'aria-disabled': unavailable ? 'true' : undefined,
+          'aria-describedby': chrome.describedBy,
+        },
+        children: [direction === 'up' ? 'Move up' : 'Move down'],
+      });
+    return h('li', {
+      key: `item-${option.value}`,
+      attrs: { class: SV_CLASS.rankingItem, [SV_ATTR.value]: option.value },
+      children: [
+        h('span', {
+          key: 'label',
+          attrs: { class: SV_CLASS.rankingLabel },
+          children: [label],
+        }),
+        directionButton('up', position === 0),
+        directionButton('down', position === count - 1),
+      ],
+    });
+  });
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: [
+      h('fieldset', {
+        key: 'fieldset',
+        attrs: { class: SV_CLASS.fieldset },
+        children: nonNullChildren([
+          h('legend', {
+            key: 'legend',
+            attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}` },
+            children: chrome.titleChildren,
+          }),
+          chrome.descriptionNode,
+          chrome.prefilledNode,
+          chrome.errorNode,
+          h('ol', {
+            key: 'ranking',
+            attrs: { class: SV_CLASS.ranking, [SV_ATTR.prefilled]: markAttr(prefilled) },
+            children: itemNodes,
+          }),
+          h('p', {
+            key: 'status',
+            attrs: { class: `${SV_CLASS.rankingStatus} ${SV_CLASS.visuallyHidden}`, role: 'status' },
+            children: [input.rankingStatus?.[question.id] ?? ''],
+          }),
+        ]),
+      }),
+    ],
+  });
 }
 
 function renderText(input: RenderInput, question: Extract<Question, { type: 'text' }>): VNode {
@@ -1175,6 +1335,14 @@ function primaryControlId(
     }
     case 'agree':
       return agreeInputId(def, question.id, 1);
+    case 'nps':
+      return optionInputId(def, question.id, 0);
+    case 'rating':
+      return optionInputId(def, question.id, 0);
+    case 'ranking': {
+      const first = question.options[0];
+      return first ? rankingMoveId(def, question.id, 0, 'up') : null;
+    }
     case 'text':
     case 'longtext':
     case 'dropdown':
@@ -1309,6 +1477,11 @@ function renderQuestion(input: RenderInput, question: RenderableQuestion, headin
       return renderDate(input, question);
     case 'slider':
       return renderSlider(input, question);
+    case 'nps':
+    case 'rating':
+      return renderScaleChoice(input, question);
+    case 'ranking':
+      return renderRanking(input, question);
   }
 }
 

@@ -54,6 +54,9 @@ const PREFILLABLE_TYPES: ReadonlySet<string> = new Set([
   'boolean',
   'date',
   'slider',
+  'nps',
+  'rating',
+  'ranking',
 ]);
 
 function prefillIssue(code: string, path: string, hint?: string): Issue {
@@ -173,7 +176,11 @@ function normalizeBase(question: Question, raw: unknown): unknown {
       return typeof raw === 'string' && raw !== '' ? raw : undefined;
     case 'number':
     case 'slider':
+    case 'nps':
+    case 'rating':
       return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
+    case 'ranking':
+      return Array.isArray(raw) && raw.length > 0 ? raw.slice() : undefined;
     case 'boolean':
       return typeof raw === 'boolean' ? raw : undefined;
     default:

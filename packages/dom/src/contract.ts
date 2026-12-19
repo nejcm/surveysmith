@@ -16,6 +16,7 @@ export const SV_ATTR = {
   action: 'data-sv-action',
   motionToggle: 'data-sv-motion-toggle',
   sliderNone: 'data-sv-slider-none',
+  rankMove: 'data-sv-rank-move',
 } as const;
 
 export const SV_CLASS = {
@@ -57,6 +58,12 @@ export const SV_CLASS = {
   agreeValue: 'sv-agree-value',
   slider: 'sv-slider',
   sliderValue: 'sv-slider-value',
+  scale: 'sv-scale',
+  ranking: 'sv-ranking',
+  rankingItem: 'sv-ranking-item',
+  rankingLabel: 'sv-ranking-label',
+  rankingStatus: 'sv-ranking-status',
+  rankingMove: 'sv-ranking-move',
   info: 'sv-info',
   infoTitle: 'sv-info-title',
   required: 'sv-required',

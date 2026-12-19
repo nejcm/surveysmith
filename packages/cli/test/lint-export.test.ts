@@ -84,6 +84,7 @@ describe('lint command', () => {
       'schema-reference.json': [],
       'text-and-scale.yaml': ['logic/branch-on-optional-question'],
       'types-8a.yaml': [],
+      'types-8b.yaml': [],
       'underscore-id.yaml': [],
     };
     expect(Object.keys(documented).toSorted()).toEqual(readdirSync(join(rootDir, 'fixtures/valid')).toSorted());

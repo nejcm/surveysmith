@@ -729,33 +729,48 @@ describe('validateSubmission hostile input', () => {
 });
 
 describe('validateSubmission review-round fixes', () => {
-  test('unsupported phase-8 types fail with one invalid-value issue per question', () => {
+  test('phase 8b types validate nps, rating and ranking submissions', () => {
     const def: SurveyDefinition = {
       schemaVersion: 1,
-      id: 'unsupported',
-      title: 'Unsupported',
+      id: 'types-8b',
+      title: 'Types 8b',
       sections: [
         {
           id: 's',
-          questions: [{ id: 'nps', type: 'nps', title: 'NPS', required: true }],
+          questions: [
+            { id: 'nps', type: 'nps', title: 'NPS', required: true },
+            { id: 'rating', type: 'rating', title: 'Rating', max: 7 },
+            {
+              id: 'rank',
+              type: 'ranking',
+              title: 'Rank',
+              options: [
+                { value: 'a', label: 'A' },
+                { value: 'b', label: 'B' },
+              ],
+            },
+          ],
         },
       ],
     };
-    for (const answers of [{}, { nps: 5 }]) {
-      const result = validation(def, {
+    const submit = (answers: Record<string, unknown>) =>
+      validation(def, {
         schemaVersion: 1,
-        surveyId: 'unsupported',
+        surveyId: 'types-8b',
         definitionHash: 'sha256:abc',
         answers,
         hidden: {},
         meta: { outcome: 'complete' },
       });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.truncated).toBeUndefined();
-        expect(pairs(result.issues)).toEqual([['submission/invalid-value', '/answers/nps']]);
-      }
+    const missing = submit({});
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.truncated).toBeUndefined();
+      expect(pairs(missing.issues)).toEqual([['submission/missing-required', '/answers/nps']]);
     }
+    const ok = submit({ nps: 9, rating: 7, rank: ['b', 'a'] });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) expect(ok.clean.answers).toEqual({ nps: 9, rating: 7, rank: ['b', 'a'] });
   });
 
   test('long email input is length-gated and checked in linear time', () => {
