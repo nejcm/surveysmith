@@ -1,5 +1,5 @@
 import { isAlias, isMap, isNode, isScalar, isSeq, LineCounter, parseDocument, type Pair, type ParsedNode } from 'yaml';
-import type { Diagnostic } from './types.js';
+import type { Diagnostic } from '../types.js';
 
 export const MAX_INPUT_BYTES = 1024 * 1024;
 const MAX_ALIAS_COUNT = 100;

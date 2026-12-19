@@ -2,15 +2,15 @@ import { hashDefinition, type SurveyDefinition } from '@surveysmith/core';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sameExistingFile, writeFileAtomic } from './atomic.js';
-import { runExport } from './export-command.js';
+import { runExport } from './commands/export.js';
 import { errorMessage, formatDiagnostic, jsonOutput, usageError } from './format.js';
 import { helpText } from './help.js';
-import { runLint } from './lint-command.js';
+import { runLint } from './commands/lint.js';
 import { stableJson } from './normalize.js';
-import { runPrompt } from './prompt-command.js';
+import { runPrompt } from './commands/prompt.js';
 import { readSourceFile } from './source-file.js';
 import type { RunOptions, RunResult } from './types.js';
-import { validateSourceSafe, type ValidationOutcome } from './validate-file.js';
+import { validateSourceSafe, type ValidationOutcome } from './validate/validate-file.js';
 
 export type { RunOptions, RunResult } from './types.js';
 

@@ -1,8 +1,8 @@
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA_KEYWORD_CODES } from './codes.js';
-import { MAX_CONDITION_DEPTH, type Issue } from './types.js';
+import { SCHEMA_KEYWORD_CODES } from '../codes.js';
+import { MAX_CONDITION_DEPTH, type Issue } from '../types.js';
 
 type SchemaObject = Record<string, unknown>;
 type SchemaDefinitions = Record<string, unknown>;
@@ -30,7 +30,7 @@ type ValidatorSet = {
 let cachedValidators: ValidatorSet | null = null;
 
 function schemaPathCandidates(): URL[] {
-  return [new URL('./schema/v1.json', import.meta.url), new URL('../../../schema/v1.json', import.meta.url)];
+  return [new URL('./schema/v1.json', import.meta.url), new URL('../../../../schema/v1.json', import.meta.url)];
 }
 
 function loadSchemaJson(): RootSchema {

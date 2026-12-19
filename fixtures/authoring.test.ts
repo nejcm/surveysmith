@@ -66,11 +66,11 @@ test('validation, structural and lint source literals match the documented table
     'packages/core/src/references.ts',
     'packages/core/src/operators.ts',
     'packages/cli/src/codes.ts',
-    'packages/cli/src/lint-file.ts',
-    'packages/cli/src/structure.ts',
-    'packages/cli/src/loader.ts',
+    'packages/cli/src/validate/lint-file.ts',
+    'packages/cli/src/validate/structure.ts',
+    'packages/cli/src/validate/loader.ts',
     'packages/cli/src/source-file.ts',
-    'packages/cli/src/validate-file.ts',
+    'packages/cli/src/validate/validate-file.ts',
   ];
   const found = new Set<string>();
   for (const relative of sources) {

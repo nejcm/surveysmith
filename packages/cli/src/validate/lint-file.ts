@@ -1,7 +1,7 @@
 import type { Question, SurveyDefinition } from '@surveysmith/core';
-import { LINT_CODE } from './codes.js';
+import { LINT_CODE } from '../codes.js';
 import type { BooleanLikeScalar, SourcePosition } from './loader.js';
-import type { Diagnostic, Issue } from './types.js';
+import type { Diagnostic, Issue } from '../types.js';
 import { sortDiagnostics, validateSourceSafe, type ValidationOutcome } from './validate-file.js';
 
 const GRID_COLUMN_WARNING_THRESHOLD = 5;

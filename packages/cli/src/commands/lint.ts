@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
-import { formatDiagnostic, jsonOutput, usageError } from './format.js';
-import { helpText } from './help.js';
-import { lintSource } from './lint-file.js';
-import { readSourceFile } from './source-file.js';
-import type { Diagnostic, RunResult } from './types.js';
-import type { ValidationOutcome } from './validate-file.js';
+import { formatDiagnostic, jsonOutput, usageError } from '../format.js';
+import { helpText } from '../help.js';
+import { lintSource } from '../validate/lint-file.js';
+import { readSourceFile } from '../source-file.js';
+import type { Diagnostic, RunResult } from '../types.js';
+import type { ValidationOutcome } from '../validate/validate-file.js';
 
 type LintArgs = {
   file: string;

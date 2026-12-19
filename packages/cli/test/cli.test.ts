@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { lstatSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_INPUT_BYTES } from '../src/loader';
+import { MAX_INPUT_BYTES } from '../src/validate/loader';
 import { runCli } from '../src/run';
 
 const rootDir = join(import.meta.dir, '../../..');
