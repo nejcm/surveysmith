@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { runCli } from './run';
+import { runCli } from './run.js';
 
 export const binName = 'surveysmith';
 

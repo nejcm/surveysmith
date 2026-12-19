@@ -1,6 +1,6 @@
-import type { Condition, ConditionLeaf, Option, SurveyDefinition } from './types.generated';
-import type { Issue } from './types';
-import { indexDefinition, resolveReference, type Target } from './references';
+import type { Condition, ConditionLeaf, Option, SurveyDefinition } from './types.generated.js';
+import type { Issue } from './types.js';
+import { indexDefinition, resolveReference, type Target } from './references.js';
 import {
   conditionDepthExceeds,
   getOperator,
@@ -10,7 +10,7 @@ import {
   LIST_OPERATORS,
   literalIssueCode,
   literalValueSet,
-} from './operators';
+} from './operators.js';
 
 const CODE = {
   idDuplicate: 'id/duplicate',

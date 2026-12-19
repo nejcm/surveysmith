@@ -1,11 +1,17 @@
 {
   "name": "@surveysmith/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nejcm/surveysmith.git",
+    "directory": "packages/react"
+  },
   "files": [
     "dist"
   ],
   "type": "module",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -16,10 +22,11 @@
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "@surveysmith/core": "workspace:*"
+  "devDependencies": {
+    "@surveysmith/core": "^0.1.0"
   },
   "peerDependencies": {
+    "@surveysmith/core": "^0.1.0",
     "react": "^19.0.0"
   }
 }

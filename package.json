@@ -9,7 +9,7 @@
   ],
   "type": "module",
   "scripts": {
-    "build": "bun run scripts/build.ts && tsc -b",
+    "build": "bun run scripts/build.ts && tsc -b --force",
     "check": "bun run gen:check && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run size && bun run deps:check",
     "deps:check": "bun scripts/check-deps.ts",
     "e2e": "bun run build && bunx playwright test && bunx playwright test --config e2e/playwright.example.config.ts",
@@ -19,11 +19,15 @@
     "gen:types": "bun scripts/gen-types.ts",
     "gen:check": "bun scripts/gen-types.ts --check",
     "lint": "oxlint -c oxlint.json . && oxlint -c oxlint.react.json packages/react",
+    "pack:check": "bun run build && bun scripts/pack-check.ts",
+    "pack:smoke": "bun run build && bun scripts/pack-smoke.ts",
+    "release:check": "bun scripts/release-check.ts",
     "size": "bun scripts/size.ts",
     "test": "bun test",
     "typecheck": "tsc -b && tsc --noEmit -p tsconfig.scripts.json && tsc --noEmit -p tsconfig.e2e.json && tsc --noEmit -p examples/sample-survey/tsconfig.json"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
     "@types/bun": "^1.4.5",
@@ -32,6 +36,7 @@
     "json-schema-to-typescript": "^16.0.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
+    "publint": "^0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2"

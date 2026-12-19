@@ -1,4 +1,4 @@
-import type { Diagnostic, RunResult } from './types';
+import type { Diagnostic, RunResult } from './types.js';
 
 export function sanitizeText(value: string): string {
   let sanitized = '';

@@ -11,7 +11,7 @@
 
 ## Constraints
 
-- Keep runtime dependencies small. `core`, `dom` and `server` must keep an empty `dependencies` field; `react` has one peer dependency (`react`) and `cli` may depend on `yaml` and a JSON Schema validator.
+- Keep runtime dependencies small. `core`, `dom`, `server` and `react` must keep an empty `dependencies` field; `dom`, `server` and `react` declare `@surveysmith/core` as a peer dependency, `react` also peers on `react`, and `cli` may depend on `@surveysmith/core`, `yaml` and a JSON Schema validator.
 - Never commit secrets, local environment files (`.dev.vars`, `.env`), generated credentials, or real user data. Never read or print `.env` or `.dev.vars`.
 - Never bypass checks (`--no-verify`, skip flags); fix the cause.
 - Always ask before anything irreversible or outward-facing: publish, release, force-push, deleting data.
@@ -28,6 +28,9 @@
 | Format                | `bun run format`                |
 | Format check          | `bun run format:check`          |
 | Lint                  | `bun run lint`                  |
+| Pack check            | `bun run pack:check`            |
+| Pack smoke            | `bun run pack:smoke`            |
+| Release check         | `bun run release:check`         |
 | Generate types        | `bun run gen:types`             |
 | Generated types check | `bun run gen:check`             |
 | Typecheck             | `bun run typecheck`             |

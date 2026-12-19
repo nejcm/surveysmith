@@ -1,7 +1,12 @@
 {
   "name": "@surveysmith/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nejcm/surveysmith.git",
+    "directory": "packages/cli"
+  },
   "bin": {
     "surveysmith": "./dist/cli.js"
   },
@@ -9,6 +14,7 @@
     "dist"
   ],
   "type": "module",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -20,7 +26,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@surveysmith/core": "workspace:*",
+    "@surveysmith/core": "^0.1.0",
     "ajv": "^8.20.0",
     "yaml": "^2.9.1"
   },

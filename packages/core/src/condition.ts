@@ -1,14 +1,14 @@
-import type { Condition, ConditionLeaf, SurveyDefinition } from './types.generated';
-import type { Answers, HiddenValues, QuestionType } from './types';
+import type { Condition, ConditionLeaf, SurveyDefinition } from './types.generated.js';
+import type { Answers, HiddenValues, QuestionType } from './types.js';
 import {
   conditionDepthExceeds,
   getOperator,
   isOperatorCompatible,
   ORDERING_OPERATORS,
   type Operator,
-} from './operators';
-import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references';
-import { gridRowAnswerState, otherTextValue, ownProp, questionAnswerState } from './answers';
+} from './operators.js';
+import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references.js';
+import { gridRowAnswerState, otherTextValue, ownProp, questionAnswerState } from './answers.js';
 
 export type EvaluationContext = {
   def: SurveyDefinition;

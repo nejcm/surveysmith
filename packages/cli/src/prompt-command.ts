@@ -1,11 +1,11 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 import { buildRespondentPrompt, normalizePromptUrl } from '@surveysmith/core/agent';
 import { resolve } from 'node:path';
-import { errorMessage, formatDiagnostic, sanitizeText, usageError } from './format';
-import { helpText } from './help';
-import { readSourceFile } from './source-file';
-import type { Diagnostic, RunResult } from './types';
-import { validateSourceSafe } from './validate-file';
+import { errorMessage, formatDiagnostic, sanitizeText, usageError } from './format.js';
+import { helpText } from './help.js';
+import { readSourceFile } from './source-file.js';
+import type { Diagnostic, RunResult } from './types.js';
+import { validateSourceSafe } from './validate-file.js';
 
 type PromptArgs = {
   file: string;

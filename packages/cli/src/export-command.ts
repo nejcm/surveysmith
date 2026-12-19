@@ -1,7 +1,7 @@
 import { hashDefinition, type SurveyDefinition } from '@surveysmith/core';
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createAtomicWriter, sameExistingFile, type AtomicWriter } from './atomic';
+import { createAtomicWriter, sameExistingFile, type AtomicWriter } from './atomic.js';
 import {
   buildColumns,
   definitionIds,
@@ -14,12 +14,12 @@ import {
   type DefinitionIds,
   type ExportColumn,
   type ExportRecord,
-} from './export-file';
-import { errorMessage, formatDiagnostic, sanitizeText, usageError } from './format';
-import { helpText } from './help';
-import { readSourceFile } from './source-file';
-import type { RunResult } from './types';
-import { validateSourceSafe } from './validate-file';
+} from './export-file.js';
+import { errorMessage, formatDiagnostic, sanitizeText, usageError } from './format.js';
+import { helpText } from './help.js';
+import { readSourceFile } from './source-file.js';
+import type { RunResult } from './types.js';
+import { validateSourceSafe } from './validate-file.js';
 
 type ExportArgs = {
   definition: string;

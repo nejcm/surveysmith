@@ -1,4 +1,4 @@
-import type { SurveyDefinition } from './types.generated';
+import type { SurveyDefinition } from './types.generated.js';
 
 function compareKeys(left: string, right: string): number {
   if (left < right) return -1;

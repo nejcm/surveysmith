@@ -1,8 +1,8 @@
-export { mount } from './mount';
-export type { ExitHandler, MountOptions, MountedSurvey } from './mount';
-export { DEFAULT_EXIT_TIMEOUT_MS } from './exit';
-export type { ExitContext, ExitDirection, ExitOutcome } from './exit';
-export { SV_ATTR, SV_CLASS } from './contract';
+export { mount } from './mount.js';
+export type { ExitHandler, MountOptions, MountedSurvey } from './mount.js';
+export { DEFAULT_EXIT_TIMEOUT_MS } from './exit.js';
+export type { ExitContext, ExitDirection, ExitOutcome } from './exit.js';
+export { SV_ATTR, SV_CLASS } from './contract.js';
 export {
   RENDERABLE_TYPES,
   assertRenderable,
@@ -10,9 +10,9 @@ export {
   renderSurvey,
   errorMessage,
   progressText,
-} from './render';
-export type { RenderInput } from './render';
-export { focusIntent } from './focus';
-export type { FocusIntent } from './focus';
-export { readHiddenFields, sanitizeHidden } from './query';
-export type { VNode, VNodeChild, VNodeProps } from './vdom';
+} from './render.js';
+export type { RenderInput } from './render.js';
+export { focusIntent } from './focus.js';
+export type { FocusIntent } from './focus.js';
+export { readHiddenFields, sanitizeHidden } from './query.js';
+export type { VNode, VNodeChild, VNodeProps } from './vdom.js';

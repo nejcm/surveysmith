@@ -1,7 +1,7 @@
 export const packageName = '@surveysmith/server';
 
-export { DEFAULT_MAX_BODY_BYTES, createSubmitHandler } from './handler';
-export type { SubmitContext, SubmitHandler, SubmitHandlerOptions, SubmitResult } from './handler';
+export { DEFAULT_MAX_BODY_BYTES, createSubmitHandler } from './handler.js';
+export type { SubmitContext, SubmitHandler, SubmitHandlerOptions, SubmitResult } from './handler.js';
 export {
   DEFAULT_HONEYPOT_FIELD,
   DEFAULT_MIN_TIME_SECONDS,
@@ -15,7 +15,7 @@ export {
   minTime,
   rateLimit,
   turnstile,
-} from './guards';
+} from './guards.js';
 export type {
   Guard,
   GuardApproval,
@@ -28,8 +28,8 @@ export type {
   RateLimitOptions,
   TurnstileFetch,
   TurnstileOptions,
-} from './guards';
-export { createMemoryRateLimiter } from './limiter';
-export type { MemoryRateLimiter, MemoryRateLimiterOptions, RateLimiter, RateLimitResult } from './limiter';
-export { START_TOKEN_MAX_AGE_SECONDS, issueStartToken } from './token';
-export type { GuardHeaders } from './guards';
+} from './guards.js';
+export { createMemoryRateLimiter } from './limiter.js';
+export type { MemoryRateLimiter, MemoryRateLimiterOptions, RateLimiter, RateLimitResult } from './limiter.js';
+export { START_TOKEN_MAX_AGE_SECONDS, issueStartToken } from './token.js';
+export type { GuardHeaders } from './guards.js';

@@ -7,9 +7,9 @@ import type {
   QuestionSingle,
   QuestionText,
   SurveyDefinition,
-} from './types.generated';
-import type { Answers, HiddenValues, Issue, QuestionType } from './types';
-import { BUILTIN_TYPE_NAMES } from './types';
+} from './types.generated.js';
+import type { Answers, HiddenValues, Issue, QuestionType } from './types.js';
+import { BUILTIN_TYPE_NAMES } from './types.js';
 
 export type AnswerLookupContext = {
   def: SurveyDefinition;

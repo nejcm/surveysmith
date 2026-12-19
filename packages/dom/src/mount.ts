@@ -10,7 +10,7 @@ import type {
 } from '@surveysmith/core';
 import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
 import { parsePrefill } from '@surveysmith/core/agent';
-import { SV_ATTR, SV_CLASS } from './contract';
+import { SV_ATTR, SV_CLASS } from './contract.js';
 import {
   beginTransition,
   createMotionController,
@@ -18,10 +18,10 @@ import {
   type ExitContext,
   type RevealMode,
   type TransitionHandle,
-} from './exit';
-import { focusIntent, type FocusIntent } from './focus';
-import { readHiddenFields } from './query';
-import { assertRenderable, renderSurvey, type RenderInput } from './render';
+} from './exit.js';
+import { focusIntent, type FocusIntent } from './focus.js';
+import { readHiddenFields } from './query.js';
+import { assertRenderable, renderSurvey, type RenderInput } from './render.js';
 import {
   childrenMatchDom,
   matchChildren,
@@ -29,7 +29,7 @@ import {
   type VNode,
   type VNodeChild,
   type VNodeProps,
-} from './vdom';
+} from './vdom.js';
 
 export type ExitHandler = (el: HTMLElement, context: ExitContext) => Promise<void>;
 

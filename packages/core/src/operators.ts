@@ -6,8 +6,8 @@ import type {
   QuestionNumber,
   QuestionRating,
   QuestionSlider,
-} from './types.generated';
-import type { Target } from './references';
+} from './types.generated.js';
+import type { Target } from './references.js';
 
 export type Operator = 'eq' | 'ne' | 'in' | 'notIn' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'answered';
 

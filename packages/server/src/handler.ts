@@ -1,7 +1,7 @@
 import { hashDefinition, validateSubmission } from '@surveysmith/core';
 import type { Issue, QuestionType, Submission, SurveyDefinition } from '@surveysmith/core';
-import type { Guard, GuardHeaders, GuardRejection } from './guards';
-import { issue } from './issues';
+import type { Guard, GuardHeaders, GuardRejection } from './guards.js';
+import { issue } from './issues.js';
 
 export const DEFAULT_MAX_BODY_BYTES = 256 * 1024;
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });

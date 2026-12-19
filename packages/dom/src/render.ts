@@ -12,8 +12,8 @@ import type {
   State,
   SurveyDefinition,
 } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from './contract';
-import type { VNode, VNodeChild, VNodeProps } from './vdom';
+import { SV_ATTR, SV_CLASS } from './contract.js';
+import type { VNode, VNodeChild, VNodeProps } from './vdom.js';
 
 export type RenderInput = {
   def: SurveyDefinition;

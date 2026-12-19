@@ -1,11 +1,17 @@
 {
   "name": "@surveysmith/dom",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nejcm/surveysmith.git",
+    "directory": "packages/dom"
+  },
   "files": [
     "dist"
   ],
   "type": "module",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -18,9 +24,9 @@
     "access": "public"
   },
   "devDependencies": {
-    "@surveysmith/core": "workspace:*"
+    "@surveysmith/core": "^0.1.0"
   },
   "peerDependencies": {
-    "@surveysmith/core": "0.0.0"
+    "@surveysmith/core": "^0.1.0"
   }
 }

@@ -1,5 +1,5 @@
-import type { Condition, LocalizedText, Question, Section, SurveyDefinition } from './types.generated';
-import type { Answers, Issue } from './types';
+import type { Condition, LocalizedText, Question, Section, SurveyDefinition } from './types.generated.js';
+import type { Answers, Issue } from './types.js';
 import {
   answerIssue,
   codePointLength,
@@ -9,10 +9,10 @@ import {
   ownProp,
   setOwn,
   validateQuestionValue,
-} from './answers';
-import { canonicalJson } from './hash';
-import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references';
-import { resolvePath } from './path';
+} from './answers.js';
+import { canonicalJson } from './hash.js';
+import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references.js';
+import { resolvePath } from './path.js';
 
 export const PREFILL_WARNING_LENGTH = 2000;
 export const PREFILL_ISSUE_LIMIT = 100;

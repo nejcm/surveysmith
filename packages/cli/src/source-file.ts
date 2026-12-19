@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
-import { errorMessage } from './format';
-import { MAX_INPUT_BYTES, sizeLimitDiagnostic } from './loader';
-import type { Diagnostic } from './types';
+import { errorMessage } from './format.js';
+import { MAX_INPUT_BYTES, sizeLimitDiagnostic } from './loader.js';
+import type { Diagnostic } from './types.js';
 
 export type ReadSourceResult =
   | { ok: true; source: string }

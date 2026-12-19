@@ -1,0 +1,144 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { packAll, runCommand, type PackedTarball } from './pack';
+import { lockstepVersion } from './release-check';
+
+const root = join(import.meta.dir, '..');
+const surveyPath = join(root, 'examples', 'sample-survey', 'survey.yaml');
+
+function smokeSource(runtime: 'bun' | 'node', version: string): string {
+  return `import * as core from '@surveysmith/core';
+import * as validate from '@surveysmith/core/validate';
+import * as agent from '@surveysmith/core/agent';
+import * as dom from '@surveysmith/dom';
+import * as server from '@surveysmith/server';
+import * as react from '@surveysmith/react';
+
+const exportsToCheck = [
+  ['core.createSurvey', core.createSurvey],
+  ['core.validateSubmission', core.validateSubmission],
+  ['core.hashDefinition', core.hashDefinition],
+  ['core/validate.validateDefinition', validate.validateDefinition],
+  ['core/agent.buildPrefillUrl', agent.buildPrefillUrl],
+  ['core/agent.parsePrefill', agent.parsePrefill],
+  ['dom.mount', dom.mount],
+  ['server.createSubmitHandler', server.createSubmitHandler],
+  ['react.useSurvey', react.useSurvey],
+];
+
+for (const [name, value] of exportsToCheck) {
+  if (typeof value !== 'function') throw new Error(\`\${name} is not a function\`);
+}
+
+console.log(
+  JSON.stringify({
+    runtime: '${runtime}',
+    expectedVersion: '${version}',
+    entries: exportsToCheck.length,
+  }),
+);
+`;
+}
+
+function scratchManifest(name: string, tarballs: PackedTarball[]): string {
+  const dependencies: Record<string, string> = {
+    react: '^19.0.0',
+  };
+  for (const tarball of tarballs) {
+    dependencies[tarball.name] = `file:${tarball.tarballPath}`;
+  }
+  const core = tarballs.find((tarball) => tarball.package === 'core');
+  return `${JSON.stringify(
+    {
+      name,
+      private: true,
+      type: 'module',
+      dependencies,
+      // Bun resolves cli's @surveysmith/core range from the registry without this local override.
+      overrides: core ? { '@surveysmith/core': `file:${core.tarballPath}` } : {},
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+async function checkInstalledCli(
+  runtime: 'bun' | 'node',
+  projectDir: string,
+  binPath: string,
+  version: string,
+): Promise<void> {
+  const versionCommand = runtime === 'bun' ? ['bun', binPath, '--version'] : [binPath, '--version'];
+  const versionResult = await runCommand(versionCommand, { cwd: projectDir });
+  if (versionResult.stdout.trim() !== `surveysmith ${version}`) {
+    throw new Error(`${runtime} cli --version returned ${JSON.stringify(versionResult.stdout)}`);
+  }
+  const validateCommand =
+    runtime === 'bun'
+      ? ['bun', binPath, 'validate', surveyPath, '--json']
+      : [binPath, 'validate', surveyPath, '--json'];
+  const validateResult = await runCommand(validateCommand, { cwd: projectDir });
+  const payload = JSON.parse(validateResult.stdout) as { ok?: boolean; issues?: unknown[] };
+  if (payload.ok !== true || !Array.isArray(payload.issues) || payload.issues.length !== 0) {
+    throw new Error(`${runtime} surveysmith validate failed: ${validateResult.stdout}`);
+  }
+}
+
+async function smokeBun(temp: string, tarballs: PackedTarball[], version: string, offline: boolean): Promise<void> {
+  const projectDir = join(temp, 'bun');
+  await mkdir(projectDir, { recursive: true });
+  await writeFile(join(projectDir, 'package.json'), scratchManifest('surveysmith-pack-smoke-bun', tarballs));
+  const installArgs = ['bun', 'install'];
+  if (offline) installArgs.push('--offline');
+  await runCommand(installArgs, { cwd: projectDir });
+
+  await writeFile(join(projectDir, 'smoke.ts'), smokeSource('bun', version));
+  const smokeResult = await runCommand(['bun', 'smoke.ts'], { cwd: projectDir });
+  console.log(`ok: bun imports ${(JSON.parse(smokeResult.stdout.trim()) as { entries: number }).entries} entries`);
+
+  const binPath = join(projectDir, 'node_modules', '.bin', 'surveysmith');
+  await checkInstalledCli('bun', projectDir, binPath, version);
+  console.log('ok: bun installed surveysmith bin validated examples/sample-survey/survey.yaml');
+}
+
+async function smokeNode(temp: string, tarballs: PackedTarball[], version: string, offline: boolean): Promise<void> {
+  const projectDir = join(temp, 'node');
+  await mkdir(projectDir, { recursive: true });
+  await writeFile(join(projectDir, 'package.json'), scratchManifest('surveysmith-pack-smoke-node', tarballs));
+  const installArgs = ['npm', 'install', '--no-audit', '--no-fund', '--loglevel=error'];
+  if (offline) installArgs.push('--offline');
+  await runCommand(installArgs, { cwd: projectDir });
+
+  await writeFile(join(projectDir, 'smoke.mjs'), smokeSource('node', version));
+  const smokeResult = await runCommand(['node', 'smoke.mjs'], { cwd: projectDir });
+  console.log(`ok: node imports ${(JSON.parse(smokeResult.stdout.trim()) as { entries: number }).entries} entries`);
+
+  const binPath = join(projectDir, 'node_modules', '.bin', 'surveysmith');
+  await checkInstalledCli('node', projectDir, binPath, version);
+  console.log('ok: node installed surveysmith bin validated examples/sample-survey/survey.yaml');
+}
+
+async function main(): Promise<void> {
+  const offline = process.argv.includes('--offline');
+  const temp = await mkdtemp(join(tmpdir(), 'surveysmith-pack-smoke-'));
+  try {
+    const version = await lockstepVersion(root);
+    const tarballs = await packAll(root, join(temp, 'tarballs'));
+    console.log(`ok: packed ${tarballs.length} tarballs at ${version}`);
+    await smokeBun(temp, tarballs, version, offline);
+    await smokeNode(temp, tarballs, version, offline);
+    console.log(`ok: packed tarballs install and import under Bun and Node${offline ? ' (offline)' : ''}`);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.main) {
+  try {
+    await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}

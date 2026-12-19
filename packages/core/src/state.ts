@@ -1,4 +1,4 @@
-import type { Question, SurveyDefinition } from './types.generated';
+import type { Question, SurveyDefinition } from './types.generated.js';
 import type {
   AnswerCommittedEvent,
   Answers,
@@ -13,7 +13,7 @@ import type {
   SurveyOptions,
   SurveyStatus,
   ToSubmissionOptions,
-} from './types';
+} from './types.js';
 import {
   declaredHidden,
   defaultIsEmpty,
@@ -27,11 +27,11 @@ import {
   validateQuestionValue,
   validateRequiredAnswer,
   type AnswerLookupContext,
-} from './answers';
-import { buildTypeRegistry } from './question-types';
-import { cutPages, resolvePath } from './path';
-import { indexDefinition, type DefinitionIndex } from './references';
-import { buildVisibleAnswers } from './submission';
+} from './answers.js';
+import { buildTypeRegistry } from './question-types.js';
+import { cutPages, resolvePath } from './path.js';
+import { indexDefinition, type DefinitionIndex } from './references.js';
+import { buildVisibleAnswers } from './submission.js';
 
 function cloneAnswer(value: unknown, seen = new WeakMap<object, unknown>()): unknown {
   if (value === null || typeof value !== 'object') return value;

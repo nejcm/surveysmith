@@ -1,7 +1,7 @@
-import type { SurveyDefinition } from './types.generated';
-import type { Answers, HiddenValues, Page, QuestionType, ResolvedPath } from './types';
-import { evaluate, type EvaluationContext } from './condition';
-import { indexDefinition } from './references';
+import type { SurveyDefinition } from './types.generated.js';
+import type { Answers, HiddenValues, Page, QuestionType, ResolvedPath } from './types.js';
+import { evaluate, type EvaluationContext } from './condition.js';
+import { indexDefinition } from './references.js';
 
 export function resolvePath(
   def: SurveyDefinition,

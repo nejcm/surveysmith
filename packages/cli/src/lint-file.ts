@@ -1,8 +1,8 @@
 import type { Question, SurveyDefinition } from '@surveysmith/core';
-import { LINT_CODE } from './codes';
-import type { BooleanLikeScalar, SourcePosition } from './loader';
-import type { Diagnostic, Issue } from './types';
-import { sortDiagnostics, validateSourceSafe, type ValidationOutcome } from './validate-file';
+import { LINT_CODE } from './codes.js';
+import type { BooleanLikeScalar, SourcePosition } from './loader.js';
+import type { Diagnostic, Issue } from './types.js';
+import { sortDiagnostics, validateSourceSafe, type ValidationOutcome } from './validate-file.js';
 
 const GRID_COLUMN_WARNING_THRESHOLD = 5;
 const LONG_CHOICE_WARNING_THRESHOLD = 12;

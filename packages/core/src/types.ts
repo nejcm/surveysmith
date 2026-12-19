@@ -1,4 +1,4 @@
-import type { Question, SurveyDefinition } from './types.generated';
+import type { Question, SurveyDefinition } from './types.generated.js';
 
 export type Answers = Record<string, unknown>;
 export type HiddenValues = Record<string, string>;

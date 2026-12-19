@@ -1,7 +1,7 @@
 import type { Issue, Submission } from '@surveysmith/core';
-import { issue } from './issues';
-import type { RateLimiter } from './limiter';
-import { verifyStartToken } from './token';
+import { issue } from './issues.js';
+import type { RateLimiter } from './limiter.js';
+import { verifyStartToken } from './token.js';
 
 export type GuardApproval = { ok: true };
 export type GuardHeaders = Headers | Record<string, string> | [string, string][];

@@ -1,8 +1,8 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 import { validateDefinition } from '@surveysmith/core/validate';
-import { loadSource, type BooleanLikeScalar, type SourceMap } from './loader';
-import { validateStructure } from './structure';
-import type { Diagnostic, Issue } from './types';
+import { loadSource, type BooleanLikeScalar, type SourceMap } from './loader.js';
+import { validateStructure } from './structure.js';
+import type { Diagnostic, Issue } from './types.js';
 
 export type ValidationOutcome = {
   ok: boolean;

@@ -1,5 +1,5 @@
-import type { Question, QuestionGrid, QuestionMulti, SurveyDefinition } from './types.generated';
-import type { Answers, HiddenValues, Issue, QuestionType, Submission, SubmissionMeta } from './types';
+import type { Question, QuestionGrid, QuestionMulti, SurveyDefinition } from './types.generated.js';
+import type { Answers, HiddenValues, Issue, QuestionType, Submission, SubmissionMeta } from './types.js';
 import {
   answerIssue,
   codePointLength,
@@ -15,10 +15,10 @@ import {
   validateQuestionValue,
   validateRequiredAnswer,
   type AnswerLookupContext,
-} from './answers';
-import { buildTypeRegistry, builtinTypes } from './question-types';
-import { indexDefinition, type DefinitionIndex } from './references';
-import { resolvePath } from './path';
+} from './answers.js';
+import { buildTypeRegistry, builtinTypes } from './question-types.js';
+import { indexDefinition, type DefinitionIndex } from './references.js';
+import { resolvePath } from './path.js';
 
 export type ValidateSubmissionOptions = {
   maxClientBytes?: number;

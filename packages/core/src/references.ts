@@ -1,4 +1,4 @@
-import type { HiddenField, Question, QuestionGrid, Section, SurveyDefinition } from './types.generated';
+import type { HiddenField, Question, QuestionGrid, Section, SurveyDefinition } from './types.generated.js';
 
 export type QuestionEntry = {
   question: Question;

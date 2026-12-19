@@ -1,8 +1,8 @@
-import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
+import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SCHEMA_KEYWORD_CODES } from './codes';
-import { MAX_CONDITION_DEPTH, type Issue } from './types';
+import { SCHEMA_KEYWORD_CODES } from './codes.js';
+import { MAX_CONDITION_DEPTH, type Issue } from './types.js';
 
 type SchemaObject = Record<string, unknown>;
 type SchemaDefinitions = Record<string, unknown>;
