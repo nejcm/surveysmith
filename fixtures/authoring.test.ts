@@ -59,6 +59,10 @@ test('validation, structural and lint source literals match the documented table
   const documented = documentedCodes();
   const sources = [
     'packages/core/src/validate.ts',
+    'packages/core/src/validate/codes.ts',
+    'packages/core/src/validate/entities.ts',
+    'packages/core/src/validate/conditions.ts',
+    'packages/core/src/validate/reachability.ts',
     'packages/core/src/references.ts',
     'packages/core/src/operators.ts',
     'packages/cli/src/codes.ts',
