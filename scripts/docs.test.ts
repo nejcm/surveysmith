@@ -115,6 +115,7 @@ test('repository markdown links resolve to files and headings', () => {
   const sources = [
     'AGENTS.md',
     'README.md',
+    'llms.txt',
     'examples/sample-survey/README.md',
     ...new Bun.Glob('docs/*.md').scanSync('.'),
     ...new Bun.Glob('.claude/skills/**/*.md').scanSync('.'),
@@ -155,7 +156,7 @@ test('documentation examples compile and run against the built packages', async 
 
     const used = new Set<string>();
     const markdown = [...new Bun.Glob('{docs,site}/**/*.md').scanSync('.')].toSorted();
-    for (const path of ['README.md', 'llms.txt', ...markdown]) {
+    for (const path of ['README.md', 'llms.txt', '.claude/skills/survey-setup/SKILL.md', ...markdown]) {
       const examples = blocks(path);
       for (const [i, { code, language }] of examples.entries()) {
         const key = path + '-' + (i + 1);
@@ -177,7 +178,7 @@ test('documentation examples compile and run against the built packages', async 
                 ? 'interface D1Database { prepare(sql:string): {bind(...fields: unknown[]): {run(): Promise<unknown>}} }'
                 : '';
             const source = file(
-              key.replaceAll('/', '-') + '.' + language,
+              key.replaceAll('/', '-').replace(/^\./, '') + '.' + language,
               [worker, code, exercise ? harness : '', exercise].join('\n'),
             );
             if (key === 'README.md-1') {
