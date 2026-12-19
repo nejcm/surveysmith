@@ -1,5 +1,5 @@
 {
-  "examples/sample-survey/survey.yaml": "sha256:d5be351e076eaf119d763040d4832bbdf6f41f91685b64a3805a8598a2fe23b0",
+  "examples/sample-survey/survey.yaml": "sha256:cdf1b5d77fa54bc2341bc3a88117e165a897bb4bb70c043479351f096105c505",
   "fixtures/invalid/logic/id-duplicate-value.yaml": "sha256:07b06eb70b214d03d317da1d0366fc7998085b0daeefe42a2cf321db30b9fefe",
   "fixtures/invalid/logic/id-duplicate.yaml": "sha256:52aec2fe29cf8ad88ea1413308b53031d2d8750b837834622af47ab6107bb1cd",
   "fixtures/invalid/logic/id-other-value-reserved.yaml": "sha256:2b696f002e54ea9502c87341fd1fa461a5b726157a88f41b1f732d98012fdf39",
@@ -127,6 +127,7 @@
   "fixtures/valid/basic.json": "sha256:d58eb523bafa8729bfa3c078a9b8fe9fb9ecbf431939506213051a9bc90bbe68",
   "fixtures/valid/choice-questions.yaml": "sha256:aa7077c5bc996aa513235c68409cb6809c1221919106f52b96b9431365b71912",
   "fixtures/valid/condition-depth.yaml": "sha256:45ca769b4d0121317d626b20a0a5c32fd7604f8a985b23af0c2e42828816de86",
+  "fixtures/valid/developer-tooling.yaml": "sha256:d5be351e076eaf119d763040d4832bbdf6f41f91685b64a3805a8598a2fe23b0",
   "fixtures/valid/hidden-and-pagination.yaml": "sha256:80f282218d67ee42662a9e6fe05308e26b1a080e80411fc44fb663b1b1efc712",
   "fixtures/valid/info-and-endings.yaml": "sha256:64d364cfefe11fe244c309edb10e84fd1922c1c94e44a3c2933b281ddefbf59c",
   "fixtures/valid/logic.yaml": "sha256:13624f2c019d4fb527a4340c164673cdc512061fe0ed64deda9651e62fa9dcda",

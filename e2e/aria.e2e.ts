@@ -20,14 +20,14 @@ test('sample survey error state markup contract', async ({ page }) => {
 
 test('sample survey grid, agree and multi markup contract', async ({ page }) => {
   await page.goto('/packages/dom/demo/');
-  await chooseRadioKey(page, await optionInputId(page, 'role', 'developer'));
-  await chooseRadioKey(page, await optionInputId(page, 'usage', 'daily'));
+  await chooseRadioKey(page, await optionInputId(page, 'transport', 'car'));
+  await chooseRadioKey(page, await optionInputId(page, 'visits', 'weekly'));
   await pressActionKey(page, 'next');
   await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
-  await expect(page.locator('[data-sv-id="review"]')).toMatchAriaSnapshot({
+  await expect(page.locator('[data-sv-id="ratings"]')).toMatchAriaSnapshot({
     name: 'sample-grid.aria.txt',
   });
-  await expect(page.locator('[data-sv-id="explainable"]')).toMatchAriaSnapshot({
+  await expect(page.locator('[data-sv-id="hours_fit"]')).toMatchAriaSnapshot({
     name: 'sample-agree.aria.txt',
   });
 
@@ -40,8 +40,8 @@ test('sample survey grid, agree and multi markup contract', async ({ page }) => 
 
 test('sample survey ending markup contract', async ({ page }) => {
   await page.goto('/packages/dom/demo/');
-  await chooseRadioKey(page, await optionInputId(page, 'role', 'developer'));
-  await chooseRadioKey(page, await optionInputId(page, 'usage', 'rarely'));
+  await chooseRadioKey(page, await optionInputId(page, 'transport', 'car'));
+  await chooseRadioKey(page, await optionInputId(page, 'visits', 'rarely'));
   await pressActionKey(page, 'next');
   await pressActionKey(page, 'submit');
   await expect(page.locator('#submission')).toBeVisible();

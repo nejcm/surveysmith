@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "sample-survey",
-  "title": "Developer tooling feedback",
-  "description": "Tell us how you pick, configure and review the tools you use to write code.",
+  "title": "Weekend farmers market visitor feedback",
+  "description": "Help us plan the next market by telling us what brings you here.",
   "pagination": "section",
   "hidden": [
     {
@@ -13,48 +13,48 @@
   "sections": [
     {
       "id": "about",
-      "title": "About you",
+      "title": "Getting here",
       "questions": [
         {
           "id": "intro",
           "type": "info",
-          "title": "A few questions about your coding setup",
-          "description": "This sample has three paths depending on your answers."
+          "title": "Your weekend market visits",
+          "description": "First-time visitors are welcome to answer too."
         },
         {
-          "id": "role",
+          "id": "transport",
           "type": "single",
-          "title": "Which role fits you best?",
+          "title": "How did you get here today?",
           "required": true,
           "other": true,
           "options": [
             {
-              "value": "developer",
-              "label": "Developer"
+              "value": "car",
+              "label": "Car"
             },
             {
-              "value": "lead",
-              "label": "Team lead"
+              "value": "walk",
+              "label": "On foot"
             },
             {
-              "value": "manager",
-              "label": "Engineering manager"
+              "value": "bicycle",
+              "label": "Bicycle"
             }
           ]
         },
         {
-          "id": "usage",
+          "id": "visits",
           "type": "single",
-          "title": "How often do you evaluate new developer tools?",
+          "title": "Before today, how often did you visit this market?",
           "required": true,
           "options": [
             {
-              "value": "daily",
-              "label": "Daily"
-            },
-            {
               "value": "weekly",
               "label": "Weekly"
+            },
+            {
+              "value": "monthly",
+              "label": "Monthly"
             },
             {
               "value": "rarely",
@@ -69,7 +69,7 @@
         {
           "id": "email",
           "type": "text",
-          "title": "Email for the follow-up study (optional)",
+          "title": "Email for market updates (optional)",
           "format": "email",
           "maxLength": 254
         }
@@ -84,7 +84,7 @@
         },
         {
           "if": {
-            "q": "usage",
+            "q": "visits",
             "eq": "rarely"
           },
           "goto": "closing"
@@ -92,37 +92,37 @@
       ]
     },
     {
-      "id": "team",
-      "title": "Your team workflow",
+      "id": "shopping",
+      "title": "Shopping at the market",
       "visibleIf": {
         "not": {
-          "q": "usage",
+          "q": "visits",
           "eq": "never"
         }
       },
       "questions": [
         {
-          "id": "workflow",
+          "id": "stalls",
           "type": "multi",
-          "title": "Which parts of your workflow are automated?",
+          "title": "Which stalls did you buy from today?",
           "shuffle": true,
           "other": true,
           "options": [
             {
-              "value": "formatting",
-              "label": "Formatting"
+              "value": "produce",
+              "label": "Produce"
             },
             {
-              "value": "testing",
-              "label": "Testing"
+              "value": "bakery",
+              "label": "Bakery"
             },
             {
-              "value": "review",
-              "label": "Code review"
+              "value": "flowers",
+              "label": "Flowers"
             },
             {
-              "value": "release",
-              "label": "Release notes"
+              "value": "cheese",
+              "label": "Cheese"
             },
             {
               "value": "none",
@@ -132,24 +132,24 @@
           ]
         },
         {
-          "id": "review",
+          "id": "ratings",
           "type": "grid",
-          "title": "Rate your current tooling",
-          "description": "One column per row.",
+          "title": "How would you rate the market?",
+          "description": "Choose one rating per row.",
           "mode": "single",
           "required": true,
           "rows": [
             {
-              "value": "speed",
-              "label": "Speed"
+              "value": "variety",
+              "label": "Variety"
             },
             {
-              "value": "clarity",
-              "label": "Clarity"
+              "value": "freshness",
+              "label": "Freshness"
             },
             {
-              "value": "reliability",
-              "label": "Reliability"
+              "value": "prices",
+              "label": "Prices"
             }
           ],
           "columns": [
@@ -172,62 +172,62 @@
           ]
         },
         {
-          "id": "explainable",
+          "id": "hours_fit",
           "type": "agree",
-          "title": "I can explain how any code my tools wrote works.",
+          "title": "The opening hours suit me.",
           "required": true,
           "naOption": {
             "label": "Not sure"
           }
         },
         {
-          "id": "team_note",
+          "id": "shopping_note",
           "type": "longtext",
-          "title": "What is one thing about your workflow you would change?",
+          "title": "What would improve your shopping experience?",
           "maxLength": 1000
         }
       ]
     },
     {
-      "id": "tools",
-      "title": "Decision making",
+      "id": "return_visit",
+      "title": "Future visits",
       "questions": [
         {
-          "id": "tools_intro",
+          "id": "return_intro",
           "type": "info",
-          "title": "How choices get made",
-          "description": "These answers help us understand how teams adopt tools."
+          "title": "Planning your next visit",
+          "description": "Tell us what would make it easier to come back."
         },
         {
-          "id": "friction",
+          "id": "incentive",
           "type": "single",
-          "title": "What slows tool adoption down most?",
+          "title": "What would most encourage you to return?",
           "required": true,
           "options": [
             {
-              "value": "setup",
-              "label": "Setup effort"
+              "value": "parking",
+              "label": "More parking"
             },
             {
-              "value": "training",
-              "label": "Learning curve"
+              "value": "selection",
+              "label": "More stalls"
             },
             {
-              "value": "cost",
-              "label": "Cost"
+              "value": "discounts",
+              "label": "Lower prices"
             },
             {
-              "value": "trust",
-              "label": "Trust in results"
+              "value": "hours",
+              "label": "Longer hours"
             }
           ]
         },
         {
           "id": "followup",
           "type": "text",
-          "title": "What would make the biggest difference?",
+          "title": "What opening hours would suit you better?",
           "visibleIf": {
-            "q": "explainable",
+            "q": "hours_fit",
             "lt": 4
           }
         },
@@ -245,7 +245,7 @@
         {
           "id": "note",
           "type": "longtext",
-          "title": "Share a link to a tool you recommend",
+          "title": "What would you like to see at a new stall?",
           "maxLength": 500
         }
       ]

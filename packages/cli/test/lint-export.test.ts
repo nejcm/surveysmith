@@ -78,6 +78,7 @@ describe('lint command', () => {
       'basic.json': ['logic/branch-on-optional-question'],
       'choice-questions.yaml': [],
       'condition-depth.yaml': [],
+      'developer-tooling.yaml': [],
       'hidden-and-pagination.yaml': [],
       'info-and-endings.yaml': [],
       'logic.yaml': Array.from({ length: 9 }, () => 'logic/branch-on-optional-question'),

@@ -1,9 +1,9 @@
 - banner:
-  - heading "Developer tooling feedback" [level=1]
-  - paragraph: Tell us how you pick, configure and review the tools you use to write code.
+  - heading "Weekend farmers market visitor feedback" [level=1]
+  - paragraph: Help us plan the next market by telling us what brings you here.
 - status: Page 2 of 2 · 2 of 4 answered
 - heading "Before you go" [level=2]
-- text: Share a link to a tool you recommend
-- textbox "Share a link to a tool you recommend"
+- text: What would you like to see at a new stall?
+- textbox "What would you like to see at a new stall?"
 - button "Back"
 - button "Submit"

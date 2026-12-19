@@ -1,5 +1,5 @@
 - banner:
-  - heading "Developer tooling feedback" [level=1]
-  - paragraph: Tell us how you pick, configure and review the tools you use to write code.
+  - heading "Weekend farmers market visitor feedback" [level=1]
+  - paragraph: Help us plan the next market by telling us what brings you here.
 - heading "Thanks for the feedback" [level=2]
 - paragraph: Your answers were recorded.

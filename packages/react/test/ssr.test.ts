@@ -66,7 +66,7 @@ describe('react server rendering', () => {
     expect(fixtures).toContain('fixtures/schema-only/dropdown.yaml');
     expect(fixtures).toContain('fixtures/schema-only/ranking.yaml');
     expect(fixtures).toContain('examples/sample-survey/survey.yaml');
-    expect(fixtures.length).toBe(21);
+    expect(fixtures.length).toBe(22);
   });
 
   for (const path of fixtures) {
@@ -84,14 +84,14 @@ describe('react server rendering', () => {
 
   test('renders prefill marks, notices and rejected prefill counts', () => {
     const def = loadFixture('examples/sample-survey/survey.yaml');
-    const fragment = `#prefill=${encodeURIComponent(JSON.stringify({ role: 'developer', bogus: 'ignored' }))}`;
+    const fragment = `#prefill=${encodeURIComponent(JSON.stringify({ transport: 'car', bogus: 'ignored' }))}`;
     const html = renderToString(createElement(Survey, { definition: def, prefill: fragment }));
     expect(html).toContain('1 answers were prefilled, please review');
     expect(html).toContain('1 prefilled answer was invalid and ignored.');
     expect(html).toContain('data-sv-prefilled="true"');
     expect(html).toContain('Prefilled — please review');
-    expect(html).toContain('id="sv-sample-survey-role-opt-0"');
-    expect(html).toContain('value="developer"');
+    expect(html).toContain('id="sv-sample-survey-transport-opt-0"');
+    expect(html).toContain('value="car"');
     expect(html).toContain('checked=""');
   });
 

@@ -1,4 +1,4 @@
-- group "I can explain how any code my tools wrote works. (required)":
+- group "The opening hours suit me. (required)":
   - text: ""
   - radio "Strongly disagree"
   - text: Strongly disagree

@@ -1,7 +1,7 @@
-- heading "Rate your current tooling (required)" [level=3]
-- paragraph: One column per row.
-- group "Rate your current tooling (required)":
-  - group "Speed":
+- heading "How would you rate the market? (required)" [level=3]
+- paragraph: Choose one rating per row.
+- group "How would you rate the market? (required)":
+  - group "Variety":
     - text: ""
     - radio "Poor"
     - text: Poor
@@ -11,7 +11,7 @@
     - text: Good
     - radio "Great"
     - text: Great
-  - group "Clarity":
+  - group "Freshness":
     - text: ""
     - radio "Poor"
     - text: Poor
@@ -21,7 +21,7 @@
     - text: Good
     - radio "Great"
     - text: Great
-  - group "Reliability":
+  - group "Prices":
     - text: ""
     - radio "Poor"
     - text: Poor

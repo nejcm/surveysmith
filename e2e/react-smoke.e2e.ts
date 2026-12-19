@@ -40,30 +40,30 @@ test('hydrates server markup without warnings, then runs errors and navigation',
   await expect(summary).toBeFocused();
   const links = page.locator('a.sv-error-summary-link');
   await expect(links).toHaveCount(2);
-  await expect(links.first()).toHaveAttribute('href', '#sv-sample-survey-role-opt-0');
-  await expect(page.locator('#sv-sample-survey-role-opt-0')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('#sv-sample-survey-role-opt-0')).toHaveAttribute(
+  await expect(links.first()).toHaveAttribute('href', '#sv-sample-survey-transport-opt-0');
+  await expect(page.locator('#sv-sample-survey-transport-opt-0')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#sv-sample-survey-transport-opt-0')).toHaveAttribute(
     'aria-describedby',
-    'sv-sample-survey-role-error',
+    'sv-sample-survey-transport-error',
   );
   expect(diagnostics.errors).toEqual([]);
 
-  await page.locator('#sv-sample-survey-role-opt-0').check();
-  await page.locator('#sv-sample-survey-usage-opt-0').check();
+  await page.locator('#sv-sample-survey-transport-opt-0').check();
+  await page.locator('#sv-sample-survey-visits-opt-0').check();
   await page.locator('button[data-sv-action="next"]').click();
   await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
-  await expect(page.locator('[data-sv-page-heading]')).toHaveText('Your team workflow');
+  await expect(page.locator('[data-sv-page-heading]')).toHaveText('Shopping at the market');
   expect(diagnostics.errors).toEqual([]);
 });
 
 test('applies location prefill after hydration without mismatches', async ({ page }) => {
   const diagnostics = await collectDiagnostics(page);
-  const payload = encodeURIComponent(JSON.stringify({ role: 'developer' }));
+  const payload = encodeURIComponent(JSON.stringify({ transport: 'car' }));
   await page.goto(`/packages/react/demo/?ssr=1&case=prefill#prefill=${payload}`);
   await waitForReactSurvey(page);
   await expect(page.locator('[data-sv-notice="prefilled"]')).toContainText('1 answers were prefilled');
-  await expect(page.locator('#sv-sample-survey-role-opt-0')).toBeChecked();
-  await expect(page.locator('[data-sv-id="role"]')).toHaveAttribute('data-sv-prefilled', 'true');
+  await expect(page.locator('#sv-sample-survey-transport-opt-0')).toBeChecked();
+  await expect(page.locator('[data-sv-id="transport"]')).toHaveAttribute('data-sv-prefilled', 'true');
   expect(diagnostics.errors).toEqual([]);
 });
 
@@ -415,7 +415,7 @@ test.describe('react a11y, keyboard completion and 320px reflow', () => {
     await checkA11y(page, 'react ssr errors');
     await expectNoHorizontalScroll(page, 'react ssr errors');
 
-    const payload = encodeURIComponent(JSON.stringify({ role: 'developer', usage: 'rarely' }));
+    const payload = encodeURIComponent(JSON.stringify({ transport: 'car', visits: 'rarely' }));
     await page.goto(`/packages/react/demo/?ssr=1&case=prefill#prefill=${payload}`);
     await waitForReactSurvey(page);
     await expect(page.locator('[data-sv-notice="prefilled"]')).toBeVisible();
@@ -439,32 +439,32 @@ test.describe('react a11y, keyboard completion and 320px reflow', () => {
     await checkA11y(page, 'react keyboard initial');
     await expectNoHorizontalScroll(page, 'react keyboard initial');
 
-    await chooseOption(page, 'role', 'manager');
-    await chooseOption(page, 'usage', 'daily');
+    await chooseOption(page, 'transport', 'bicycle');
+    await chooseOption(page, 'visits', 'weekly');
     await pressActionKey(page, 'next');
     await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
-    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Your team workflow');
-    await checkA11y(page, 'react keyboard team');
-    await expectNoHorizontalScroll(page, 'react keyboard team');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Shopping at the market');
+    await checkA11y(page, 'react keyboard shopping');
+    await expectNoHorizontalScroll(page, 'react keyboard shopping');
 
-    const testingId = await optionInputId(page, 'workflow', 'testing');
-    await toggleCheckboxKey(page, testingId);
-    const speedId = await gridInputId(page, 'review', 'speed', 'good');
-    await chooseRadioKey(page, speedId);
-    const clarityId = await gridInputId(page, 'review', 'clarity', 'ok');
-    await chooseRadioKey(page, clarityId);
-    const reliabilityId = await gridInputId(page, 'review', 'reliability', 'great');
-    await chooseRadioKey(page, reliabilityId);
-    await chooseRadioKey(page, reactFieldId('explainable-3'));
-    await typeIntoKey(page, reactFieldId('team_note-input'), 'More automation');
+    const bakeryId = await optionInputId(page, 'stalls', 'bakery');
+    await toggleCheckboxKey(page, bakeryId);
+    const varietyId = await gridInputId(page, 'ratings', 'variety', 'good');
+    await chooseRadioKey(page, varietyId);
+    const freshnessId = await gridInputId(page, 'ratings', 'freshness', 'ok');
+    await chooseRadioKey(page, freshnessId);
+    const pricesId = await gridInputId(page, 'ratings', 'prices', 'great');
+    await chooseRadioKey(page, pricesId);
+    await chooseRadioKey(page, reactFieldId('hours_fit-3'));
+    await typeIntoKey(page, reactFieldId('shopping_note-input'), 'More shade');
     await pressActionKey(page, 'next');
 
     await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
-    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Decision making');
-    await checkA11y(page, 'react keyboard tools');
-    await chooseOption(page, 'friction', 'trust');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Future visits');
+    await checkA11y(page, 'react keyboard future visits');
+    await chooseOption(page, 'incentive', 'hours');
     await expect(page.locator('[data-sv-id="followup"]')).toBeVisible();
-    await typeIntoKey(page, reactFieldId('followup-input'), 'Faster setup');
+    await typeIntoKey(page, reactFieldId('followup-input'), 'Open until noon');
     await typeIntoKey(page, reactFieldId('final_note-input'), 'path C closing note');
     await pressActionKey(page, 'next');
 
@@ -483,14 +483,14 @@ test.describe('react a11y, keyboard completion and 320px reflow', () => {
     };
     expect(submission.meta.outcome).toBe('complete');
     expect(submission.answers).toEqual({
-      role: 'manager',
-      usage: 'daily',
-      workflow: ['testing'],
-      review: { speed: 'good', clarity: 'ok', reliability: 'great' },
-      explainable: 3,
-      team_note: 'More automation',
-      friction: 'trust',
-      followup: 'Faster setup',
+      transport: 'bicycle',
+      visits: 'weekly',
+      stalls: ['bakery'],
+      ratings: { variety: 'good', freshness: 'ok', prices: 'great' },
+      hours_fit: 3,
+      shopping_note: 'More shade',
+      incentive: 'hours',
+      followup: 'Open until noon',
       final_note: 'path C closing note',
       note: 'path C closing note',
     });

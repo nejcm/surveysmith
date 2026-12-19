@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=https://nejcm.github.io/surveysmith/schema/v1.json
+schemaVersion: 1
+id: sample-survey
+title: 'Developer tooling feedback'
+description: 'Tell us how you pick, configure and review the tools you use to write code.'
+pagination: section
+hidden:
+  - id: src
+    values: ['website', 'newsletter', 'referral']
+sections:
+  - id: about
+    title: 'About you'
+    questions:
+      - id: intro
+        type: info
+        title: 'A few questions about your coding setup'
+        description: 'This sample has three paths depending on your answers.'
+      - id: role
+        type: single
+        title: 'Which role fits you best?'
+        required: true
+        other: true
+        options:
+          - { value: 'developer', label: 'Developer' }
+          - { value: 'lead', label: 'Team lead' }
+          - { value: 'manager', label: 'Engineering manager' }
+      - id: usage
+        type: single
+        title: 'How often do you evaluate new developer tools?'
+        required: true
+        options:
+          - { value: 'daily', label: 'Daily' }
+          - { value: 'weekly', label: 'Weekly' }
+          - { value: 'rarely', label: 'Rarely' }
+          - { value: 'never', label: 'Never' }
+      - id: email
+        type: text
+        title: 'Email for the follow-up study (optional)'
+        format: email
+        maxLength: 254
+    next:
+      - if: { q: hidden.src, eq: 'referral' }
+        end: screen-out
+      - if: { q: usage, eq: 'rarely' }
+        goto: closing
+  - id: team
+    title: 'Your team workflow'
+    visibleIf:
+      not: { q: usage, eq: 'never' }
+    questions:
+      - id: workflow
+        type: multi
+        title: 'Which parts of your workflow are automated?'
+        shuffle: true
+        other: true
+        options:
+          - { value: 'formatting', label: 'Formatting' }
+          - { value: 'testing', label: 'Testing' }
+          - { value: 'review', label: 'Code review' }
+          - { value: 'release', label: 'Release notes' }
+          - { value: 'none', label: 'None', exclusive: true }
+      - id: review
+        type: grid
+        title: 'Rate your current tooling'
+        description: 'One column per row.'
+        mode: single
+        required: true
+        rows:
+          - { value: 'speed', label: 'Speed' }
+          - { value: 'clarity', label: 'Clarity' }
+          - { value: 'reliability', label: 'Reliability' }
+        columns:
+          - { value: 'bad', label: 'Poor' }
+          - { value: 'ok', label: 'Okay' }
+          - { value: 'good', label: 'Good' }
+          - { value: 'great', label: 'Great' }
+      - id: explainable
+        type: agree
+        title: 'I can explain how any code my tools wrote works.'
+        required: true
+        naOption:
+          label: 'Not sure'
+      - id: team_note
+        type: longtext
+        title: 'What is one thing about your workflow you would change?'
+        maxLength: 1000
+  - id: tools
+    title: 'Decision making'
+    questions:
+      - id: tools_intro
+        type: info
+        title: 'How choices get made'
+        description: 'These answers help us understand how teams adopt tools.'
+      - id: friction
+        type: single
+        title: 'What slows tool adoption down most?'
+        required: true
+        options:
+          - { value: 'setup', label: 'Setup effort' }
+          - { value: 'training', label: 'Learning curve' }
+          - { value: 'cost', label: 'Cost' }
+          - { value: 'trust', label: 'Trust in results' }
+      - id: followup
+        type: text
+        title: 'What would make the biggest difference?'
+        visibleIf: { q: explainable, lt: 4 }
+      - id: final_note
+        type: longtext
+        title: 'Anything else we should know?'
+  - id: closing
+    title: 'Before you go'
+    questions:
+      - id: note
+        type: longtext
+        title: 'Share a link to a tool you recommend'
+        maxLength: 500
+endings:
+  complete:
+    title: 'Thanks for the feedback'
+    description: 'Your answers were recorded.'
+  screen-out:
+    title: 'Thanks for stopping by'

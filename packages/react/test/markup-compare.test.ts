@@ -473,7 +473,7 @@ describe('react and dom markup parity', () => {
     expect(fixtures).toContain('fixtures/schema-only/dropdown.yaml');
     expect(fixtures).toContain('fixtures/schema-only/ranking.yaml');
     expect(fixtures).toContain('examples/sample-survey/survey.yaml');
-    expect(fixtures.length).toBe(21);
+    expect(fixtures.length).toBe(22);
   });
 
   for (const path of fixtures) {
@@ -723,7 +723,7 @@ describe('react and dom markup parity across first-type states', () => {
     const def = loadFixture('examples/sample-survey/survey.yaml');
     const survey = createSurvey(def, {
       seed,
-      answers: { role: 'developer', usage: 'daily', email: 'a@b.co' },
+      answers: { transport: 'car', visits: 'weekly', email: 'a@b.co' },
     });
     survey.next();
     compareInput(
@@ -731,7 +731,7 @@ describe('react and dom markup parity across first-type states', () => {
         def,
         state: survey.getState(),
         optionOrder: (questionId) => survey.getOptionOrder(questionId),
-        prefilled: { role: 'developer', email: 'a@b.co' },
+        prefilled: { transport: 'car', email: 'a@b.co' },
       },
       'sample page two',
     );

@@ -80,7 +80,7 @@ describe('buildRespondentPrompt', () => {
     const { data } = extractData(prompt);
     const questions = data.sections.flatMap((section) => section.questions);
     const byId = new Map(questions.map((question) => [question.id as string, question]));
-    expect(byId.get('role')).toMatchObject({
+    expect(byId.get('transport')).toMatchObject({
       kind: 'factual',
       agent: 'infer',
       required: true,
@@ -93,19 +93,19 @@ describe('buildRespondentPrompt', () => {
       required: false,
       requirement: 'optional',
     });
-    expect(byId.get('explainable')).toMatchObject({ kind: 'opinion', agent: 'ask', required: true });
-    expect(byId.get('workflow')).toMatchObject({ kind: 'factual', agent: 'infer' });
-    expect(byId.get('review')).toMatchObject({ kind: 'factual', agent: 'infer' });
+    expect(byId.get('hours_fit')).toMatchObject({ kind: 'opinion', agent: 'ask', required: true });
+    expect(byId.get('stalls')).toMatchObject({ kind: 'factual', agent: 'infer' });
+    expect(byId.get('ratings')).toMatchObject({ kind: 'factual', agent: 'infer' });
     expect(byId.get('followup')).toMatchObject({
       visibleIf: expect.stringContaining('shown if'),
       requirement: 'optional',
     });
     expect(byId.get('intro')).toMatchObject({ kind: 'info', agent: 'none', requirement: 'not answerable' });
-    expect(data.sections[2]?.questions.find((question) => question.id === 'friction')?.options).toEqual([
-      { value: 'setup', label: 'Setup effort' },
-      { value: 'training', label: 'Learning curve' },
-      { value: 'cost', label: 'Cost' },
-      { value: 'trust', label: 'Trust in results' },
+    expect(data.sections[2]?.questions.find((question) => question.id === 'incentive')?.options).toEqual([
+      { value: 'parking', label: 'More parking' },
+      { value: 'selection', label: 'More stalls' },
+      { value: 'discounts', label: 'Lower prices' },
+      { value: 'hours', label: 'Longer hours' },
     ]);
     const expectedLink = buildPrefillUrl(
       sampleDef,

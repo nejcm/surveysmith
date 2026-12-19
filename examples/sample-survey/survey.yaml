@@ -1,109 +1,109 @@
 # yaml-language-server: $schema=https://nejcm.github.io/surveysmith/schema/v1.json
 schemaVersion: 1
 id: sample-survey
-title: 'Developer tooling feedback'
-description: 'Tell us how you pick, configure and review the tools you use to write code.'
+title: 'Weekend farmers market visitor feedback'
+description: 'Help us plan the next market by telling us what brings you here.'
 pagination: section
 hidden:
   - id: src
     values: ['website', 'newsletter', 'referral']
 sections:
   - id: about
-    title: 'About you'
+    title: 'Getting here'
     questions:
       - id: intro
         type: info
-        title: 'A few questions about your coding setup'
-        description: 'This sample has three paths depending on your answers.'
-      - id: role
+        title: 'Your weekend market visits'
+        description: 'First-time visitors are welcome to answer too.'
+      - id: transport
         type: single
-        title: 'Which role fits you best?'
+        title: 'How did you get here today?'
         required: true
         other: true
         options:
-          - { value: 'developer', label: 'Developer' }
-          - { value: 'lead', label: 'Team lead' }
-          - { value: 'manager', label: 'Engineering manager' }
-      - id: usage
+          - { value: 'car', label: 'Car' }
+          - { value: 'walk', label: 'On foot' }
+          - { value: 'bicycle', label: 'Bicycle' }
+      - id: visits
         type: single
-        title: 'How often do you evaluate new developer tools?'
+        title: 'Before today, how often did you visit this market?'
         required: true
         options:
-          - { value: 'daily', label: 'Daily' }
           - { value: 'weekly', label: 'Weekly' }
+          - { value: 'monthly', label: 'Monthly' }
           - { value: 'rarely', label: 'Rarely' }
           - { value: 'never', label: 'Never' }
       - id: email
         type: text
-        title: 'Email for the follow-up study (optional)'
+        title: 'Email for market updates (optional)'
         format: email
         maxLength: 254
     next:
       - if: { q: hidden.src, eq: 'referral' }
         end: screen-out
-      - if: { q: usage, eq: 'rarely' }
+      - if: { q: visits, eq: 'rarely' }
         goto: closing
-  - id: team
-    title: 'Your team workflow'
+  - id: shopping
+    title: 'Shopping at the market'
     visibleIf:
-      not: { q: usage, eq: 'never' }
+      not: { q: visits, eq: 'never' }
     questions:
-      - id: workflow
+      - id: stalls
         type: multi
-        title: 'Which parts of your workflow are automated?'
+        title: 'Which stalls did you buy from today?'
         shuffle: true
         other: true
         options:
-          - { value: 'formatting', label: 'Formatting' }
-          - { value: 'testing', label: 'Testing' }
-          - { value: 'review', label: 'Code review' }
-          - { value: 'release', label: 'Release notes' }
+          - { value: 'produce', label: 'Produce' }
+          - { value: 'bakery', label: 'Bakery' }
+          - { value: 'flowers', label: 'Flowers' }
+          - { value: 'cheese', label: 'Cheese' }
           - { value: 'none', label: 'None', exclusive: true }
-      - id: review
+      - id: ratings
         type: grid
-        title: 'Rate your current tooling'
-        description: 'One column per row.'
+        title: 'How would you rate the market?'
+        description: 'Choose one rating per row.'
         mode: single
         required: true
         rows:
-          - { value: 'speed', label: 'Speed' }
-          - { value: 'clarity', label: 'Clarity' }
-          - { value: 'reliability', label: 'Reliability' }
+          - { value: 'variety', label: 'Variety' }
+          - { value: 'freshness', label: 'Freshness' }
+          - { value: 'prices', label: 'Prices' }
         columns:
           - { value: 'bad', label: 'Poor' }
           - { value: 'ok', label: 'Okay' }
           - { value: 'good', label: 'Good' }
           - { value: 'great', label: 'Great' }
-      - id: explainable
+      - id: hours_fit
         type: agree
-        title: 'I can explain how any code my tools wrote works.'
+        title: 'The opening hours suit me.'
         required: true
         naOption:
           label: 'Not sure'
-      - id: team_note
+      - id: shopping_note
         type: longtext
-        title: 'What is one thing about your workflow you would change?'
+        title: 'What would improve your shopping experience?'
         maxLength: 1000
-  - id: tools
-    title: 'Decision making'
+  - id: return_visit
+    title: 'Future visits'
     questions:
-      - id: tools_intro
+      - id: return_intro
         type: info
-        title: 'How choices get made'
-        description: 'These answers help us understand how teams adopt tools.'
-      - id: friction
+        title: 'Planning your next visit'
+        description: 'Tell us what would make it easier to come back.'
+      - id: incentive
         type: single
-        title: 'What slows tool adoption down most?'
+        title: 'What would most encourage you to return?'
         required: true
         options:
-          - { value: 'setup', label: 'Setup effort' }
-          - { value: 'training', label: 'Learning curve' }
-          - { value: 'cost', label: 'Cost' }
-          - { value: 'trust', label: 'Trust in results' }
+          - { value: 'parking', label: 'More parking' }
+          - { value: 'selection', label: 'More stalls' }
+          - { value: 'discounts', label: 'Lower prices' }
+          - { value: 'hours', label: 'Longer hours' }
       - id: followup
         type: text
-        title: 'What would make the biggest difference?'
-        visibleIf: { q: explainable, lt: 4 }
+        title: 'What opening hours would suit you better?'
+        visibleIf: { q: hours_fit, lt: 4 }
       - id: final_note
         type: longtext
         title: 'Anything else we should know?'
@@ -112,7 +112,7 @@ sections:
     questions:
       - id: note
         type: longtext
-        title: 'Share a link to a tool you recommend'
+        title: 'What would you like to see at a new stall?'
         maxLength: 500
 endings:
   complete:

@@ -1,26 +1,26 @@
 - banner:
-  - heading "Developer tooling feedback" [level=1]
-  - paragraph: Tell us how you pick, configure and review the tools you use to write code.
+  - heading "Weekend farmers market visitor feedback" [level=1]
+  - paragraph: Help us plan the next market by telling us what brings you here.
 - status: /Page 2 of 4 · 2 of \d+ answered/
-- heading "Your team workflow" [level=2]
-- group "Which parts of your workflow are automated?":
+- heading "Shopping at the market" [level=2]
+- group "Which stalls did you buy from today?":
   - text: ""
+  - checkbox "Flowers"
+  - text: Flowers
+  - checkbox "Bakery"
+  - text: Bakery
+  - checkbox "Produce"
+  - text: Produce
+  - checkbox "Cheese"
+  - text: Cheese
   - checkbox "None"
   - text: None
-  - checkbox "Formatting"
-  - text: Formatting
-  - checkbox "Release notes"
-  - text: Release notes
-  - checkbox "Testing"
-  - text: Testing
-  - checkbox "Code review"
-  - text: Code review
   - checkbox "Other"
   - text: Other
-- heading "Rate your current tooling (required)" [level=3]
-- paragraph: One column per row.
-- group "Rate your current tooling (required)":
-  - group "Speed":
+- heading "How would you rate the market? (required)" [level=3]
+- paragraph: Choose one rating per row.
+- group "How would you rate the market? (required)":
+  - group "Variety":
     - text: ""
     - radio "Poor"
     - text: Poor
@@ -30,7 +30,7 @@
     - text: Good
     - radio "Great"
     - text: Great
-  - group "Clarity":
+  - group "Freshness":
     - text: ""
     - radio "Poor"
     - text: Poor
@@ -40,7 +40,7 @@
     - text: Good
     - radio "Great"
     - text: Great
-  - group "Reliability":
+  - group "Prices":
     - text: ""
     - radio "Poor"
     - text: Poor
@@ -50,7 +50,7 @@
     - text: Good
     - radio "Great"
     - text: Great
-- group "I can explain how any code my tools wrote works. (required)":
+- group "The opening hours suit me. (required)":
   - text: ""
   - radio "Strongly disagree"
   - text: Strongly disagree
@@ -64,7 +64,7 @@
   - text: Strongly agree
   - radio "Not sure"
   - text: Not sure
-- text: What is one thing about your workflow you would change?
-- textbox "What is one thing about your workflow you would change?"
+- text: What would improve your shopping experience?
+- textbox "What would improve your shopping experience?"
 - button "Back"
 - button "Next"

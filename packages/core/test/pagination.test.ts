@@ -136,22 +136,22 @@ describe('cutPages', () => {
     ) as SurveyDefinition;
 
     const full = resolvePath(sample, {
-      role: 'developer',
-      usage: 'weekly',
-      workflow: ['formatting'],
-      review: { speed: 'good', clarity: 'ok', reliability: 'great' },
-      explainable: 4,
-      friction: 'cost',
+      transport: 'car',
+      visits: 'monthly',
+      stalls: ['produce'],
+      ratings: { variety: 'good', freshness: 'ok', prices: 'great' },
+      hours_fit: 4,
+      incentive: 'discounts',
     });
     const pages = cutPages(sample, full);
-    expect(pages.map((page) => page.sections)).toEqual([['about'], ['team'], ['tools'], ['closing']]);
-    expect(pages[1]?.questions).toEqual(['workflow', 'review', 'explainable', 'team_note']);
-    expect(cutPages(sample, resolvePath(sample, { usage: 'never' })).map((page) => page.sections)).toEqual([
+    expect(pages.map((page) => page.sections)).toEqual([['about'], ['shopping'], ['return_visit'], ['closing']]);
+    expect(pages[1]?.questions).toEqual(['stalls', 'ratings', 'hours_fit', 'shopping_note']);
+    expect(cutPages(sample, resolvePath(sample, { visits: 'never' })).map((page) => page.sections)).toEqual([
       ['about'],
-      ['tools'],
+      ['return_visit'],
       ['closing'],
     ]);
-    expect(cutPages(sample, resolvePath(sample, { usage: 'rarely' })).map((page) => page.sections)).toEqual([
+    expect(cutPages(sample, resolvePath(sample, { visits: 'rarely' })).map((page) => page.sections)).toEqual([
       ['about'],
       ['closing'],
     ]);

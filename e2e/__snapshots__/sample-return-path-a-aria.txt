@@ -1,0 +1,21 @@
+- banner:
+  - heading "Weekend farmers market visitor feedback" [level=1]
+  - paragraph: Help us plan the next market by telling us what brings you here.
+- status: Page 2 of 3 · 3 of 6 answered
+- heading "Future visits" [level=2]
+- heading "Planning your next visit" [level=3]
+- paragraph: Tell us what would make it easier to come back.
+- group "What would most encourage you to return? (required)":
+  - text: ""
+  - radio "More parking"
+  - text: More parking
+  - radio "More stalls"
+  - text: More stalls
+  - radio "Lower prices"
+  - text: Lower prices
+  - radio "Longer hours"
+  - text: Longer hours
+- text: Anything else we should know?
+- textbox "Anything else we should know?"
+- button "Back"
+- button "Next"

@@ -12,7 +12,7 @@ test.describe('accessibility checks', () => {
   test('320px reflow keeps the sample survey inside the viewport', async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.endsWith('-320'), '320px profile only');
     await page.goto('/packages/dom/demo/?src=newsletter');
-    await expectInitialScreen(page, 'About you');
+    await expectInitialScreen(page, 'Getting here');
     await checkA11y(page, '320px reflow initial');
   });
   test('interactive targets are at least 24 by 24 CSS pixels', async ({ page }) => {
@@ -78,8 +78,8 @@ test.describe('accessibility checks', () => {
     const motion = await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     expect(motion).toBe(true);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expectInitialScreen(page, 'About you');
-    await chooseRadioKey(page, await optionInputId(page, 'role', 'developer'));
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
+    await expectInitialScreen(page, 'Getting here');
+    await chooseRadioKey(page, await optionInputId(page, 'transport', 'car'));
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toBeChecked();
   });
 });

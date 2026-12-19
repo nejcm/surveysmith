@@ -400,15 +400,15 @@ test.describe('exit hook', () => {
 
     await loadSample();
     await checkA11y(page, 'exit about initial');
-    await chooseOption('role', 'developer');
-    await chooseOption('usage', 'never');
+    await chooseOption('transport', 'car');
+    await chooseOption('visits', 'never');
     await typeIntoKey(page, fieldId('email-input'), 'never@example.com');
     await pressActionKey(page, 'next');
-    await expectPageHeadingFocused(page, 'Decision making');
-    await checkA11y(page, 'exit tools page');
-    await expectNoHorizontalScroll(page, 'exit tools page');
-    await chooseOption('friction', 'setup');
-    await typeIntoKey(page, fieldId('final_note-input'), 'team section was skipped');
+    await expectPageHeadingFocused(page, 'Future visits');
+    await checkA11y(page, 'exit future visits page');
+    await expectNoHorizontalScroll(page, 'exit future visits page');
+    await chooseOption('incentive', 'parking');
+    await typeIntoKey(page, fieldId('final_note-input'), 'shopping section was skipped');
     await pressActionKey(page, 'next');
     await expectPageHeadingFocused(page, 'Before you go');
     await checkA11y(page, 'exit closing page');
@@ -421,19 +421,19 @@ test.describe('exit hook', () => {
       meta: { outcome: string };
     };
     expect(submissionA.answers).toEqual({
-      role: 'developer',
-      usage: 'never',
+      transport: 'car',
+      visits: 'never',
       email: 'never@example.com',
-      friction: 'setup',
-      final_note: 'team section was skipped',
+      incentive: 'parking',
+      final_note: 'shopping section was skipped',
       note: 'path A closing note',
     });
     expect(submissionA.meta.outcome).toBe('complete');
     expect((await exitLog(page)).filter((entry) => entry.type === 'onExit')).toHaveLength(3);
 
     await loadSample();
-    await chooseOption('role', 'lead');
-    await chooseOption('usage', 'rarely');
+    await chooseOption('transport', 'walk');
+    await chooseOption('visits', 'rarely');
     await pressActionKey(page, 'next');
     await expectPageHeadingFocused(page, 'Before you go');
     await checkA11y(page, 'exit closing page jump');
@@ -443,22 +443,22 @@ test.describe('exit hook', () => {
     await waitForSubmission(page);
 
     await loadSample();
-    await chooseOption('role', 'manager');
-    await chooseOption('usage', 'daily');
+    await chooseOption('transport', 'bicycle');
+    await chooseOption('visits', 'weekly');
     await pressActionKey(page, 'next');
-    await expectPageHeadingFocused(page, 'Your team workflow');
-    await checkA11y(page, 'exit team page');
-    await toggleCheckboxKey(page, await optionInputId(page, 'workflow', 'testing'));
-    await chooseRadioKey(page, await gridInputId(page, 'review', 'speed', 'good'));
-    await chooseRadioKey(page, await gridInputId(page, 'review', 'clarity', 'ok'));
-    await chooseRadioKey(page, await gridInputId(page, 'review', 'reliability', 'great'));
-    await chooseRadioKey(page, fieldId('explainable-3'));
-    await typeIntoKey(page, fieldId('team_note-input'), 'More automation');
+    await expectPageHeadingFocused(page, 'Shopping at the market');
+    await checkA11y(page, 'exit shopping page');
+    await toggleCheckboxKey(page, await optionInputId(page, 'stalls', 'bakery'));
+    await chooseRadioKey(page, await gridInputId(page, 'ratings', 'variety', 'good'));
+    await chooseRadioKey(page, await gridInputId(page, 'ratings', 'freshness', 'ok'));
+    await chooseRadioKey(page, await gridInputId(page, 'ratings', 'prices', 'great'));
+    await chooseRadioKey(page, fieldId('hours_fit-3'));
+    await typeIntoKey(page, fieldId('shopping_note-input'), 'More shade');
     await pressActionKey(page, 'next');
-    await expectPageHeadingFocused(page, 'Decision making');
-    await checkA11y(page, 'exit tools page full');
-    await chooseOption('friction', 'trust');
-    await typeIntoKey(page, fieldId('followup-input'), 'Faster setup');
+    await expectPageHeadingFocused(page, 'Future visits');
+    await checkA11y(page, 'exit future visits page full');
+    await chooseOption('incentive', 'hours');
+    await typeIntoKey(page, fieldId('followup-input'), 'Open until noon');
     await typeIntoKey(page, fieldId('final_note-input'), 'path C closing note');
     await pressActionKey(page, 'next');
     await expectPageHeadingFocused(page, 'Before you go');
@@ -469,14 +469,14 @@ test.describe('exit hook', () => {
     await checkA11y(page, 'exit ending full');
     const submissionC = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
     expect(submissionC.answers).toEqual({
-      role: 'manager',
-      usage: 'daily',
-      workflow: ['testing'],
-      review: { speed: 'good', clarity: 'ok', reliability: 'great' },
-      explainable: 3,
-      team_note: 'More automation',
-      friction: 'trust',
-      followup: 'Faster setup',
+      transport: 'bicycle',
+      visits: 'weekly',
+      stalls: ['bakery'],
+      ratings: { variety: 'good', freshness: 'ok', prices: 'great' },
+      hours_fit: 3,
+      shopping_note: 'More shade',
+      incentive: 'hours',
+      followup: 'Open until noon',
       final_note: 'path C closing note',
       note: 'path C closing note',
     });

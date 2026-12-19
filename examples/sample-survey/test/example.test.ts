@@ -22,7 +22,7 @@ test('toJsonLines maps D1 rows to export JSON Lines', () => {
     definition_hash: 'sha256:abc',
     outcome: 'complete',
     duration_seconds: 12,
-    answers: '{"role":"developer"}',
+    answers: '{"transport":"car"}',
     hidden: '{"src":"newsletter"}',
     meta: '{"outcome":"stale","prefilled":{},"client":{}}',
   };
@@ -32,7 +32,7 @@ test('toJsonLines maps D1 rows to export JSON Lines', () => {
     surveyId: 'sample-survey',
     definitionHash: 'sha256:abc',
     durationSeconds: 12,
-    answers: { role: 'developer' },
+    answers: { transport: 'car' },
     hidden: { src: 'newsletter' },
     meta: { outcome: 'complete', prefilled: {}, client: {} },
   });
@@ -43,17 +43,17 @@ test('toJsonLines maps D1 rows to export JSON Lines', () => {
 test('analyze reads a normalized definition and exported CSV', async () => {
   const definition = JSON.parse(await readFile(join(exampleDir, 'survey.json'), 'utf8')) as SurveyDefinition;
   const csv = [
-    'outcome,duration_seconds,role,role.other,usage,email,workflow.formatting,workflow.testing,workflow.review,workflow.release,workflow.none,workflow.other,review.speed,review.clarity,review.reliability,explainable,team_note,friction,followup,final_note,note,hidden.src',
-    'complete,4,developer,,daily,,0,1,0,0,0,,good,ok,great,3,More automation,trust,,,Full path closing,',
-    'screen-out,2,lead,,weekly,,0,0,0,0,0,,,,,,,,,,,referral',
+    'outcome,duration_seconds,transport,transport.other,visits,email,stalls.produce,stalls.bakery,stalls.flowers,stalls.cheese,stalls.none,stalls.other,ratings.variety,ratings.freshness,ratings.prices,hours_fit,shopping_note,incentive,followup,final_note,note,hidden.src',
+    'complete,4,car,,weekly,,0,1,0,0,0,,good,ok,great,3,More shade,hours,,,Full path closing,',
+    'screen-out,2,walk,,monthly,,0,0,0,0,0,,,,,,,,,,,referral',
   ].join('\n');
   const report = analyze(definition, csv);
-  expect(report).toContain('Developer tooling feedback (sample-survey)');
+  expect(report).toContain('Weekend farmers market visitor feedback (sample-survey)');
   expect(report).toContain('Responses: 2');
   expect(report).toContain('Outcomes: complete=1, screen-out=1');
   expect(report).toContain('Average duration: 3.0 s');
   expect(report).toContain(
-    'Which role fits you best? (role): Developer=1, Team lead=1, Engineering manager=0; other selected=0, other written=0',
+    'How did you get here today? (transport): Car=1, On foot=1, Bicycle=0; other selected=0, other written=0',
   );
   expect(report).toContain('hidden.src: website=0, newsletter=0, referral=1');
   expect(() => analyze(definition, 'duration_seconds\n1\n')).toThrow('missing the outcome column');
@@ -68,7 +68,13 @@ test('analyze counts multi-mode grid JSON arrays and selected Other with empty t
       {
         id: 's',
         questions: [
-          { id: 'role', type: 'single', title: 'Role', other: true, options: [{ value: 'dev', label: 'Dev' }] },
+          {
+            id: 'transport',
+            type: 'single',
+            title: 'Transport',
+            other: true,
+            options: [{ value: 'car', label: 'Car' }],
+          },
           {
             id: 'grid',
             type: 'grid',
@@ -86,9 +92,9 @@ test('analyze counts multi-mode grid JSON arrays and selected Other with empty t
   } as unknown as SurveyDefinition;
   const report = analyze(
     definition,
-    'outcome,duration_seconds,role,role.other,grid.r1\ncomplete,1,other,,"[""a"",""b""]"\n',
+    'outcome,duration_seconds,transport,transport.other,grid.r1\ncomplete,1,other,,"[""a"",""b""]"\n',
   );
   expect(report).toContain('Mini (mini)');
-  expect(report).toContain('Role (role): Dev=0; other selected=1, other written=0');
+  expect(report).toContain('Transport (transport): Car=0; other selected=1, other written=0');
   expect(report).toContain('Grid (grid): Row 1[A=1/B=1]');
 });

@@ -34,23 +34,28 @@ async function chooseOption(page: Page, questionId: string, value: string): Prom
 test.describe('sample survey keyboard paths', () => {
   test('section skipped path completes keyboard-only with hidden field', async ({ page }) => {
     await loadDemo(page, '?src=newsletter');
-    await expectInitialScreen(page, 'About you');
+    await expectInitialScreen(page, 'Getting here');
     await checkA11y(page, 'about initial');
 
-    await chooseOption(page, 'role', 'developer');
-    await chooseOption(page, 'usage', 'never');
+    await chooseOption(page, 'transport', 'car');
+    await chooseOption(page, 'visits', 'never');
     await typeIntoKey(page, fieldId('email-input'), 'never@example.com');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Decision making', 'sample-tools-path-a-aria.txt', 'Which role fits you best?');
-    await checkA11y(page, 'tools page');
-    await expectNoHorizontalScroll(page, 'tools page');
+    await expectScreen(page, 'Future visits', 'sample-return-path-a-aria.txt', 'How did you get here today?');
+    await checkA11y(page, 'future visits page');
+    await expectNoHorizontalScroll(page, 'future visits page');
 
-    await chooseOption(page, 'friction', 'setup');
-    await typeIntoKey(page, fieldId('final_note-input'), 'team section was skipped');
+    await chooseOption(page, 'incentive', 'parking');
+    await typeIntoKey(page, fieldId('final_note-input'), 'shopping section was skipped');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Before you go', 'sample-closing-path-a-aria.txt', 'What slows tool adoption down most?');
+    await expectScreen(
+      page,
+      'Before you go',
+      'sample-closing-path-a-aria.txt',
+      'What would most encourage you to return?',
+    );
     await checkA11y(page, 'closing page');
     await typeIntoKey(page, fieldId('note-input'), 'path A closing note');
     await pressActionKey(page, 'submit');
@@ -59,7 +64,7 @@ test.describe('sample survey keyboard paths', () => {
       page,
       'Thanks for the feedback',
       'sample-ending-aria.txt',
-      'Share a link to a tool you recommend',
+      'What would you like to see at a new stall?',
     );
     await checkA11y(page, 'ending screen');
     await expectNoHorizontalScroll(page, 'ending screen');
@@ -75,11 +80,11 @@ test.describe('sample survey keyboard paths', () => {
     expect(submission.definitionHash).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(submission.hidden).toEqual({ src: 'newsletter' });
     expect(submission.answers).toEqual({
-      role: 'developer',
-      usage: 'never',
+      transport: 'car',
+      visits: 'never',
       email: 'never@example.com',
-      friction: 'setup',
-      final_note: 'team section was skipped',
+      incentive: 'parking',
+      final_note: 'shopping section was skipped',
       note: 'path A closing note',
     });
     expect(submission.meta.outcome).toBe('complete');
@@ -88,14 +93,14 @@ test.describe('sample survey keyboard paths', () => {
 
   test('jump taken path skips straight to the closing section keyboard-only', async ({ page }) => {
     await loadDemo(page);
-    await expectInitialScreen(page, 'About you');
+    await expectInitialScreen(page, 'Getting here');
     await checkA11y(page, 'about initial');
 
-    await chooseOption(page, 'role', 'lead');
-    await chooseOption(page, 'usage', 'rarely');
+    await chooseOption(page, 'transport', 'walk');
+    await chooseOption(page, 'visits', 'rarely');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Before you go', 'sample-closing-path-b-aria.txt', 'Which role fits you best?');
+    await expectScreen(page, 'Before you go', 'sample-closing-path-b-aria.txt', 'How did you get here today?');
     await checkA11y(page, 'closing page');
     await typeIntoKey(page, fieldId('note-input'), 'path B closing note');
     await pressActionKey(page, 'submit');
@@ -104,7 +109,7 @@ test.describe('sample survey keyboard paths', () => {
       page,
       'Thanks for the feedback',
       'sample-ending-aria.txt',
-      'Share a link to a tool you recommend',
+      'What would you like to see at a new stall?',
     );
     await checkA11y(page, 'ending screen');
     const submission = (await waitForSubmission(page)) as {
@@ -114,48 +119,58 @@ test.describe('sample survey keyboard paths', () => {
     await expectNoHorizontalScroll(page, 'ending screen with submission');
     expect(submission.hidden).toEqual({});
     expect(submission.answers).toEqual({
-      role: 'lead',
-      usage: 'rarely',
+      transport: 'walk',
+      visits: 'rarely',
       note: 'path B closing note',
     });
   });
 
   test('full path completes keyboard-only with shuffle, grid, agree and follow-up', async ({ page }) => {
     await loadDemo(page);
-    await expectInitialScreen(page, 'About you');
+    await expectInitialScreen(page, 'Getting here');
     await checkA11y(page, 'about initial');
 
-    await chooseOption(page, 'role', 'manager');
-    await chooseOption(page, 'usage', 'daily');
+    await chooseOption(page, 'transport', 'bicycle');
+    await chooseOption(page, 'visits', 'weekly');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt', 'Which role fits you best?');
-    await checkA11y(page, 'team page');
-    await expectNoHorizontalScroll(page, 'team page');
+    await expectScreen(
+      page,
+      'Shopping at the market',
+      'sample-shopping-unanswered-aria.txt',
+      'How did you get here today?',
+    );
+    await checkA11y(page, 'shopping page');
+    await expectNoHorizontalScroll(page, 'shopping page');
 
-    const testingId = await optionInputId(page, 'workflow', 'testing');
-    await toggleCheckboxKey(page, testingId);
+    const bakeryId = await optionInputId(page, 'stalls', 'bakery');
+    await toggleCheckboxKey(page, bakeryId);
 
-    const speedId = await gridInputId(page, 'review', 'speed', 'good');
-    await chooseRadioKey(page, speedId);
-    const clarityId = await gridInputId(page, 'review', 'clarity', 'ok');
-    await chooseRadioKey(page, clarityId);
-    const reliabilityId = await gridInputId(page, 'review', 'reliability', 'great');
-    await chooseRadioKey(page, reliabilityId);
+    const varietyId = await gridInputId(page, 'ratings', 'variety', 'good');
+    await chooseRadioKey(page, varietyId);
+    const freshnessId = await gridInputId(page, 'ratings', 'freshness', 'ok');
+    await chooseRadioKey(page, freshnessId);
+    const pricesId = await gridInputId(page, 'ratings', 'prices', 'great');
+    await chooseRadioKey(page, pricesId);
 
-    await chooseRadioKey(page, fieldId('explainable-3'));
-    await typeIntoKey(page, fieldId('team_note-input'), 'More automation');
+    await chooseRadioKey(page, fieldId('hours_fit-3'));
+    await typeIntoKey(page, fieldId('shopping_note-input'), 'More shade');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Decision making', 'sample-tools-path-c-aria.txt', 'Your team workflow');
-    await checkA11y(page, 'tools page');
-    await chooseOption(page, 'friction', 'trust');
+    await expectScreen(page, 'Future visits', 'sample-return-path-c-aria.txt', 'Shopping at the market');
+    await checkA11y(page, 'future visits page');
+    await chooseOption(page, 'incentive', 'hours');
     await expect(page.locator(`[data-sv-id="followup"]`)).toBeVisible();
-    await typeIntoKey(page, fieldId('followup-input'), 'Faster setup');
+    await typeIntoKey(page, fieldId('followup-input'), 'Open until noon');
     await typeIntoKey(page, fieldId('final_note-input'), 'path C closing note');
     await pressActionKey(page, 'next');
 
-    await expectScreen(page, 'Before you go', 'sample-closing-path-c-aria.txt', 'What slows tool adoption down most?');
+    await expectScreen(
+      page,
+      'Before you go',
+      'sample-closing-path-c-aria.txt',
+      'What would most encourage you to return?',
+    );
     await checkA11y(page, 'closing page');
     await pressActionKey(page, 'submit');
 
@@ -163,7 +178,7 @@ test.describe('sample survey keyboard paths', () => {
       page,
       'Thanks for the feedback',
       'sample-ending-aria.txt',
-      'Share a link to a tool you recommend',
+      'What would you like to see at a new stall?',
     );
     await checkA11y(page, 'ending screen');
     const submission = (await waitForSubmission(page)) as {
@@ -171,33 +186,33 @@ test.describe('sample survey keyboard paths', () => {
     };
     await expectNoHorizontalScroll(page, 'ending screen with submission');
     expect(submission.answers).toEqual({
-      role: 'manager',
-      usage: 'daily',
-      workflow: ['testing'],
-      review: { speed: 'good', clarity: 'ok', reliability: 'great' },
-      explainable: 3,
-      team_note: 'More automation',
-      friction: 'trust',
-      followup: 'Faster setup',
+      transport: 'bicycle',
+      visits: 'weekly',
+      stalls: ['bakery'],
+      ratings: { variety: 'good', freshness: 'ok', prices: 'great' },
+      hours_fit: 3,
+      shopping_note: 'More shade',
+      incentive: 'hours',
+      followup: 'Open until noon',
       final_note: 'path C closing note',
     });
   });
 
   test('Back returns to the previous screen keyboard-only with answers kept', async ({ page }) => {
     await loadDemo(page);
-    await chooseOption(page, 'role', 'developer');
-    await chooseOption(page, 'usage', 'daily');
+    await chooseOption(page, 'transport', 'car');
+    await chooseOption(page, 'visits', 'weekly');
     await pressActionKey(page, 'next');
-    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt');
+    await expectScreen(page, 'Shopping at the market', 'sample-shopping-unanswered-aria.txt');
 
     await pressActionKey(page, 'back');
-    await expectScreen(page, 'About you', 'sample-about-back-aria.txt', 'Your team workflow');
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
-    await expect(page.locator(`#${await optionInputId(page, 'usage', 'daily')}`)).toBeChecked();
+    await expectScreen(page, 'Getting here', 'sample-about-back-aria.txt', 'Shopping at the market');
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toBeChecked();
+    await expect(page.locator(`#${await optionInputId(page, 'visits', 'weekly')}`)).toBeChecked();
 
     await pressActionKey(page, 'next');
-    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt');
-    await expect(page.locator(`[data-sv-id="workflow"]`)).toBeVisible();
+    await expectScreen(page, 'Shopping at the market', 'sample-shopping-unanswered-aria.txt');
+    await expect(page.locator(`[data-sv-id="stalls"]`)).toBeVisible();
   });
   test('host-injected node inside the root is rebuilt away on the next state change', async ({ page }) => {
     const pageErrors: string[] = [];
@@ -213,10 +228,10 @@ test.describe('sample survey keyboard paths', () => {
     });
     await expect(page.locator('#foreign')).toBeVisible();
 
-    await chooseOption(page, 'role', 'developer');
+    await chooseOption(page, 'transport', 'car');
 
     await expect(page.locator('#foreign')).toHaveCount(0);
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toBeChecked();
     expect(pageErrors).toEqual([]);
   });
 
@@ -235,11 +250,11 @@ test.describe('sample survey keyboard paths', () => {
     });
     await expect(page.locator('#fake-header')).toBeVisible();
 
-    await chooseOption(page, 'role', 'developer');
+    await chooseOption(page, 'transport', 'car');
 
     await expect(page.locator('#fake-header')).toHaveCount(0);
     await expect(page.locator('.sv-root > header.sv-header')).toBeVisible();
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toBeChecked();
     expect(pageErrors).toEqual([]);
   });
 });
@@ -255,47 +270,51 @@ test.describe('errors and prefill', () => {
     await expect(summary).toHaveAttribute('role', 'alert');
     await expect(summary.getByRole('link')).toHaveCount(2);
     await expect(summary).toContainText('There is a problem');
-    await expect(summary.locator('a').nth(0)).toHaveText('Which role fits you best?: Answer this question.');
+    await expect(summary.locator('a').nth(0)).toHaveText('How did you get here today?: Answer this question.');
     await expect(summary.locator('a').nth(1)).toHaveText(
-      'How often do you evaluate new developer tools?: Answer this question.',
+      'Before today, how often did you visit this market?: Answer this question.',
     );
-    await expect(page.locator(`[data-sv-id="role"]`)).toHaveAttribute('data-sv-state', 'error');
-    await expect(page.locator(`[data-sv-id="usage"]`)).toHaveAttribute('data-sv-state', 'error');
-    await expect(page.locator(`#${fieldId('role-error')}`)).toHaveText('Answer this question.');
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toHaveAttribute(
+    await expect(page.locator(`[data-sv-id="transport"]`)).toHaveAttribute('data-sv-state', 'error');
+    await expect(page.locator(`[data-sv-id="visits"]`)).toHaveAttribute('data-sv-state', 'error');
+    await expect(page.locator(`#${fieldId('transport-error')}`)).toHaveText('Answer this question.');
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toHaveAttribute(
       'aria-invalid',
       'true',
     );
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toHaveAttribute(
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toHaveAttribute(
       'aria-describedby',
-      fieldId('role-error'),
+      fieldId('transport-error'),
     );
     await expect(page.locator('.sv-root')).toMatchAriaSnapshot({ name: 'sample-errors-aria.txt' });
     await checkA11y(page, 'error summary state');
     await expectNoHorizontalScroll(page, 'error summary state');
 
-    await pressSummaryLinkKey(page, 'How often');
-    const usageFirst = page.locator(`#${await optionInputId(page, 'usage', 'daily')}`);
-    await expect(usageFirst).toBeFocused();
+    await pressSummaryLinkKey(page, 'Before today');
+    const visitsFirst = page.locator(`#${await optionInputId(page, 'visits', 'weekly')}`);
+    await expect(visitsFirst).toBeFocused();
     await expect(page).toHaveURL(/\/packages\/dom\/demo\/$/);
 
-    await chooseOption(page, 'usage', 'weekly');
-    await shiftTabUntil(page, (info) => info.type === 'radio' && info.name === `${prefix}-role`, 'radio group role');
-    await chooseOption(page, 'role', 'developer');
+    await chooseOption(page, 'visits', 'monthly');
+    await shiftTabUntil(
+      page,
+      (info) => info.type === 'radio' && info.name === `${prefix}-transport`,
+      'radio group transport',
+    );
+    await chooseOption(page, 'transport', 'car');
     await expect(summary).toHaveCount(0);
     await pressActionKey(page, 'next');
-    await expectScreen(page, 'Your team workflow', 'sample-team-unanswered-aria.txt');
-    await checkA11y(page, 'team page after error recovery');
+    await expectScreen(page, 'Shopping at the market', 'sample-shopping-unanswered-aria.txt');
+    await checkA11y(page, 'shopping page after error recovery');
   });
 
   test('prefill fills valid answers, marks them and reports invalid values', async ({ page }) => {
-    const prefill = { role: 'developer', usage: 'not-an-option' };
+    const prefill = { transport: 'car', visits: 'not-an-option' };
     await loadDemo(page, `#prefill=${encodeURIComponent(JSON.stringify(prefill))}`);
 
-    const roleQuestion = page.locator(`[data-sv-id="role"]`);
-    await expect(roleQuestion).toHaveAttribute('data-sv-prefilled', 'true');
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toBeChecked();
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toHaveAttribute(
+    const transportQuestion = page.locator(`[data-sv-id="transport"]`);
+    await expect(transportQuestion).toHaveAttribute('data-sv-prefilled', 'true');
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toBeChecked();
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toHaveAttribute(
       'data-sv-prefilled',
       'true',
     );
@@ -303,12 +322,12 @@ test.describe('errors and prefill', () => {
     await expect(page.locator(`[data-sv-notice="prefill-rejected"]`)).toHaveText(
       '1 prefilled answer was invalid and ignored.',
     );
-    await expect(page.locator(`#${fieldId('role-prefilled')}`)).toHaveText('Prefilled — please review');
-    await expect(page.locator(`#${await optionInputId(page, 'role', 'developer')}`)).toHaveAttribute(
+    await expect(page.locator(`#${fieldId('transport-prefilled')}`)).toHaveText('Prefilled — please review');
+    await expect(page.locator(`#${await optionInputId(page, 'transport', 'car')}`)).toHaveAttribute(
       'aria-describedby',
-      fieldId('role-prefilled'),
+      fieldId('transport-prefilled'),
     );
-    await expect(page.locator(`[data-sv-id="usage"]`)).not.toHaveAttribute('data-sv-prefilled', 'true');
+    await expect(page.locator(`[data-sv-id="visits"]`)).not.toHaveAttribute('data-sv-prefilled', 'true');
     await checkA11y(page, 'prefill notices state');
     await expectNoHorizontalScroll(page, 'prefill notices state');
   });

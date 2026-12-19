@@ -120,22 +120,22 @@ async function clickAndWaitForSubmit(page: Page, action: 'next' | 'submit', head
 
 async function fillFullPath(page: Page): Promise<void> {
   await expect(page.locator('#sv-sample-survey-email-input')).toHaveValue(PREFILL_EMAIL);
-  await choose(page, 'role', 'developer');
-  await choose(page, 'usage', 'daily');
+  await choose(page, 'transport', 'car');
+  await choose(page, 'visits', 'weekly');
   await page.locator('[data-sv-action="next"]').click();
-  await expectHeading(page, 'Your team workflow');
+  await expectHeading(page, 'Shopping at the market');
 
-  await page.locator('[data-sv-id="workflow"] label[data-sv-value="testing"] input').check();
-  await chooseGrid(page, 'review', 'speed', 'good');
-  await chooseGrid(page, 'review', 'clarity', 'ok');
-  await chooseGrid(page, 'review', 'reliability', 'great');
-  await choose(page, 'explainable', '3');
-  await page.locator('#sv-sample-survey-team_note-input').fill('More automation');
+  await page.locator('[data-sv-id="stalls"] label[data-sv-value="bakery"] input').check();
+  await chooseGrid(page, 'ratings', 'variety', 'good');
+  await chooseGrid(page, 'ratings', 'freshness', 'ok');
+  await chooseGrid(page, 'ratings', 'prices', 'great');
+  await choose(page, 'hours_fit', '3');
+  await page.locator('#sv-sample-survey-shopping_note-input').fill('More shade');
   await page.locator('[data-sv-action="next"]').click();
-  await expectHeading(page, 'Decision making');
+  await expectHeading(page, 'Future visits');
 
-  await choose(page, 'friction', 'trust');
-  await page.locator('#sv-sample-survey-followup-input').fill('Faster setup');
+  await choose(page, 'incentive', 'hours');
+  await page.locator('#sv-sample-survey-followup-input').fill('Open until noon');
   await page.locator('#sv-sample-survey-final_note-input').fill('Full path note');
   await page.locator('[data-sv-action="next"]').click();
   await expectHeading(page, 'Before you go');
@@ -144,8 +144,8 @@ async function fillFullPath(page: Page): Promise<void> {
 }
 
 async function fillJumpPath(page: Page): Promise<void> {
-  await choose(page, 'role', 'lead');
-  await choose(page, 'usage', 'rarely');
+  await choose(page, 'transport', 'walk');
+  await choose(page, 'visits', 'rarely');
   await page.locator('[data-sv-action="next"]').click();
   await expectHeading(page, 'Before you go');
   await page.locator('#sv-sample-survey-note-input').fill('Jump path closing');
@@ -153,11 +153,11 @@ async function fillJumpPath(page: Page): Promise<void> {
 }
 
 async function fillSkippedPath(page: Page): Promise<void> {
-  await choose(page, 'role', 'developer');
-  await choose(page, 'usage', 'never');
+  await choose(page, 'transport', 'car');
+  await choose(page, 'visits', 'never');
   await page.locator('[data-sv-action="next"]').click();
-  await expectHeading(page, 'Decision making');
-  await choose(page, 'friction', 'setup');
+  await expectHeading(page, 'Future visits');
+  await choose(page, 'incentive', 'parking');
   await page.locator('#sv-sample-survey-final_note-input').fill('Skipped path note');
   await page.locator('[data-sv-action="next"]').click();
   await expectHeading(page, 'Before you go');
@@ -166,8 +166,8 @@ async function fillSkippedPath(page: Page): Promise<void> {
 }
 
 async function fillScreenOutPath(page: Page): Promise<void> {
-  await choose(page, 'role', 'developer');
-  await choose(page, 'usage', 'weekly');
+  await choose(page, 'transport', 'car');
+  await choose(page, 'visits', 'monthly');
   await clickAndWaitForSubmit(page, 'submit', 'Thanks for stopping by');
 }
 
@@ -199,11 +199,11 @@ test('submits all paths, dumps, exports and analyzes rows', async ({ page }, tes
   expect(records).toHaveLength(4);
 
   const definition = JSON.parse(await readFile(join(exampleDir, 'survey.json'), 'utf8')) as DefinitionLike;
-  const byUsage = (usage: string): Record<string, unknown> =>
-    records.find((record) => (record.answers as Record<string, unknown>).usage === usage) as Record<string, unknown>;
-  const full = byUsage('daily');
-  const jump = byUsage('rarely');
-  const skipped = byUsage('never');
+  const byVisits = (visits: string): Record<string, unknown> =>
+    records.find((record) => (record.answers as Record<string, unknown>).visits === visits) as Record<string, unknown>;
+  const full = byVisits('weekly');
+  const jump = byVisits('rarely');
+  const skipped = byVisits('never');
   const screenedOut = records.find((record) => (record.meta as Record<string, unknown>).outcome === 'screen-out') as
     | Record<string, unknown>
     | undefined;
@@ -212,18 +212,18 @@ test('submits all paths, dumps, exports and analyzes rows', async ({ page }, tes
   expect(skipped).toBeDefined();
   expect(screenedOut).toBeDefined();
 
-  expect((full.answers as Record<string, unknown>).role).toBe('developer');
+  expect((full.answers as Record<string, unknown>).transport).toBe('car');
   expect(full.answers).not.toHaveProperty('email');
   expect(full.meta).toEqual({ outcome: 'complete', prefilled: {}, client: {} });
   expect(full.hidden).toEqual({});
-  expect((jump.answers as Record<string, unknown>).role).toBe('lead');
-  expect((skipped.answers as Record<string, unknown>).role).toBe('developer');
-  expect(skipped.answers).not.toHaveProperty('workflow');
-  expect(skipped.answers).not.toHaveProperty('team_note');
-  expect(skipped.answers).not.toHaveProperty('explainable');
+  expect((jump.answers as Record<string, unknown>).transport).toBe('walk');
+  expect((skipped.answers as Record<string, unknown>).transport).toBe('car');
+  expect(skipped.answers).not.toHaveProperty('stalls');
+  expect(skipped.answers).not.toHaveProperty('shopping_note');
+  expect(skipped.answers).not.toHaveProperty('hours_fit');
   expect(skipped.meta).toEqual({ outcome: 'complete', prefilled: {}, client: {} });
   expect(screenedOut!.hidden).toEqual({ src: 'referral' });
-  expect((screenedOut!.answers as Record<string, unknown>).role).toBe('developer');
+  expect((screenedOut!.answers as Record<string, unknown>).transport).toBe('car');
   expect(screenedOut!.meta).toMatchObject({ outcome: 'screen-out' });
   for (const record of records) {
     expect(record.surveyId).toBe('sample-survey');
@@ -270,25 +270,25 @@ test('submits all paths, dumps, exports and analyzes rows', async ({ page }, tes
   expect(csvText).not.toContain(PREFILL_EMAIL);
   const header = csvRows[0]!;
   const outcomeIndex = header.indexOf('outcome');
-  const roleIndex = header.indexOf('role');
-  const usageIndex = header.indexOf('usage');
-  const frictionIndex = header.indexOf('friction');
+  const transportIndex = header.indexOf('transport');
+  const visitsIndex = header.indexOf('visits');
+  const incentiveIndex = header.indexOf('incentive');
   const hiddenSrcIndex = header.indexOf('hidden.src');
   const emailIndex = header.indexOf('email');
   const durationIndex = header.indexOf('duration_seconds');
-  const workflowTestingIndex = header.indexOf('workflow.testing');
-  const reviewSpeedIndex = header.indexOf('review.speed');
+  const workflowBakeryIndex = header.indexOf('stalls.bakery');
+  const ratingsVarietyIndex = header.indexOf('ratings.variety');
   const rows = csvRows.slice(1);
   expect(rows.map((row) => row[outcomeIndex]).toSorted()).toEqual(['complete', 'complete', 'complete', 'screen-out']);
-  expect(rows.map((row) => row[roleIndex]).toSorted()).toEqual(['developer', 'developer', 'developer', 'lead']);
+  expect(rows.map((row) => row[transportIndex]).toSorted()).toEqual(['car', 'car', 'car', 'walk']);
   expect(rows.filter((row) => row[emailIndex] !== '')).toEqual([]);
   expect(rows.map((row) => row[hiddenSrcIndex]).toSorted()).toEqual(['', '', '', 'referral']);
   for (const row of rows) expect(Number(row[durationIndex])).toBeGreaterThanOrEqual(3);
-  const skippedRow = rows.find((row) => row[usageIndex] === 'never');
+  const skippedRow = rows.find((row) => row[visitsIndex] === 'never');
   expect(skippedRow).toBeDefined();
-  expect(skippedRow![frictionIndex]).toBe('setup');
-  expect(skippedRow![workflowTestingIndex]).toBe('0');
-  expect(skippedRow![reviewSpeedIndex]).toBe('');
+  expect(skippedRow![incentiveIndex]).toBe('parking');
+  expect(skippedRow![workflowBakeryIndex]).toBe('0');
+  expect(skippedRow![ratingsVarietyIndex]).toBe('');
 
   const analyzed = spawnSync(
     'bun',
@@ -296,11 +296,11 @@ test('submits all paths, dumps, exports and analyzes rows', async ({ page }, tes
     { cwd: root, encoding: 'utf8' },
   );
   expect(analyzed.status, analyzed.stderr).toBe(0);
-  expect(analyzed.stdout).toContain('Developer tooling feedback (sample-survey)');
+  expect(analyzed.stdout).toContain('Weekend farmers market visitor feedback (sample-survey)');
   expect(analyzed.stdout).toContain('Responses: 4');
   expect(analyzed.stdout).toContain('Outcomes: complete=3, screen-out=1');
   expect(analyzed.stdout).toContain(
-    'Which role fits you best? (role): Developer=3, Team lead=1, Engineering manager=0; other selected=0, other written=0',
+    'How did you get here today? (transport): Car=3, On foot=1, Bicycle=0; other selected=0, other written=0',
   );
   expect(analyzed.stdout).toContain('hidden.src: website=0, newsletter=0, referral=1');
 });
@@ -310,7 +310,7 @@ test('rejects a stale definitionHash with 409 and a hidden answer with 400', asy
   const base = {
     schemaVersion: 1,
     surveyId: 'sample-survey',
-    answers: { role: 'developer', usage: 'never', friction: 'setup', team_note: 'smuggled' },
+    answers: { transport: 'car', visits: 'never', incentive: 'parking', shopping_note: 'smuggled' },
     hidden: {},
     meta: { outcome: 'complete', prefilled: {} },
   };
@@ -332,7 +332,7 @@ test('rejects a stale definitionHash with 409 and a hidden answer with 400', asy
   const hiddenBody = (await hidden.json()) as { ok: boolean; issues: Array<{ code: string; path: string }> };
   expect(hiddenBody.ok).toBe(false);
   expect(hiddenBody.issues).toContainEqual(
-    expect.objectContaining({ code: 'submission/hidden-answer', path: '/answers/team_note' }),
+    expect.objectContaining({ code: 'submission/hidden-answer', path: '/answers/shopping_note' }),
   );
 });
 
@@ -391,8 +391,8 @@ test('keeps answers and retry UI while refreshing expired tokens and resetting T
     undefined,
     { timeout: 30_000 },
   );
-  await choose(page, 'role', 'developer');
-  await choose(page, 'usage', 'weekly');
+  await choose(page, 'transport', 'car');
+  await choose(page, 'visits', 'monthly');
   await page.evaluate(() => {
     const w = window as unknown as {
       keptMarker: boolean;
@@ -454,7 +454,7 @@ test('keeps answers and retry UI while refreshing expired tokens and resetting T
 
   const latest = d1Query<{ answers: string }>('SELECT answers FROM responses ORDER BY rowid DESC LIMIT 1')[0];
   expect(latest).toBeDefined();
-  expect(JSON.parse(latest!.answers)).toEqual({ role: 'developer', usage: 'weekly' });
+  expect(JSON.parse(latest!.answers)).toEqual({ transport: 'car', visits: 'monthly' });
 });
 
 test('enforces honeypot, min-time, fail-closed turnstile and rate limit', async ({ request }) => {
@@ -470,7 +470,7 @@ test('enforces honeypot, min-time, fail-closed turnstile and rate limit', async 
     schemaVersion: 1,
     surveyId: 'sample-survey',
     definitionHash: bootstrap.definitionHash,
-    answers: { role: 'developer', usage: 'never', friction: 'setup' },
+    answers: { transport: 'car', visits: 'never', incentive: 'parking' },
     hidden: {},
     meta: { outcome: 'complete', prefilled: {} },
   };
