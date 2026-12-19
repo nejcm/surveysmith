@@ -51,7 +51,10 @@
     color: var(--on-link);
   }
   .skip:focus {
-    top: 1rem;
+    position: static;
+    justify-self: start;
+    display: inline-block;
+    margin-bottom: 0.75rem;
   }
   body > header {
     display: flex;
@@ -96,7 +99,7 @@
     color: var(--text);
     text-decoration: none;
   }
-  body > nav a:hover {
+  body > nav a:not([aria-current]):hover {
     background: var(--soft);
   }
   body > nav [aria-current] {
@@ -137,7 +140,7 @@
     color: var(--muted);
     font-size: 1.14rem;
   }
-  li {
+  main > :is(ul, ol) li {
     margin-block: 0.6rem;
   }
   code {
@@ -166,6 +169,7 @@
     border-radius: 0.75rem;
     font-weight: 700;
     text-decoration: none;
+    margin-block: 0.25rem;
   }
   .home main > h1 + p + p a:first-child {
     background: var(--link);
@@ -183,6 +187,12 @@
     display: block;
     padding: 0.5rem;
     font-weight: 600;
+  }
+  @media (forced-colors: active) {
+    body > nav [aria-current],
+    .skip {
+      border: 2px solid;
+    }
   }
   @media (min-width: 48rem) {
     body {

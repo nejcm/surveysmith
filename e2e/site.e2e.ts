@@ -20,7 +20,11 @@ test('static docs under a project path', async ({ page, request }, info) => {
   });
   for (const file of readdirSync('build/site').filter((name) => name.endsWith('.html'))) {
     await page.goto(root + file);
-    await expect(page.locator('nav [aria-current]')).toHaveAttribute('href', file);
+    const current = page.locator('nav [aria-current]');
+    await expect(current).toHaveAttribute('href', file);
+    const idle = await current.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await current.hover();
+    await expect(current).toHaveCSS('background-color', idle);
     for (const url of await page.evaluate(() => Array.from(document.links, (node) => node.href))) links.add(url);
     if (file === 'index.html' || file === 'quick-start.html') {
       await page.getByRole('radio', { name: 'Yes' }).check();
