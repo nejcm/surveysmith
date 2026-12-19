@@ -140,6 +140,11 @@ test.describe('phase 8a input validity and accessibility fixes', () => {
     await expect(input).toHaveAttribute('aria-invalid', 'true');
     await checkA11y(page, 'optional number badInput');
 
+    await input.focus();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Backspace');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await expect(input).not.toHaveAttribute('aria-invalid', 'true');
     await input.fill('5');
     await pressActionKey(page, 'submit');
     const submission = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
@@ -234,13 +239,18 @@ test.describe('phase 8a input validity and accessibility fixes', () => {
     });
     expect(decimalState).toEqual({ value: '2.5', stepMismatch: false, invalid: false });
 
+    await page.evaluate(() => {
+      document.body.style.paddingBottom = '1200px';
+      window.scrollTo(0, 0);
+    });
     await wheel.fill('42');
     await wheel.focus();
     const box = await wheel.boundingBox();
     if (!box) throw new Error('missing wheel input box');
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, -120);
+    await page.mouse.wheel(0, 200);
     await expect(wheel).toHaveValue('42');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
   test('slider has no required attribute on range and names the no-answer checkbox with its question', async ({
@@ -259,5 +269,167 @@ test.describe('phase 8a input validity and accessibility fixes', () => {
       - checkbox "No answer Satisfaction (required)" [checked]
       - text: No answer
     `);
+  });
+});
+
+test.describe('phase 8a review round 2 regressions', () => {
+  test('keyboard navigation on date inputs does not clear errors or duplicate updates', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    await expect(page.locator('.sv-error')).toHaveCount(2);
+
+    const number = page.locator('#sv-input-validity-req_num-input');
+    const date = page.locator('#sv-input-validity-req_date-input');
+    await number.focus();
+    await page.keyboard.press('Tab');
+    await expect(date).toBeFocused();
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(1);
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    await expect(page.locator('.sv-error')).toHaveCount(2);
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect(date).toHaveAttribute('aria-describedby', /sv-input-validity-req_date-error/);
+
+    const dateLink = page.locator('a.sv-error-summary-link').nth(1);
+    await dateLink.focus();
+    await page.keyboard.press('Enter');
+    await expect(date).toBeFocused();
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(1);
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(2);
+    await expect(page.locator('.sv-error')).toHaveCount(2);
+
+    await page.keyboard.press('Shift');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(1);
+    await expect(page.locator('.sv-error')).toHaveCount(2);
+
+    await page.evaluate(() => {
+      (globalThis as unknown as { updates: number }).updates = 0;
+      (globalThis as unknown as { survey: { subscribe(listener: () => void): void } }).survey.subscribe(() => {
+        (globalThis as unknown as { updates: number }).updates += 1;
+      });
+    });
+    const target = page.locator('#sv-input-validity-req_date-input');
+    await target.evaluate((element) => {
+      const input = element as HTMLInputElement;
+      input.value = '2024-02-29';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+    });
+    expect(await page.evaluate(() => (globalThis as unknown as { updates: number }).updates)).toBe(1);
+  });
+
+  test('bad input is DOM-local and does not leak across Back/Next', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-cycles.json');
+    await page.evaluate(() => {
+      const root = globalThis as unknown as {
+        committed: Array<{ id: string; value: unknown }>;
+        survey: { on(event: string, listener: (event: { id: string; value: unknown }) => void): void };
+      };
+      root.committed = [];
+      root.survey.on('answer-committed', (event) => root.committed.push(event));
+    });
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const number = page.locator('#sv-input-cycles-opt_num-input');
+    const date = page.locator('#sv-input-cycles-opt_date-input');
+    await number.focus();
+    await page.keyboard.type('1e');
+    await date.focus();
+    await page.keyboard.type('02');
+    expect(await number.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    expect(await date.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+
+    const badState = await page.evaluate(
+      () =>
+        (globalThis as unknown as { survey: { getState(): { answers: Record<string, unknown> } } }).survey.getState()
+          .answers,
+    );
+    expect(badState).not.toHaveProperty('opt_num');
+    expect(badState).not.toHaveProperty('opt_date');
+
+    await pressActionKey(page, 'back');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page one');
+    const committed = await page.evaluate(
+      () => (globalThis as unknown as { committed: Array<{ id: string; value: unknown }> }).committed,
+    );
+    expect(JSON.stringify(committed)).not.toContain('invalid');
+    expect(JSON.stringify(committed)).not.toContain('\u0000');
+
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    await expect(number).toHaveValue('');
+    await expect(date).toHaveValue('');
+    expect(await number.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    expect(await date.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    await pressActionKey(page, 'submit');
+    const submission = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
+    expect(submission.answers).not.toHaveProperty('opt_num');
+    expect(submission.answers).not.toHaveProperty('opt_date');
+  });
+
+  test('bad input does not persist across visibleIf hide and show', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-cycles.json');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const toggleYes = await optionInputId(page, 'toggle', 'true');
+    const toggleNo = await optionInputId(page, 'toggle', 'false');
+    await chooseRadioKey(page, toggleYes);
+    const condNumber = page.locator('#sv-input-cycles-cond_num-input');
+    const condDate = page.locator('#sv-input-cycles-cond_date-input');
+    await expect(condNumber).toBeVisible();
+    await expect(condDate).toBeVisible();
+
+    await condNumber.focus();
+    await page.keyboard.type('1e');
+    await condDate.focus();
+    await page.keyboard.type('02');
+    expect(await condNumber.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    expect(await condDate.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+
+    await page.locator(`#${toggleNo}`).focus();
+    await page.keyboard.press('Space');
+    await expect(condNumber).toHaveCount(0);
+    await expect(condDate).toHaveCount(0);
+    await page.locator(`#${toggleYes}`).focus();
+    await page.keyboard.press('Space');
+    const shownNumber = page.locator('#sv-input-cycles-cond_num-input');
+    const shownDate = page.locator('#sv-input-cycles-cond_date-input');
+    await expect(shownNumber).toHaveValue('');
+    await expect(shownDate).toHaveValue('');
+    expect(await shownNumber.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    expect(await shownDate.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    const answers = await page.evaluate(
+      () =>
+        (globalThis as unknown as { survey: { getState(): { answers: Record<string, unknown> } } }).survey.getState()
+          .answers,
+    );
+    expect(answers).not.toHaveProperty('cond_num');
+    expect(answers).not.toHaveProperty('cond_date');
+    await pressActionKey(page, 'submit');
+    const submission = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
+    expect(submission.answers).toEqual({ toggle: true });
+  });
+
+  test('programmatic setAnswer replaces a blurred bad input', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    const input = page.locator('#sv-input-validity-opt_num-input');
+    await input.focus();
+    await page.keyboard.type('1e');
+    expect(await input.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+    await input.blur();
+    await page.evaluate(() => {
+      (globalThis as unknown as { survey: { setAnswer(id: string, value: unknown): void } }).survey.setAnswer(
+        'opt_num',
+        42,
+      );
+    });
+    await expect(input).toHaveValue('42');
+    expect(await input.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(false);
+    await page.locator('#sv-input-validity-req_num-input').fill('7');
+    await page.locator('#sv-input-validity-req_date-input').fill('2024-02-29');
+    await pressActionKey(page, 'submit');
+    const submission = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
+    expect(submission.answers).toEqual({ opt_num: 42, req_num: 7, req_date: '2024-02-29' });
   });
 });

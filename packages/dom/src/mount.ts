@@ -1,6 +1,7 @@
 import type {
   Answers,
   HiddenValues,
+  Issue,
   Question,
   QuestionType,
   StepChangedEvent,
@@ -10,7 +11,7 @@ import type {
 } from '@surveysmith/core';
 import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
 import { parsePrefill } from '@surveysmith/core/agent';
-import { SV_ATTR, SV_BAD_INPUT, SV_CLASS } from './contract.js';
+import { SV_ATTR, SV_CLASS } from './contract.js';
 import {
   beginTransition,
   createMotionController,
@@ -152,7 +153,9 @@ function hasBadInput(element: Element): boolean {
 }
 
 function patchElement(doc: Document, element: Element, oldNode: VNode, newNode: VNode): void {
-  const skipValue = shouldSkipValuePatch(newNode.tag, element === doc.activeElement) || hasBadInput(element);
+  const skipValue =
+    shouldSkipValuePatch(newNode.tag, element === doc.activeElement) ||
+    (hasBadInput(element) && (newNode.attrs?.value ?? '') === '');
   const oldAttrs = oldNode.attrs ?? {};
   const newAttrs = newNode.attrs ?? {};
   for (const name of Object.keys(oldAttrs)) {
@@ -220,6 +223,9 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let submitError: string | null = null;
   let destroyed = false;
   let activeExit: ActiveExit | null = null;
+  let localErrors: Record<string, Issue[]> = {};
+  const badInputs = new Set<string>();
+  const inputSnapshots = new Map<string, { bad: boolean; value: string }>();
   const initialTree = renderSurvey({
     def,
     state,
@@ -239,10 +245,31 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let tree: VNode = initialTree;
   target.append(root);
 
+  function viewState(): typeof state {
+    if (Object.keys(localErrors).length === 0) return state;
+    return { ...state, errors: { ...state.errors, ...localErrors } };
+  }
+
+  function reconcileBadInputs(): boolean {
+    let changed = false;
+    for (const id of badInputs) {
+      const host = root.querySelector(`[${SV_ATTR.id}="${id}"]`);
+      const input = host?.querySelector<HTMLInputElement>('input[type="number"], input[type="date"]');
+      if (input !== null && input !== undefined && input.validity.badInput) continue;
+      badInputs.delete(id);
+      changed = true;
+      if (Object.hasOwn(localErrors, id)) {
+        delete localErrors[id];
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   function renderInput(): RenderInput {
     return {
       def,
-      state,
+      state: viewState(),
       locale: options.locale,
       unstyled: options.unstyled,
       prefilled,
@@ -260,6 +287,11 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     const nextTree = renderSurvey(renderInput());
     patchDomNode(doc, root, tree, nextTree);
     tree = nextTree;
+    if (reconcileBadInputs() && !destroyed) {
+      const finalTree = renderSurvey(renderInput());
+      patchDomNode(doc, root, tree, finalTree);
+      tree = finalTree;
+    }
   }
 
   function focusIntentTarget(intent: FocusIntent): void {
@@ -426,6 +458,27 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       return;
     }
     if (submitting || state.status !== 'in-progress') return;
+    const blocked: Record<string, Issue[]> = {};
+    for (const id of badInputs) {
+      if (!state.page.questions.includes(id)) continue;
+      const question = questionById.get(id);
+      if (!question) continue;
+      const code = question.type === 'date' ? 'submission/invalid-date' : 'submission/wrong-shape';
+      blocked[id] = [
+        {
+          code,
+          severity: 'error',
+          path: `/answers/${id}`,
+          message: code.slice(code.indexOf('/') + 1),
+        },
+      ];
+    }
+    if (Object.keys(blocked).length > 0) {
+      localErrors = blocked;
+      paint();
+      focusIntentTarget('error-summary');
+      return;
+    }
     const previous = state;
     const handle = beginStep(
       () => survey.next(),
@@ -524,29 +577,35 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   }
 
   function syncInputAnswer(element: HTMLInputElement | HTMLTextAreaElement, questionId: string, type: string): void {
+    const current = Object.hasOwn(state.answers, questionId) ? state.answers[questionId] : undefined;
+    let candidate: unknown;
+    let bad = false;
     if (type === 'text' || type === 'longtext') {
-      applyAnswer(() => survey.setAnswer(questionId, element.value));
+      candidate = element.value;
+    } else if (type === 'date' || type === 'number' || type === 'slider') {
+      bad = element instanceof HTMLInputElement && element.validity.badInput;
+      if (bad || element.value === '') candidate = undefined;
+      else candidate = type === 'date' ? element.value : Number(element.value);
+      if (element instanceof HTMLInputElement) {
+        inputSnapshots.set(questionId, { bad, value: element.value });
+      }
+    } else {
       return;
     }
-    if (type === 'date') {
-      const bad = element instanceof HTMLInputElement && element.validity.badInput;
-      const value = bad ? SV_BAD_INPUT : element.value;
-      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+    const wasBad = badInputs.has(questionId);
+    if (type === 'date' || type === 'number') {
+      if (bad) badInputs.add(questionId);
+      else badInputs.delete(questionId);
+    }
+    const badChanged = wasBad !== bad;
+    const answerChanged = !Object.is(current, candidate);
+    const hadLocalError = Object.hasOwn(localErrors, questionId);
+    if (hadLocalError) delete localErrors[questionId];
+    if (answerChanged) {
+      applyAnswer(() => survey.setAnswer(questionId, candidate));
       return;
     }
-    if (type === 'number' || type === 'slider') {
-      if (element instanceof HTMLInputElement && element.validity.badInput) {
-        applyAnswer(() => survey.setAnswer(questionId, SV_BAD_INPUT));
-        return;
-      }
-      const value = element.value;
-      if (value === '') {
-        applyAnswer(() => survey.setAnswer(questionId, undefined));
-        return;
-      }
-      const numeric = Number(value);
-      applyAnswer(() => survey.setAnswer(questionId, numeric));
-    }
+    if (badChanged || hadLocalError) paint();
   }
 
   function onInput(event: Event): void {
@@ -664,7 +723,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (questionHost === null) return;
     const questionId = questionHost.getAttribute(SV_ATTR.id);
     const type = questionHost.getAttribute(SV_ATTR.type);
-    if (questionId !== null && type === 'date') syncInputAnswer(element, questionId, type);
+    if (questionId === null || type !== 'date') return;
+    const snapshot = inputSnapshots.get(questionId);
+    if (snapshot && snapshot.bad === element.validity.badInput && snapshot.value === element.value) return;
+    syncInputAnswer(element, questionId, type);
   }
 
   function onWheel(event: WheelEvent): void {
@@ -675,7 +737,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       element === doc.activeElement &&
       root.contains(element)
     ) {
-      event.preventDefault();
+      element.blur();
     }
   }
 
@@ -713,7 +775,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   target.addEventListener('change', onChange);
   target.addEventListener('click', onClick);
   target.addEventListener('submit', onSubmitForm);
-  target.addEventListener('wheel', onWheel, { passive: false });
+  target.addEventListener('wheel', onWheel, { passive: true });
   target.addEventListener('keyup', onKeyUp);
 
   return {

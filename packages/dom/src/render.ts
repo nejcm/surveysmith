@@ -17,7 +17,7 @@ import type {
   State,
   SurveyDefinition,
 } from '@surveysmith/core';
-import { SV_ATTR, SV_BAD_INPUT, SV_CLASS } from './contract.js';
+import { SV_ATTR, SV_CLASS } from './contract.js';
 import type { VNode, VNodeChild, VNodeProps } from './vdom.js';
 
 export type RenderInput = {
@@ -930,7 +930,7 @@ function renderBoolean(input: RenderInput, question: QuestionBoolean): VNode {
 function renderDate(input: RenderInput, question: QuestionDate): VNode {
   const chrome = questionChrome(input, question);
   const raw = answerAt(input.state.answers, question.id);
-  const value = typeof raw === 'string' && raw !== SV_BAD_INPUT ? raw : '';
+  const value = typeof raw === 'string' ? raw : '';
   const inputId = textInputId(input.def, question.id);
   const prefilled = prefilledKeyMatches(input, question, question.id);
   return h('div', {
