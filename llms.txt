@@ -4,7 +4,8 @@
 
 ## Start here
 
-- [Quick start](README.md) and [configuration](site/config.md). The v1 schema ID is `https://nejcm.github.io/surveysmith/schema/v1.json`. Use the local schema before the first Pages deployment.
+- Agents: follow the [survey setup skill](.claude/skills/survey-setup/SKILL.md).
+- [Quick start](README.md), [configuration](site/config.md) and [styling](site/styling.md). The v1 schema ID is `https://nejcm.github.io/surveysmith/schema/v1.json`. Use the local schema before the first Pages deployment.
 - From a checkout, run `bun install --frozen-lockfile` and `bun run build` at the root. Use `bun packages/cli/dist/cli.js` for `surveysmith` below. Import `./packages/core/dist/index.js` at root or put scripts in `site/` for `@surveysmith/*` mappings.
 - [Custom type example](site/custom.md) and [runnable source](site/custom.tsx). Use code for custom types (schema and CLI cover built-ins). Cast only trusted custom questions to `Question`.
 - Import `defineQuestionType` from core and define `const tag = defineQuestionType({ type: 'tag', validate: value => typeof value === 'string' ? null : ['Expected text'] })`. Register both pieces per survey. Built-in names are reserved.

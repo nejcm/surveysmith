@@ -25,8 +25,8 @@ Give each question an `id`, `type` and `title`. Answers use question IDs as keys
 
 ## Pages and branches
 
-Set `pagination` to `single-page`, `section` or `question`. A section can override with `section` or `question`. Use `visibleIf` on sections or questions. Combine conditions with `all`, `any` or `not`. Reference earlier questions or declared `hidden.<id>` fields. Use `eq`, `ne`, `in`, `notIn`, `gt`, `gte`, `lt`, `lte`, `contains` or `answered` as allowed by the target type.
+Set `pagination` to `single-page` (default), `section` or `question`. A section can override with `section` or `question`. Use `visibleIf` on sections or questions. Combine conditions with `all`, `any` or `not`. Reference earlier questions or declared `hidden.<id>` fields. Use `eq`, `ne`, `in`, `notIn`, `gt`, `gte`, `lt`, `lte`, `contains` or `answered` as allowed by the target type.
 
-A section's `next` list uses the first matching `if`. Use `goto` for a later section or `end` for `complete` or `screen-out`. An omitted condition always matches. Otherwise the survey continues in order. Answers hidden by a change stay in memory and are omitted on submit. Configure both outcomes under `endings`.
+A section's `next` list uses the first matching `if`. Use `goto` for a later section or `end` for `complete` or `screen-out`. An omitted condition always matches. Otherwise the survey continues in order. Answers hidden by a change stay in memory and are omitted on submit. Optional `endings` sets the `complete` and `screen-out` screens; a missing one shows a default heading.
 
 See the [schema](schema.md) for exact constraints and [authoring](authoring.md) for validation.

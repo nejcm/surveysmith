@@ -26,7 +26,7 @@ const links = (await readFile('llms.txt', 'utf8'))
   .replaceAll('](site/', '](')
   .replace(/\]\(([\w-]+)\.md\)/g, ']($1.html)')
   .replace('](README.html)', '](quick-start.html)')
-  .replace(/\]\(((?:docs|examples)\/[^)]+)\)/g, '](https://github.com/nejcm/surveysmith/blob/main/$1)');
+  .replace(/\]\(((?:docs|examples|\.claude)\/[^)]+)\)/g, '](https://github.com/nejcm/surveysmith/blob/main/$1)');
 await writeFile(join(out, 'llms.txt'), links);
 await Bun.build({
   entrypoints: ['site/demo.ts', 'site/custom.tsx'],
