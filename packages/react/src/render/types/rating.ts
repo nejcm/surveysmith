@@ -1,12 +1,10 @@
 import { createElement } from 'react';
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { QuestionRating } from '@surveysmith/core';
 import { SV_CLASS } from '../../contract.js';
-import { ChoiceQuestion } from '../chrome.js';
+import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { answerAt, markAttr, optionInputId, prefilledKeyMatches, questionChrome } from '../shared.js';
-
-type ControlProps = InputHTMLAttributes<HTMLInputElement> & { 'data-sv-prefilled'?: string | undefined };
 
 export function RatingRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionRating;
@@ -19,7 +17,7 @@ export function RatingRenderer({ question: rawQuestion, ctx }: QuestionRendererP
   const max = question.max ?? 5;
   const optionNodes: ReactNode[] = [];
   for (let value = 1; value <= max; value += 1) {
-    const controlProps: ControlProps = {
+    const controlProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: optionInputId(input.def, question.id, value - 1),

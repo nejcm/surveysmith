@@ -15,7 +15,14 @@ export function SurveyPage() {
   return (
     <Survey
       definition={definition}
-      onSubmit={(submission) => fetch('/api/submit', { method: 'POST', body: JSON.stringify(submission) })}
+      onSubmit={async (submission) => {
+        const response = await fetch('/api/submit', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(submission),
+        });
+        if (!response.ok) throw new Error('Submission failed');
+      }}
     />
   );
 }

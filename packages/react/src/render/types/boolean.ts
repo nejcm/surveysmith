@@ -1,12 +1,10 @@
 import { createElement } from 'react';
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { QuestionBoolean } from '@surveysmith/core';
 import { SV_CLASS } from '../../contract.js';
-import { ChoiceQuestion } from '../chrome.js';
+import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { answerAt, markAttr, optionInputId, prefilledKeyMatches, questionChrome } from '../shared.js';
-
-type ControlProps = InputHTMLAttributes<HTMLInputElement> & { 'data-sv-prefilled'?: string | undefined };
 
 const CHOICES: Array<{ value: boolean; label: string }> = [
   { value: true, label: 'Yes' },
@@ -22,7 +20,7 @@ export function BooleanRenderer({ question: rawQuestion, ctx }: QuestionRenderer
   const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
   const invalid = chrome.errors.length > 0;
   const optionNodes: ReactNode[] = CHOICES.map((choice, index) => {
-    const controlProps: ControlProps = {
+    const controlProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: optionInputId(input.def, question.id, index),

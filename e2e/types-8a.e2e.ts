@@ -687,3 +687,56 @@ test.describe('phase 8a review round 4 regressions', () => {
     expect(submission.answers).toEqual({ opt_num: 42, req_num: 7, req_date: '2024-02-29' });
   });
 });
+
+test.describe('phase 9b review regressions', () => {
+  test('editing a focused decimal number preserves the live value', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    const input = page.locator('#sv-input-validity-decimal_num-input');
+    await input.focus();
+    await page.keyboard.type('2.05');
+    await expect(input).toHaveValue('2.05');
+    await page.keyboard.press('Backspace');
+    await expect(input).toHaveValue('2.0');
+    await page.keyboard.type('7');
+    await expect(input).toHaveValue('2.07');
+  });
+
+  test('external survey.back during badInput errors focuses the previous page heading', async ({ page }) => {
+    await loadFixture(page, 'e2e/fixtures/input-required-cycles.json');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page two');
+    const optionalDate = page.locator('#sv-input-required-cycles-opt_date-input');
+    await optionalDate.focus();
+    await page.keyboard.type('02');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    await page.evaluate(() => {
+      (globalThis as unknown as { survey: { back(): void } }).survey.back();
+    });
+    await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Page one');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+  });
+
+  test('external survey.next after editing a bad-input number focuses the error summary', async ({
+    page,
+  }, testInfo) => {
+    test.skip(!testInfo.project.name.includes('-react-'), 'React fixture only');
+    await loadFixture(page, 'e2e/fixtures/input-validity.json');
+    const optionalNumber = page.locator('#sv-input-validity-opt_num-input');
+    await optionalNumber.focus();
+    await page.keyboard.type('1e');
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(3);
+    await page.locator('#sv-input-validity-req_num-input').fill('7');
+    await expect(page.locator('[data-sv-error-summary]')).toHaveCount(0);
+    await page.evaluate(() => {
+      (globalThis as unknown as { survey: { next(): void } }).survey.next();
+    });
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    const links = page.locator('a.sv-error-summary-link');
+    await expect(links).toHaveCount(1);
+    await expect(links).toContainText('Required date: Answer this question.');
+  });
+});

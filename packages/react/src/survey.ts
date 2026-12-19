@@ -245,7 +245,6 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     pendingFocus: new Cell<FocusIntent | null>(null),
     pendingFocusId: new Cell<string | null>(null),
     previousState: new Cell<State | null>(null),
-    skipFocus: new Cell(false),
   }));
   const [notifiedSurvey] = useState(() => new Cell<CoreSurvey | null>(null));
   const setRoot = useCallback(
@@ -260,7 +259,6 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         if (!cell.acting.value) {
           setRankingStatus((previous) => (Object.keys(previous).length === 0 ? previous : {}));
           if (cell.localErrors.value !== null) {
-            cell.skipFocus.set(true);
             updateLocalErrors(null);
           }
           const exit = cell.activeExit.value;
@@ -269,7 +267,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
             cleanupActiveExit();
             setFrozenState(null);
             setPageKey((previousKey) => previousKey + 1);
-            requestFocus('page-heading');
+            requestFocus(focusIntent(cell.previousState.value, survey.getState()) ?? 'page-heading');
           }
         }
         onStoreChange();
@@ -600,7 +598,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       applyAnswer(() => survey.setAnswer(questionId, candidate));
       return;
     }
-    const displayed = localErrors === null ? survey.getState().errors : localErrors;
+    const displayed = cell.localErrors.value === null ? survey.getState().errors : cell.localErrors.value;
     if (Object.keys(displayed).length > 0) clearDisplayedErrors();
   }
 
@@ -615,7 +613,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     const previous = answerAt(survey.getState().answers, question.id);
     const previousValue = typeof previous === 'string' ? previous : '';
     const bad = element.validity.badInput;
-    const displayed = localErrors === null ? survey.getState().errors : localErrors;
+    const displayed = cell.localErrors.value === null ? survey.getState().errors : cell.localErrors.value;
     const errors = displayed[question.id] ?? [];
     const hasInvalidDate = errors.some((issue) => issue.code === 'submission/invalid-date');
     if (bad === hasInvalidDate && previousValue === element.value) return;
@@ -785,11 +783,6 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
   const baseState = frozenState ?? state;
   const viewState: State = localErrors === null ? baseState : { ...baseState, errors: localErrors };
   useEffect(() => {
-    if (cell.skipFocus.value) {
-      cell.skipFocus.set(false);
-      cell.previousState.set(state);
-      return;
-    }
     if (frozenState !== null) {
       cell.previousState.set(state);
       return;

@@ -1,12 +1,10 @@
 import { createElement } from 'react';
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { QuestionNps } from '@surveysmith/core';
 import { SV_CLASS } from '../../contract.js';
-import { ChoiceQuestion } from '../chrome.js';
+import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { answerAt, markAttr, optionInputId, prefilledKeyMatches, questionChrome } from '../shared.js';
-
-type ControlProps = InputHTMLAttributes<HTMLInputElement> & { 'data-sv-prefilled'?: string | undefined };
 
 export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionNps;
@@ -18,7 +16,7 @@ export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProp
   const invalid = chrome.errors.length > 0;
   const optionNodes: ReactNode[] = [];
   for (let value = 0; value <= 10; value += 1) {
-    const controlProps: ControlProps = {
+    const controlProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: optionInputId(input.def, question.id, value),

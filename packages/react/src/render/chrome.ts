@@ -21,6 +21,10 @@ export type SyncedInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'valu
   'data-sv-prefilled'?: string | undefined;
 };
 
+export type OptionControlProps = InputHTMLAttributes<HTMLInputElement> & {
+  'data-sv-prefilled'?: string | undefined;
+};
+
 class InputElementRef {
   private element: HTMLInputElement | null = null;
   get(): HTMLInputElement | null {
@@ -45,7 +49,7 @@ export function SyncedInput({ value, ...props }: SyncedInputProps): ReactNode {
     if (input === null) return;
     const active = input.ownerDocument.activeElement === input;
     const isBad = input.validity.badInput;
-    const skip = (active && !(isBad && value !== '')) || (isBad && value === '');
+    const skip = active && !(isBad && value !== '');
     if (!skip && input.value !== value) input.value = value;
   });
   return h('input', { ...props, defaultValue: initial, ref: attachRef });

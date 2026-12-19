@@ -1,8 +1,8 @@
 import { createElement } from 'react';
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { QuestionSingle } from '@surveysmith/core';
 import { SV_CLASS } from '../../contract.js';
-import { ChoiceQuestion, OtherField } from '../chrome.js';
+import { ChoiceQuestion, OtherField, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import {
   answerAt,
@@ -16,8 +16,6 @@ import {
   resolveLocalizedText,
 } from '../shared.js';
 
-type ControlProps = InputHTMLAttributes<HTMLInputElement> & { 'data-sv-prefilled'?: string | undefined };
-
 export function SingleRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionSingle;
   const { input } = ctx;
@@ -30,7 +28,7 @@ export function SingleRenderer({ question: rawQuestion, ctx }: QuestionRendererP
   const optionNodes: ReactNode[] = orderedOptions(question, input.optionOrder).map((option) => {
     const optionIndex = authoredOptionIndex(question, option.value);
     const inputId = optionInputId(input.def, question.id, optionIndex);
-    const controlProps: ControlProps = {
+    const controlProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: inputId,
@@ -51,7 +49,7 @@ export function SingleRenderer({ question: rawQuestion, ctx }: QuestionRendererP
     );
   });
   if (question.other === true) {
-    const otherProps: ControlProps = {
+    const otherProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: `${chrome.prefix}-${question.id}-other-option`,

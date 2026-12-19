@@ -1,8 +1,8 @@
 import { createElement } from 'react';
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { QuestionAgree } from '@surveysmith/core';
 import { SV_CLASS } from '../../contract.js';
-import { ChoiceQuestion } from '../chrome.js';
+import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import {
   AGREE_LABELS,
@@ -14,8 +14,6 @@ import {
   resolveLocalizedText,
 } from '../shared.js';
 
-type ControlProps = InputHTMLAttributes<HTMLInputElement> & { 'data-sv-prefilled'?: string | undefined };
-
 export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionAgree;
   const { input } = ctx;
@@ -26,7 +24,7 @@ export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
   const invalid = chrome.errors.length > 0;
   const optionNodes: ReactNode[] = AGREE_LABELS.map((label, index) => {
     const value = index + 1;
-    const controlProps: ControlProps = {
+    const controlProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: agreeInputId(input.def, question.id, value),
@@ -48,7 +46,7 @@ export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
     );
   });
   if (question.naOption !== undefined) {
-    const controlProps: ControlProps = {
+    const controlProps: OptionControlProps = {
       className: SV_CLASS.optionInput,
       type: 'radio',
       id: agreeInputId(input.def, question.id, 'na'),
