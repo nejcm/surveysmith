@@ -236,7 +236,15 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   let acting = false;
   let submitting = false;
   let submitError: string | null = null;
-  const rankingStatus: Record<string, string> = {};
+  const rankingStatus: Record<string, string> = Object.create(null);
+  function clearRankingStatus(): void {
+    for (const key of Object.keys(rankingStatus)) delete rankingStatus[key];
+  }
+  function pruneRankingStatus(): void {
+    for (const key of Object.keys(rankingStatus)) {
+      if (!state.page.questions.includes(key)) delete rankingStatus[key];
+    }
+  }
   let destroyed = false;
   let activeExit: ActiveExit | null = null;
   let localErrors: Record<string, Issue[]> | null = null;
@@ -335,10 +343,12 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     }
   }
 
-  function applyAnswer(action: () => void): void {
+  function applyAnswer(action: () => void, keepRankingStatus = false): void {
+    if (!keepRankingStatus) clearRankingStatus();
     withActing(action);
     state = survey.getState();
     localErrors = null;
+    pruneRankingStatus();
     paint();
   }
 
@@ -429,6 +439,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       motionEnabled: motion.enabled(),
       commit: () => {
         localErrors = null;
+        clearRankingStatus();
         let step: StepChangedEvent | null = null;
         const off = survey.on('step-changed', (event) => {
           if (step === null) step = event;
@@ -458,6 +469,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     state = next;
     if (acting) return;
     localErrors = null;
+    clearRankingStatus();
+    pruneRankingStatus();
     if (activeExit) {
       activeExit.handle.cancel();
       cleanupActiveExit();
@@ -530,6 +543,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         exit.handle.cancel();
         cleanupActiveExit();
         localErrors = null;
+        clearRankingStatus();
         withActing(() => survey.back());
         state = survey.getState();
         paint();
@@ -647,8 +661,9 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     values[nextIndex] = swapped;
     const option = question.options.find((candidate) => candidate.value === value);
     const label = option ? resolveLocalizedText(option.label, options.locale) : value;
+    clearRankingStatus();
     rankingStatus[questionId] = `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}`;
-    applyAnswer(() => survey.setAnswer(questionId, values));
+    applyAnswer(() => survey.setAnswer(questionId, values), true);
     const moved = findRankingButton(host, value, direction);
     if (moved) moved.focus();
   }

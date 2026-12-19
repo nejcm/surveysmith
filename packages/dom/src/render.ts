@@ -84,6 +84,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   'submission/step-mismatch': 'Choose a value on an allowed step.',
   'submission/invalid-date': 'Enter a real date in YYYY-MM-DD format.',
   'submission/unknown-row-key': 'Choose an option for this row.',
+  'submission/invalid-ranking': 'Rank every item once in the order you prefer.',
   'submission/invalid-value': 'Enter a valid answer.',
 };
 
@@ -817,6 +818,10 @@ function renderRanking(input: RenderInput, question: QuestionRanking): VNode {
   const chrome = questionChrome(input, question);
   const prefilled = chrome.prefilled;
   const order = rankingOrder(question, input.state.answers);
+  const status =
+    input.rankingStatus !== undefined && Object.hasOwn(input.rankingStatus, question.id)
+      ? (input.rankingStatus[question.id] ?? '')
+      : '';
   const count = order.length;
   const itemNodes: VNode[] = order.map((option, position) => {
     const index = rankingOptionIndex(question, option.value);
@@ -873,7 +878,7 @@ function renderRanking(input: RenderInput, question: QuestionRanking): VNode {
           h('p', {
             key: 'status',
             attrs: { class: `${SV_CLASS.rankingStatus} ${SV_CLASS.visuallyHidden}`, role: 'status' },
-            children: [input.rankingStatus?.[question.id] ?? ''],
+            children: [status],
           }),
         ]),
       }),
@@ -1324,6 +1329,7 @@ function renderGrid(input: RenderInput, question: QuestionGrid, headingTag: Head
 function primaryControlId(
   def: SurveyDefinition,
   question: Question,
+  answers: Answers,
   optionOrder?: (questionId: string) => string[],
 ): string | null {
   switch (question.type) {
@@ -1340,8 +1346,10 @@ function primaryControlId(
     case 'rating':
       return optionInputId(def, question.id, 0);
     case 'ranking': {
-      const first = question.options[0];
-      return first ? rankingMoveId(def, question.id, 0, 'up') : null;
+      const first = rankingOrder(question, answers)[0];
+      if (!first) return null;
+      const index = rankingOptionIndex(question, first.value);
+      return rankingMoveId(def, question.id, index, question.options.length > 1 ? 'down' : 'up');
     }
     case 'text':
     case 'longtext':
@@ -1368,7 +1376,7 @@ function errorTargetId(input: RenderInput, question: Question, issue: Issue): st
     if (isOtherEnabled(question) && selectsOther(question, base)) {
       return otherInputId(input.def, question.id);
     }
-    return primaryControlId(input.def, question, input.optionOrder);
+    return primaryControlId(input.def, question, input.state.answers, input.optionOrder);
   }
   if (question.type === 'grid') {
     const prefix = `/answers/${question.id}/`;
@@ -1381,7 +1389,7 @@ function errorTargetId(input: RenderInput, question: Question, issue: Issue): st
       }
     }
   }
-  return primaryControlId(input.def, question, input.optionOrder);
+  return primaryControlId(input.def, question, input.state.answers, input.optionOrder);
 }
 
 type ErrorGroup = { targetId: string; title: string; messages: string[] };

@@ -178,7 +178,7 @@ function normalizeBase(question: Question, raw: unknown): unknown {
     case 'slider':
     case 'nps':
     case 'rating':
-      return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
+      return typeof raw === 'number' && Number.isFinite(raw) ? (raw === 0 ? 0 : raw) : undefined;
     case 'ranking':
       return Array.isArray(raw) && raw.length > 0 ? raw.slice() : undefined;
     case 'boolean':

@@ -729,6 +729,35 @@ describe('validateSubmission hostile input', () => {
 });
 
 describe('validateSubmission review-round fixes', () => {
+  test('unregistered custom types are rejected with one invalid-value issue', () => {
+    const question = { id: 'c', type: 'future_widget', title: 'Custom widget' } as unknown as Question;
+    const def = (required: boolean): SurveyDefinition => ({
+      schemaVersion: 1,
+      id: 'unregistered',
+      title: 'Unregistered',
+      sections: [{ id: 's', questions: [{ ...question, required } as Question] }],
+    });
+    for (const [required, answers] of [
+      [false, {}],
+      [true, {}],
+      [true, { c: 'hello' }],
+      [false, { c: 'hello' }],
+    ] as const) {
+      const result = validation(def(required), {
+        schemaVersion: 1,
+        surveyId: 'unregistered',
+        definitionHash: 'sha256:abc',
+        answers,
+        hidden: {},
+        meta: { outcome: 'complete' },
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(pairs(result.issues)).toEqual([['submission/invalid-value', '/answers/c']]);
+      }
+    }
+  });
+
   test('phase 8b types validate nps, rating and ranking submissions', () => {
     const def: SurveyDefinition = {
       schemaVersion: 1,

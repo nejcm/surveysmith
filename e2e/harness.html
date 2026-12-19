@@ -42,6 +42,7 @@
             },
           });
           globalThis.survey = mounted.survey;
+          globalThis.mounted = mounted;
           globalThis.def = def;
         } catch (error) {
           globalThis.surveysmithE2eMountError = error instanceof Error ? error.message : String(error);

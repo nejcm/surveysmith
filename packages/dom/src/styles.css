@@ -222,6 +222,12 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr));
   }
 
+  .sv-scale .sv-option {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--sv-space-1);
+  }
+
   .sv-option {
     display: flex;
     align-items: center;
@@ -562,6 +568,12 @@
       border-color: ButtonText;
       background: ButtonFace;
       color: ButtonText;
+    }
+
+    .sv-button[aria-disabled='true'] {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
     }
 
     .sv-error,

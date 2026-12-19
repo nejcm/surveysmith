@@ -77,7 +77,8 @@ test.describe('phase 8b types', () => {
     await expectNoHorizontalScroll(page, '8b required errors');
 
     await pressSummaryLinkKey(page, 'Rank these priorities: Answer this question.');
-    expect((await focused(page)).id).toBe(`${prefix}-priorities-opt-0-up`);
+    expect((await focused(page)).id).toBe(`${prefix}-priorities-opt-0-down`);
+    await expect(page.locator(`#${prefix}-priorities-opt-0-down`)).not.toHaveAttribute('aria-disabled', 'true');
 
     await chooseRadioKey(page, await optionInputId(page, 'recommend', '9'));
     await chooseRadioKey(page, await optionInputId(page, 'stars', '4'));
@@ -225,5 +226,198 @@ test.describe('phase 8b types', () => {
       stars: 5,
       priorities: ['quality', 'speed', 'cost'],
     });
+  });
+
+  test('scale options stay inside their boxes in LTR and RTL', async ({ page }) => {
+    await loadTypes(page);
+    const check = async (dir: 'ltr' | 'rtl') => {
+      const { count, offenders } = await page.evaluate((direction) => {
+        document.documentElement.dir = direction;
+        const boxes = Array.from(document.querySelectorAll<HTMLElement>('.sv-scale .sv-option'));
+        const found: Array<Record<string, unknown>> = [];
+        for (const box of boxes) {
+          const rect = box.getBoundingClientRect();
+          const parentRect = box.parentElement?.getBoundingClientRect();
+          const style = getComputedStyle(box);
+          const inner = {
+            left: rect.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+            right: rect.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+            top: rect.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop),
+            bottom: rect.bottom - parseFloat(style.borderBottomWidth) - parseFloat(style.paddingBottom),
+          };
+          if (
+            parentRect &&
+            (rect.left < parentRect.left - 0.5 ||
+              rect.right > parentRect.right + 0.5 ||
+              rect.top < parentRect.top - 0.5 ||
+              rect.bottom > parentRect.bottom + 0.5)
+          ) {
+            found.push({ type: 'box-outside-parent', value: box.getAttribute('data-sv-value') });
+          }
+          if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) {
+            found.push({ type: 'scroll-overflow', value: box.getAttribute('data-sv-value') });
+          }
+          for (const child of Array.from(box.querySelectorAll<HTMLElement>('input, .sv-agree-value'))) {
+            const childRect = child.getBoundingClientRect();
+            if (
+              childRect.left < inner.left - 0.5 ||
+              childRect.right > inner.right + 0.5 ||
+              childRect.top < inner.top - 0.5 ||
+              childRect.bottom > inner.bottom + 0.5 ||
+              childRect.left < rect.left - 0.5 ||
+              childRect.right > rect.right + 0.5 ||
+              childRect.top < rect.top - 0.5 ||
+              childRect.bottom > rect.bottom + 0.5
+            ) {
+              found.push({
+                type: 'child-outside-box',
+                value: box.getAttribute('data-sv-value'),
+                child: child.tagName.toLowerCase(),
+                childRect: [childRect.left, childRect.top, childRect.right, childRect.bottom],
+                boxRect: [rect.left, rect.top, rect.right, rect.bottom],
+              });
+            }
+          }
+        }
+        return { count: boxes.length, offenders: found };
+      }, dir);
+      expect(count).toBeGreaterThanOrEqual(16);
+      expect(offenders, `scale option overflow in ${dir}`).toEqual([]);
+    };
+    await check('ltr');
+    await check('rtl');
+    await page.evaluate(() => {
+      document.documentElement.dir = '';
+    });
+  });
+
+  test('ranking live region clears across Back/Next and visibleIf hide/show', async ({ page }) => {
+    const prefilled = {
+      recommend: 9,
+      stars: 4,
+      priorities: ['speed', 'quality', 'cost'],
+      optional_nps: 7,
+      five_star: 6,
+      optional_rank: ['c', 'a', 'b'],
+    };
+    await loadTypes(page, encoded(prefilled));
+    const prioritiesStatus = page.locator('[data-sv-id="priorities"] [role="status"]');
+    await tabUntil(
+      page,
+      (info) => info.tag === 'button' && info.id === `${prefix}-priorities-opt-0-down`,
+      'priorities Speed move down',
+    );
+    await page.keyboard.press('Enter');
+    await expect(prioritiesStatus).toHaveText('Item "Speed" moved to position 2 of 3');
+    await chooseRadioKey(page, await optionInputId(page, 'stars', '5'));
+    await expect(prioritiesStatus).toHaveText('');
+    const speedUp = page.locator(`#${prefix}-priorities-opt-0-up`);
+    await speedUp.focus();
+    await page.keyboard.press('Enter');
+    await expect(prioritiesStatus).toHaveText('Item "Speed" moved to position 1 of 3');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('More detail');
+    const optionalStatus = page.locator('[data-sv-id="optional_rank"] [role="status"]');
+    await tabUntil(
+      page,
+      (info) => info.tag === 'button' && info.id === `${prefix}-optional_rank-opt-0-down`,
+      'optional_rank Alpha move down',
+    );
+    await page.keyboard.press('Enter');
+    await expect(optionalStatus).toHaveText('Item "Alpha" moved to position 3 of 3');
+    await pressActionKey(page, 'back');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Feedback');
+    await expect(prioritiesStatus).toHaveText('');
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('More detail');
+    await expect(optionalStatus).toHaveText('');
+    await pressActionKey(page, 'back');
+    await chooseRadioKey(page, await optionInputId(page, 'recommend', '8'));
+    await chooseRadioKey(page, await optionInputId(page, 'recommend', '9'));
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('More detail');
+    await expect(optionalStatus).toHaveText('');
+  });
+
+  test('programmatic setAnswer clears the live region so a repeated move mutates it', async ({ page }) => {
+    await loadTypes(
+      page,
+      encoded({
+        recommend: 9,
+        stars: 4,
+        priorities: ['speed', 'quality', 'cost'],
+        optional_nps: 7,
+        five_star: 6,
+        optional_rank: ['c', 'a', 'b'],
+      }),
+    );
+    const status = page.locator('[data-sv-id="priorities"] [role="status"]');
+    await tabUntil(
+      page,
+      (info) => info.tag === 'button' && info.id === `${prefix}-priorities-opt-0-down`,
+      'priorities Speed move down',
+    );
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Item "Speed" moved to position 2 of 3');
+    await page.evaluate(() => {
+      (globalThis as unknown as { survey: { setAnswer(id: string, value: unknown): void } }).survey.setAnswer(
+        'priorities',
+        ['speed', 'quality', 'cost'],
+      );
+    });
+    await expect(status).toHaveText('');
+    await expect(
+      page
+        .locator('[data-sv-id="priorities"] ol li')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-sv-value'))),
+    ).resolves.toEqual(['speed', 'quality', 'cost']);
+    await page.evaluate(() => {
+      const element = document.querySelector('[data-sv-id="priorities"] [role="status"]');
+      const root = globalThis as unknown as { statusMutations: number };
+      root.statusMutations = 0;
+      if (element) {
+        const observer = new MutationObserver((records) => {
+          root.statusMutations += records.length;
+        });
+        observer.observe(element, { subtree: true, childList: true, characterData: true });
+      }
+    });
+    await tabUntil(
+      page,
+      (info) => info.tag === 'button' && info.id === `${prefix}-priorities-opt-0-down`,
+      'priorities Speed move down again',
+    );
+    await page.keyboard.press('Enter');
+    await expect(status).toHaveText('Item "Speed" moved to position 2 of 3');
+    expect(
+      await page.evaluate(() => (globalThis as unknown as { statusMutations: number }).statusMutations),
+    ).toBeGreaterThan(0);
+  });
+
+  test('destroy tears down ranking live state without remounting or throwing', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await loadTypes(page);
+    await tabUntil(
+      page,
+      (info) => info.tag === 'button' && info.id === `${prefix}-priorities-opt-0-down`,
+      'priorities Speed move down',
+    );
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-sv-id="priorities"] [role="status"]')).toHaveText(
+      'Item "Speed" moved to position 2 of 3',
+    );
+    await page.evaluate(() => {
+      (globalThis as unknown as { mounted: { destroy(): void } }).mounted.destroy();
+    });
+    await expect(page.locator('.sv-root')).toHaveCount(0);
+    await page.evaluate(() => {
+      (globalThis as unknown as { survey: { setAnswer(id: string, value: unknown): void } }).survey.setAnswer(
+        'priorities',
+        ['cost', 'quality', 'speed'],
+      );
+    });
+    expect(pageErrors).toEqual([]);
+    await expect(page.locator('.sv-root')).toHaveCount(0);
   });
 });

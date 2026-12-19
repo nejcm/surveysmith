@@ -75,8 +75,8 @@ export function answerIssue(code: string, path: string, message: string, hint?: 
     : { code, severity: 'error', path, message, hint };
 }
 
-function issue(code: string, path: string, hint?: string): Issue {
-  return answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint);
+function issue(code: string, path: string, _hint?: string): Issue {
+  return answerIssue(code, path, code.slice(code.indexOf('/') + 1));
 }
 
 export function ownProp(object: unknown, key: string): unknown {
@@ -311,12 +311,12 @@ export function isQuestionAnswered(question: Question, answers: Answers, context
   return questionAnswerState(question, answers, context).answered;
 }
 
-function wrongShape(path: string, expected: string, id: string): Issue {
-  return issue('submission/wrong-shape', path, `${expected} for ${id}`);
+function wrongShape(path: string): Issue {
+  return issue('submission/wrong-shape', path);
 }
 
 function optionNotInList(path: string): Issue {
-  return issue('submission/option-not-in-list', path, 'Options');
+  return issue('submission/option-not-in-list', path);
 }
 
 export function codePointLength(value: string): number {
@@ -336,25 +336,25 @@ function validateOtherKey(id: string, selected: boolean, answers: Answers, other
   const raw = ownProp(answers, `${id}.other`);
   if (!selected) {
     if (raw !== undefined && !(typeof raw === 'string' && raw.trim() === '')) {
-      issues.push(issue('submission/other-not-selected', otherPath, `Clear ${id}`));
+      issues.push(issue('submission/other-not-selected', otherPath));
     }
     return;
   }
   if (raw === undefined) {
-    issues.push(issue('submission/missing-other', otherPath, `Add ${id}`));
+    issues.push(issue('submission/missing-other', otherPath));
     return;
   }
   if (typeof raw !== 'string') {
-    issues.push(wrongShape(otherPath, 'a string', `${id}.other`));
+    issues.push(wrongShape(otherPath));
     return;
   }
   const trimmed = raw.trim();
   if (trimmed === '') {
-    issues.push(issue('submission/missing-other', otherPath, `Add ${id}`));
+    issues.push(issue('submission/missing-other', otherPath));
     return;
   }
   if (codePointLength(trimmed) > TEXT_LIMIT) {
-    issues.push(issue('submission/too-long', otherPath, `Max ${TEXT_LIMIT}`));
+    issues.push(issue('submission/too-long', otherPath));
   }
 }
 
@@ -369,7 +369,7 @@ function validateChoice(question: QuestionSingle | QuestionDropdown, answers: An
 
   if (raw !== undefined && raw !== '') {
     if (typeof raw !== 'string') {
-      issues.push(wrongShape(path, 'a string', id));
+      issues.push(wrongShape(path));
     } else if (raw === 'other' && otherEnabled) {
       selectedOther = true;
     } else if (!validOptions.has(raw)) {
@@ -393,14 +393,14 @@ function validateMulti(question: QuestionMulti, answers: Answers, root: string):
 
   if (raw !== undefined) {
     if (!Array.isArray(raw)) {
-      issues.push(wrongShape(path, 'an array', id));
+      issues.push(wrongShape(path));
     } else {
       for (let index = 0; index < raw.length; index += 1) {
         if (issues.length >= VALIDATION_ISSUE_LIMIT) return issues;
         const value = ownProp(raw, String(index));
         const elementPath = `${path}/${index}`;
         if (typeof value !== 'string') {
-          issues.push(wrongShape(elementPath, 'a string', id));
+          issues.push(wrongShape(elementPath));
           continue;
         }
         if (selected.has(value)) {
@@ -419,7 +419,7 @@ function validateMulti(question: QuestionMulti, answers: Answers, root: string):
         selected.size > 1 &&
         question.options.some((option) => option.exclusive === true && selected.has(option.value))
       ) {
-        issues.push(issue('submission/exclusive-conflict', path, 'Exclusive'));
+        issues.push(issue('submission/exclusive-conflict', path));
       }
     }
   }
@@ -435,7 +435,7 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
   const raw = ownProp(answers, id);
   if (raw === undefined) return issues;
   if (!isPlainObject(raw)) {
-    issues.push(wrongShape(path, 'an object', id));
+    issues.push(wrongShape(path));
     return issues;
   }
   const rowValues = new Set(question.rows.map((row) => row.value));
@@ -445,32 +445,32 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
   try {
     rowKeys = Object.keys(raw);
   } catch {
-    issues.push(wrongShape(path, 'an object', id));
+    issues.push(wrongShape(path));
     return issues;
   }
   for (const rowKey of rowKeys) {
     if (issues.length >= VALIDATION_ISSUE_LIMIT) return issues;
     const rowPath = `${path}/${escapePointerSegment(rowKey)}`;
     if (!rowValues.has(rowKey)) {
-      issues.push(issue('submission/unknown-row-key', rowPath, 'Rows'));
+      issues.push(issue('submission/unknown-row-key', rowPath));
       continue;
     }
     const rowValue = ownProp(raw, rowKey);
     if (rowValue === undefined) {
-      if (isAccessor(raw, rowKey)) issues.push(wrongShape(rowPath, 'a string', `${id}.${rowKey}`));
+      if (isAccessor(raw, rowKey)) issues.push(wrongShape(rowPath));
       continue;
     }
     if (question.mode === 'single') {
       if (rowValue === '') continue;
       if (typeof rowValue !== 'string') {
-        issues.push(wrongShape(rowPath, 'a string', `${id}.${rowKey}`));
+        issues.push(wrongShape(rowPath));
         continue;
       }
       if (!columnValues.has(rowValue)) issues.push(optionNotInList(rowPath));
       continue;
     }
     if (!Array.isArray(rowValue)) {
-      issues.push(wrongShape(rowPath, 'an array', `${id}.${rowKey}`));
+      issues.push(wrongShape(rowPath));
       continue;
     }
     if (rowValue.length === 0) continue;
@@ -480,7 +480,7 @@ function validateGrid(question: QuestionGrid, answers: Answers, root: string): I
       const columnValue = ownProp(rowValue, String(index));
       const elementPath = `${rowPath}/${index}`;
       if (typeof columnValue !== 'string') {
-        issues.push(wrongShape(elementPath, 'a string', `${id}.${rowKey}`));
+        issues.push(wrongShape(elementPath));
         continue;
       }
       if (seen.has(columnValue)) {
@@ -506,10 +506,10 @@ function validateScale(
   if (question.type === 'agree' && raw === 'na') {
     return Object.hasOwn(question, 'naOption') && question.naOption !== undefined ? [] : [optionNotInList(path)];
   }
-  if (typeof raw !== 'number') return [wrongShape(path, 'an integer', id)];
+  if (typeof raw !== 'number') return [wrongShape(path)];
   const max = question.type === 'agree' ? 5 : question.type === 'nps' ? 10 : (question.max ?? 5);
   const min = question.type === 'nps' ? 0 : 1;
-  if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < min || raw > max) {
+  if (!Number.isInteger(raw) || raw < min || raw > max) {
     return [issue('submission/out-of-range', path)];
   }
   return [];
@@ -520,7 +520,7 @@ function validateRanking(question: QuestionRanking, answers: Answers, root: stri
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   const path = basePath(root, id);
-  if (!Array.isArray(raw)) return [wrongShape(path, 'an array', id)];
+  if (!Array.isArray(raw)) return [wrongShape(path)];
   if (raw.length === 0) return [];
   const needed = new Set(question.options.map((option) => option.value));
   let ok = raw.length === needed.size;
@@ -536,8 +536,8 @@ function validateNumeric(question: QuestionNumber | QuestionSlider, answers: Ans
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   const path = basePath(root, id);
-  if (typeof raw !== 'number') return [wrongShape(path, 'a number', id)];
-  if (!Number.isFinite(raw)) return [issue('submission/out-of-range', path, 'Number')];
+  if (typeof raw !== 'number') return [wrongShape(path)];
+  if (!Number.isFinite(raw)) return [issue('submission/out-of-range', path)];
   if ((question.min !== undefined && raw < question.min) || (question.max !== undefined && raw > question.max)) {
     return [issue('submission/out-of-range', path)];
   }
@@ -545,7 +545,7 @@ function validateNumeric(question: QuestionNumber | QuestionSlider, answers: Ans
   if (step !== undefined) {
     const base = question.min ?? 0;
     if (!Number.isFinite(step) || step <= 0 || !isNearInteger((raw - base) / step)) {
-      return [issue('submission/step-mismatch', path, 'Step')];
+      return [issue('submission/step-mismatch', path)];
     }
   }
   return [];
@@ -556,7 +556,7 @@ function validateBoolean(question: QuestionBoolean, answers: Answers, root: stri
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   if (typeof raw === 'boolean') return [];
-  return [wrongShape(basePath(root, id), 'a boolean', id)];
+  return [wrongShape(basePath(root, id))];
 }
 
 function validateDate(question: QuestionDate, answers: Answers, root: string): Issue[] {
@@ -564,8 +564,8 @@ function validateDate(question: QuestionDate, answers: Answers, root: string): I
   const raw = ownProp(answers, id);
   if (raw === undefined || raw === '') return [];
   const path = basePath(root, id);
-  if (typeof raw !== 'string') return [wrongShape(path, 'a string', id)];
-  return isValidDateString(raw) ? [] : [issue('submission/invalid-date', path, 'Date')];
+  if (typeof raw !== 'string') return [wrongShape(path)];
+  return isValidDateString(raw) ? [] : [issue('submission/invalid-date', path)];
 }
 
 function validateText(question: QuestionText | QuestionLongtext, answers: Answers, root: string): Issue[] {
@@ -575,7 +575,7 @@ function validateText(question: QuestionText | QuestionLongtext, answers: Answer
   const raw = ownProp(answers, id);
   if (raw === undefined || raw === '') return issues;
   if (typeof raw !== 'string') {
-    issues.push(wrongShape(path, 'a string', id));
+    issues.push(wrongShape(path));
     return issues;
   }
   if (raw.trim() === '') return issues;
@@ -583,10 +583,10 @@ function validateText(question: QuestionText | QuestionLongtext, answers: Answer
   const length = codePointLength(raw);
   const maxLength = Math.min(question.maxLength ?? TEXT_LIMIT, TEXT_LIMIT);
   if (question.minLength !== undefined && length < question.minLength) {
-    issues.push(issue('submission/too-short', path, `Min ${question.minLength}`));
+    issues.push(issue('submission/too-short', path));
   }
   if (length > maxLength) {
-    issues.push(issue('submission/too-long', path, `Max ${maxLength}`));
+    issues.push(issue('submission/too-long', path));
   }
   if (
     length <= maxLength &&
@@ -595,7 +595,7 @@ function validateText(question: QuestionText | QuestionLongtext, answers: Answer
     question.format === 'email' &&
     !isValidEmail(raw)
   ) {
-    issues.push(issue('submission/invalid-format', path, 'Email'));
+    issues.push(issue('submission/invalid-format', path));
   }
   return issues;
 }
@@ -611,28 +611,23 @@ function validateCustom(
   const raw = ownProp(answers, id);
   if (raw === undefined) return [];
   const custom = findCustomType(question, context?.types);
-  if (!custom) return [issue('submission/invalid-value', path, `Fix ${id}`)];
-  if (!context) return [issue('submission/invalid-value', path, `Fix ${id}`)];
+  if (!custom) return [issue('submission/invalid-value', path)];
+  if (!context) return [issue('submission/invalid-value', path)];
   try {
     const empty = custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw);
     if (empty) return [];
     const messages = custom.validate(raw, question, { def: context.def, answers, hidden: context.hidden ?? {} });
     if (messages === null) return [];
     if (!Array.isArray(messages)) {
-      return [issue('submission/invalid-value', path, `Fix ${id}`)];
+      return [issue('submission/invalid-value', path)];
     }
     return messages
       .slice(0, VALIDATION_ISSUE_LIMIT)
       .map((message) =>
-        answerIssue(
-          'submission/invalid-value',
-          path,
-          typeof message === 'string' ? message : String(message),
-          `Fix ${id}`,
-        ),
+        answerIssue('submission/invalid-value', path, typeof message === 'string' ? message : String(message)),
       );
   } catch {
-    return [issue('submission/invalid-value', path, `Fix ${id}`)];
+    return [issue('submission/invalid-value', path)];
   }
 }
 
@@ -671,7 +666,7 @@ export function validateQuestionValue(
       return validateDate(question, answers, root);
     case 'info':
       if (ownProp(answers, question.id) === undefined) return [];
-      return [issue('submission/unknown-id', path, 'Question id')];
+      return [issue('submission/unknown-id', path)];
     default:
       return validateCustom(question, answers, root, options.context);
   }
@@ -686,5 +681,5 @@ export function validateRequiredAnswer(
   if (!questionAnswerState(question, answers, options.context).missing) return [];
   const root = options.root ?? '/answers';
   const path = basePath(root, question.id);
-  return [issue('submission/missing-required', path, `Answer ${question.id}`)];
+  return [issue('submission/missing-required', path)];
 }

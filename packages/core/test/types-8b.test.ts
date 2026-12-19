@@ -46,7 +46,7 @@ describe('phase 8b answer validation', () => {
   test('rating accepts integers 1..max with default 5 and custom max', () => {
     for (let value = 1; value <= 5; value += 1) expect(validateQuestionValue(rating, { q: value })).toEqual([]);
     for (let value = 1; value <= 7; value += 1) expect(validateQuestionValue(rating7, { q: value })).toEqual([]);
-    for (const value of [0, 6, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const value of [0, -0, 6, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(pairs(validateQuestionValue(rating, { q: value }))).toEqual([['submission/out-of-range', '/answers/q']]);
     }
     expect(pairs(validateQuestionValue(rating7, { q: 8 }))).toEqual([['submission/out-of-range', '/answers/q']]);
@@ -55,6 +55,43 @@ describe('phase 8b answer validation', () => {
     expect(pairs(validateRequiredAnswer({ ...rating, required: true }, {}))).toEqual([
       ['submission/missing-required', '/answers/q'],
     ]);
+  });
+
+  test('ranking rejects sparse, accessor, huge and reserved-name arrays without coercion', () => {
+    const sparse: unknown[] = [];
+    sparse.length = 3;
+    sparse[0] = 'a';
+    sparse[2] = 'c';
+    expect(pairs(validateQuestionValue(ranking, { q: sparse }))).toEqual([
+      ['submission/invalid-ranking', '/answers/q'],
+    ]);
+
+    let getterCalled = false;
+    const accessor: unknown[] = ['a'];
+    Object.defineProperty(accessor, '1', {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        return 'b';
+      },
+    });
+    accessor.length = 2;
+    expect(pairs(validateQuestionValue(ranking, { q: accessor }))).toEqual([
+      ['submission/invalid-ranking', '/answers/q'],
+    ]);
+    expect(getterCalled).toBe(false);
+
+    const huge = Array.from({ length: 1_000_000 }, () => 'a');
+    expect(pairs(validateQuestionValue(ranking, { q: huge }))).toEqual([['submission/invalid-ranking', '/answers/q']]);
+
+    for (const value of [
+      ['__proto__', 'constructor', 'prototype'],
+      ['constructor', 'prototype', '__proto__'],
+    ]) {
+      expect(pairs(validateQuestionValue(ranking, { q: value }))).toEqual([
+        ['submission/invalid-ranking', '/answers/q'],
+      ]);
+    }
   });
 
   test('ranking accepts full permutations and rejects missing, duplicate, unknown and wrong shapes', () => {
@@ -151,6 +188,51 @@ describe('phase 8b submission, state and prefill', () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(pairs(result.issues)).toContainEqual([code, path]);
     }
+  });
+
+  test('nps -0 is accepted and normalized to 0 in clean answers and prefill; rating -0 is rejected', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'negative-zero',
+      title: 'Negative zero',
+      sections: [
+        {
+          id: 'main',
+          questions: [
+            { ...nps, id: 'score' },
+            { ...rating, id: 'stars' },
+          ],
+        },
+      ],
+    };
+    const clean = validateSubmission(def, {
+      schemaVersion: 1,
+      surveyId: 'negative-zero',
+      definitionHash: `sha256:${'0'.repeat(64)}`,
+      answers: { score: -0, stars: 1 },
+      hidden: {},
+      meta: { outcome: 'complete' },
+    });
+    expect(clean.ok).toBe(true);
+    if (clean.ok) {
+      expect(clean.clean.answers.score).toBe(0);
+      expect(Object.is(clean.clean.answers.score, -0)).toBe(false);
+    }
+    const badRating = validateSubmission(def, {
+      schemaVersion: 1,
+      surveyId: 'negative-zero',
+      definitionHash: `sha256:${'0'.repeat(64)}`,
+      answers: { stars: -0 },
+      hidden: {},
+      meta: { outcome: 'complete' },
+    });
+    expect(badRating.ok).toBe(false);
+    if (!badRating.ok) expect(pairs(badRating.issues)).toEqual([['submission/out-of-range', '/answers/stars']]);
+
+    const prefill = parsePrefill(def, `#prefill=${encodeURIComponent('{"score":-0}')}`);
+    expect(prefill.rejected).toEqual([]);
+    expect(prefill.answers.score).toBe(0);
+    expect(Object.is(prefill.answers.score, -0)).toBe(false);
   });
 
   test('untouched optional 8b types are absent from state and submission', () => {

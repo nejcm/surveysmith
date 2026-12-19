@@ -1,5 +1,6 @@
 import type { Question, QuestionGrid, QuestionMulti, SurveyDefinition } from './types.generated.js';
 import type { Answers, HiddenValues, Issue, QuestionType, Submission, SubmissionMeta } from './types.js';
+import { BUILTIN_TYPE_NAMES } from './types.js';
 import {
   answerIssue,
   codePointLength,
@@ -77,16 +78,16 @@ function validatePrefilledEntry(
   key: string,
   target: KeyTarget,
   types: readonly QuestionType[] | undefined,
-  add: (code: string, path: string, hint?: string) => void,
+  add: (code: string, path: string) => void,
 ): void {
   const keyPath = `/meta/prefilled/${escapePointerSegment(key)}`;
   const value = ownProp(prefilled, key);
   if (value === undefined) {
-    add('submission/invalid-metadata', keyPath, 'Edit meta');
+    add('submission/invalid-metadata', keyPath);
     return;
   }
   if (target.kind === 'other') {
-    if (!validOtherText(value)) add('submission/invalid-metadata', keyPath, 'Edit meta');
+    if (!validOtherText(value)) add('submission/invalid-metadata', keyPath);
     return;
   }
   const question = target.question;
@@ -96,7 +97,7 @@ function validatePrefilledEntry(
   const issues = validateQuestionValue(question, temp, { root: '/meta/prefilled', context }).filter(
     (issue) => issue.code !== 'submission/missing-other' && issue.code !== 'submission/other-not-selected',
   );
-  if (issues.length > 0) add('submission/invalid-metadata', keyPath, 'Edit meta');
+  if (issues.length > 0) add('submission/invalid-metadata', keyPath);
 }
 
 function orderMulti(question: QuestionMulti, values: readonly unknown[]): string[] {
@@ -191,7 +192,7 @@ function normalizeQuestionAnswer(
     case 'nps':
     case 'rating':
       if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
-      setOwn(out, id, raw);
+      setOwn(out, id, raw === 0 ? 0 : raw);
       return;
     case 'ranking':
       if (!Array.isArray(raw) || raw.length === 0) return;
@@ -264,13 +265,13 @@ function validateSubmissionChecked(
     }
     issues.push(issue);
   };
-  const add = (code: string, path: string, hint?: string): void => {
-    record(answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint));
+  const add = (code: string, path: string): void => {
+    record(answerIssue(code, path, code.slice(code.indexOf('/') + 1)));
   };
   const fail = (): SubmissionValidationResult =>
     truncated ? { ok: false, issues, truncated: true } : { ok: false, issues };
-  const shape = (path: string, hint = 'Bad shape'): void => {
-    add('submission/invalid-shape', path, hint);
+  const shape = (path: string): void => {
+    add('submission/invalid-shape', path);
   };
 
   if (!isPlainObject(submission)) {
@@ -280,7 +281,7 @@ function validateSubmissionChecked(
 
   for (const key of Object.keys(submission)) {
     if (truncated) break;
-    if (!TOP_LEVEL_KEYS.has(key)) shape('', 'Unknown');
+    if (!TOP_LEVEL_KEYS.has(key)) shape('');
   }
   const readMap = (key: string): Record<string, unknown> | null => {
     if (!Object.hasOwn(submission, key)) {
@@ -296,11 +297,11 @@ function validateSubmissionChecked(
   };
   if (!Object.hasOwn(submission, 'schemaVersion')) shape('/schemaVersion');
   else if (ownProp(submission, 'schemaVersion') !== 1) {
-    add('submission/schema-version', '/schemaVersion', '1');
+    add('submission/schema-version', '/schemaVersion');
   }
   if (!Object.hasOwn(submission, 'surveyId')) shape('/surveyId');
   else if (ownProp(submission, 'surveyId') !== def.id) {
-    add('submission/survey-mismatch', '/surveyId', def.id);
+    add('submission/survey-mismatch', '/surveyId');
   }
   if (!Object.hasOwn(submission, 'definitionHash')) shape('/definitionHash');
   else if (typeof ownProp(submission, 'definitionHash') !== 'string') shape('/definitionHash');
@@ -314,22 +315,22 @@ function validateSubmissionChecked(
   if (meta) {
     for (const key of Object.keys(meta)) {
       if (truncated) break;
-      if (!META_KEYS.has(key)) shape(`/meta/${escapePointerSegment(key)}`, 'Unknown');
+      if (!META_KEYS.has(key)) shape(`/meta/${escapePointerSegment(key)}`);
     }
     const outcome = ownProp(meta, 'outcome');
     if (outcome !== 'complete' && outcome !== 'screen-out') {
-      add('submission/invalid-metadata', '/meta/outcome', 'Edit meta');
+      add('submission/invalid-metadata', '/meta/outcome');
     }
     if (Object.hasOwn(meta, 'prefilled')) {
       const prefilled = ownProp(meta, 'prefilled');
       if (!isPlainObject(prefilled)) {
-        add('submission/invalid-metadata', '/meta/prefilled', 'Edit meta');
+        add('submission/invalid-metadata', '/meta/prefilled');
       } else {
         for (const key of Object.keys(prefilled)) {
           if (truncated) break;
           const target = classifyKey(key, index);
           if (!target) {
-            add('submission/invalid-metadata', `/meta/prefilled/${escapePointerSegment(key)}`, 'Edit meta');
+            add('submission/invalid-metadata', `/meta/prefilled/${escapePointerSegment(key)}`);
             continue;
           }
           validatePrefilledEntry(def, prefilled, key, target, types, add);
@@ -337,12 +338,12 @@ function validateSubmissionChecked(
       }
     }
     if (Object.hasOwn(meta, 'startToken') && typeof ownProp(meta, 'startToken') !== 'string') {
-      add('submission/invalid-metadata', '/meta/startToken', 'Edit meta');
+      add('submission/invalid-metadata', '/meta/startToken');
     }
     if (Object.hasOwn(meta, 'client')) {
       const client = ownProp(meta, 'client');
       if (!isPlainObject(client)) {
-        add('submission/wrong-shape', '/meta/client', 'Object');
+        add('submission/wrong-shape', '/meta/client');
       } else {
         let serialized: string | undefined;
         try {
@@ -351,11 +352,11 @@ function validateSubmissionChecked(
           serialized = undefined;
         }
         if (typeof serialized !== 'string' || !serialized.startsWith('{')) {
-          add('submission/wrong-shape', '/meta/client', 'Object');
+          add('submission/wrong-shape', '/meta/client');
         } else {
           const limit = options.maxClientBytes ?? 4096;
           if (utf8Bytes(serialized) > limit) {
-            add('submission/client-too-large', '/meta/client', 'Shrink');
+            add('submission/client-too-large', '/meta/client');
           } else {
             clientJson = serialized;
           }
@@ -370,7 +371,7 @@ function validateSubmissionChecked(
       const keyPath = `/hidden/${escapePointerSegment(key)}`;
       const field = index.hiddenById.get(key);
       if (!field) {
-        add('submission/unknown-hidden', keyPath, 'Declared');
+        add('submission/unknown-hidden', keyPath);
         continue;
       }
       const value = ownProp(hidden, key);
@@ -386,7 +387,7 @@ function validateSubmissionChecked(
         continue;
       }
       if (field.values !== undefined && !(Array.isArray(field.values) && field.values.includes(value))) {
-        add('submission/unknown-hidden-value', keyPath, 'Allowed');
+        add('submission/unknown-hidden-value', keyPath);
       }
     }
   }
@@ -398,7 +399,7 @@ function validateSubmissionChecked(
     if (meta) {
       const outcome = ownProp(meta, 'outcome');
       if ((outcome === 'complete' || outcome === 'screen-out') && outcome !== path.end) {
-        add('submission/invalid-metadata', '/meta/outcome', 'Edit meta');
+        add('submission/invalid-metadata', '/meta/outcome');
       }
     }
     for (const key of Object.keys(answers)) {
@@ -406,11 +407,11 @@ function validateSubmissionChecked(
       const keyPath = `/answers/${escapePointerSegment(key)}`;
       const target = classifyKey(key, index);
       if (!target) {
-        add('submission/unknown-id', keyPath, 'Question');
+        add('submission/unknown-id', keyPath);
         continue;
       }
       if (!path.visible.has(target.question.id)) {
-        add('submission/hidden-answer', keyPath, 'Hidden');
+        add('submission/hidden-answer', keyPath);
       }
     }
     const context: AnswerLookupContext = { def, hidden: hidden as HiddenValues, types };
@@ -418,6 +419,12 @@ function validateSubmissionChecked(
       if (truncated) break;
       const question = entry.question;
       if (!path.visible.has(question.id) || question.type === 'info') continue;
+      if (!BUILTIN_TYPE_NAMES.has(question.type) && !findCustomType(question, types)) {
+        record(
+          answerIssue('submission/invalid-value', `/answers/${escapePointerSegment(question.id)}`, 'invalid-value'),
+        );
+        continue;
+      }
       for (const issue of validateQuestionValue(question, answers, { root: '/answers', context })) record(issue);
       if (truncated) break;
       for (const issue of validateRequiredAnswer(question, answers, { root: '/answers', context })) record(issue);

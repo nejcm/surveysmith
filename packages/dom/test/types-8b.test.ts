@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { State, SurveyDefinition } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../src/contract';
-import { renderSurvey, type RenderInput } from '../src/render';
+import { errorMessage, renderSurvey, type RenderInput } from '../src/render';
 import { attr, byKey, byTag, hasAttr, props, textOf } from './tree';
 
 function def(): SurveyDefinition {
@@ -200,7 +200,7 @@ describe('phase 8b renderers', () => {
     expect(attr(byTag(findQuestion(changed, 'order'), 'ol')[0] ?? changed, SV_ATTR.prefilled)).toBeUndefined();
   });
 
-  test('errors associate with scale radios and ranking controls and link to first move button', () => {
+  test('errors associate with scale radios and ranking controls and link to enabled first move button', () => {
     const tree = render({
       state: state(
         { recommend: 0, stars: 3 },
@@ -238,6 +238,36 @@ describe('phase 8b renderers', () => {
     const links = byTag(summary, 'a');
     expect(attr(links[0] ?? summary, 'href')).toBe('#sv-dom-8b-recommend-opt-0');
     expect(attr(links[1] ?? summary, 'href')).toBe('#sv-dom-8b-stars-opt-0');
-    expect(attr(links[2] ?? summary, 'href')).toBe('#sv-dom-8b-order-opt-0-up');
+    expect(attr(links[2] ?? summary, 'href')).toBe('#sv-dom-8b-order-opt-0-down');
+  });
+
+  test('ranking error summary targets the first rendered item and maps invalid-ranking message', () => {
+    const tree = render({
+      state: state(
+        { order: ['cost', 'speed', 'quality'] },
+        {
+          order: [
+            {
+              code: 'submission/invalid-ranking',
+              severity: 'error',
+              path: '/answers/order',
+              message: 'invalid-ranking',
+            },
+          ],
+        },
+      ),
+    });
+    const link = byTag(byKey(tree, 'error-summary') ?? tree, 'a')[0] ?? tree;
+    expect(attr(link, 'href')).toBe('#sv-dom-8b-order-opt-2-down');
+    expect(textOf(link)).toBe('Rank priorities: Rank every item once in the order you prefer.');
+    expect(
+      errorMessage({ code: 'submission/invalid-ranking', severity: 'error', path: '/answers/order', message: '' }),
+    ).toBe('Rank every item once in the order you prefer.');
+  });
+
+  test('ranking ignores inherited live-region status entries', () => {
+    const inherited = Object.create({ order: 'Item "Speed" moved to position 2 of 3' }) as Record<string, string>;
+    const tree = render({ rankingStatus: inherited });
+    expect(textOf(byKey(findQuestion(tree, 'order'), 'status') ?? tree)).toBe('');
   });
 });
