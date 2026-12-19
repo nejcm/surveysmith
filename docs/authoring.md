@@ -15,7 +15,7 @@
 The implemented question types are `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `date` and `slider` (`nps`, `rating` and `ranking` are schema-valid only until phase 8b).
 
 - `dropdown` uses `options` like `single` but has no `other` or `shuffle`.
-- `number` accepts `min`, `max` and `step`; `step` is measured from `min ?? 0`, and a finite number without `step` is any value in bounds.
+- `number` accepts `min`, `max` and `step`; `step` is measured from `min ?? 0`, and a finite number without `step` is any value in bounds (the rendered input uses `step="any"`).
 - `boolean` stores `true` or `false` (`false` counts as answered).
 - `date` stores a real Gregorian `YYYY-MM-DD` date (no time or time zone; leap years are checked).
 - `slider` requires `min` and `max`, optional `step` (defaults to `1` from `min`), and starts with no answer until the respondent moves it or chooses the minimum; the `No answer` control clears it so an untouched slider is never submitted as a value.

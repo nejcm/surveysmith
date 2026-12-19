@@ -28,6 +28,10 @@ function encoded(value: unknown): string {
   return `#prefill=${encodeURIComponent(JSON.stringify(value))}`;
 }
 
+function summaryIssues(result: ReturnType<typeof parsePrefill>): [string, string][] {
+  return pairs(result.rejected);
+}
+
 describe('phase 8a answer validation', () => {
   test('dropdown validates option membership and empty values', () => {
     expect(validateQuestionValue(dropdown, { q: 'si' })).toEqual([]);
@@ -230,6 +234,122 @@ describe('phase 8a submissions, state and prefill', () => {
 
     const empty = parsePrefill(def, encoded({ country: '', age: undefined, flag: false, day: '', score: undefined }));
     expect(empty).toEqual({ answers: { flag: false }, rejected: [], rejectedCount: 0 });
+  });
+
+  test('untouched optional 8a types are omitted from toSubmission and clean answers', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'optional-8a',
+      title: 'Optional 8a',
+      sections: [
+        {
+          id: 'main',
+          questions: [
+            { ...dropdown, id: 'country' },
+            { ...number, id: 'age' },
+            { ...boolean, id: 'flag' },
+            { ...date, id: 'day' },
+            { ...slider, id: 'score' },
+          ],
+        },
+      ],
+    };
+    const survey = createSurvey(def);
+    const built = survey.toSubmission(`sha256:${'0'.repeat(64)}`);
+    expect(built.answers).toEqual({});
+    for (const key of ['country', 'age', 'flag', 'day', 'score']) {
+      expect(Object.hasOwn(built.answers, key)).toBe(false);
+    }
+    const result = validateSubmission(def, built);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.clean.answers).toEqual({});
+    const withZero = validateSubmission(def, { ...built, answers: { score: 0 } });
+    expect(withZero.ok).toBe(true);
+    if (withZero.ok) expect(withZero.clean.answers).toEqual({ score: 0 });
+  });
+
+  test('hidden answers of every 8a type are scrubbed and rejected', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'hidden-8a',
+      title: 'Hidden 8a',
+      sections: [
+        {
+          id: 'main',
+          questions: [{ ...boolean, id: 'show' }],
+        },
+        {
+          id: 'hidden',
+          visibleIf: { q: 'show', eq: true },
+          questions: [
+            { ...dropdown, id: 'country' },
+            { ...number, id: 'age' },
+            { ...boolean, id: 'flag' },
+            { ...date, id: 'day' },
+            { ...slider, id: 'score' },
+          ],
+        },
+      ],
+    };
+    const hiddenAnswers = {
+      show: false,
+      country: 'si',
+      age: 4,
+      flag: true,
+      day: '2024-02-29',
+      score: 5,
+    };
+    const survey = createSurvey(def, { answers: hiddenAnswers });
+    const submitted = survey.toSubmission(`sha256:${'0'.repeat(64)}`);
+    expect(submitted.answers).toEqual({ show: false });
+    const clean = validateSubmission(def, submitted);
+    expect(clean.ok).toBe(true);
+    if (clean.ok) expect(clean.clean.answers).toEqual({ show: false });
+
+    for (const [key, value] of [
+      ['country', 'si'],
+      ['age', 4],
+      ['flag', true],
+      ['day', '2024-02-29'],
+      ['score', 5],
+    ] as const) {
+      const tampered = validateSubmission(def, {
+        ...submitted,
+        answers: { ...submitted.answers, [key]: value },
+      });
+      expect(tampered.ok).toBe(false);
+      if (!tampered.ok) {
+        expect(pairs(tampered.issues)).toContainEqual(['submission/hidden-answer', `/answers/${key}`]);
+      }
+    }
+  });
+
+  test('prefill round trip handles numeric bounds and calendar edge values', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'prefill-edges',
+      title: 'Edges',
+      sections: [
+        {
+          id: 'main',
+          questions: [
+            { id: 'n', type: 'number', title: 'Number' },
+            { id: 's', type: 'slider', title: 'Slider', min: -5, max: 5 },
+            { id: 'd', type: 'date', title: 'Date' },
+          ],
+        },
+      ],
+    };
+    const edges = { n: -2.5, s: 0, d: '2000-02-29' };
+    expect(parsePrefill(def, encoded(edges))).toEqual({ answers: edges, rejected: [], rejectedCount: 0 });
+    expect(parsePrefill(def, encoded({ d: '0001-01-01' })).answers).toEqual({ d: '0001-01-01' });
+    expect(parsePrefill(def, encoded({ d: '9999-12-31' })).answers).toEqual({ d: '9999-12-31' });
+    expect(summaryIssues(parsePrefill(def, encoded({ d: '1900-02-29' })))).toEqual([
+      ['submission/invalid-date', '/prefill/d'],
+    ]);
+    const overflow = parsePrefill(def, `#prefill=${encodeURIComponent('{"n":1e309}')}`);
+    expect(overflow.answers).toEqual({});
+    expect(summaryIssues(overflow)).toEqual([['submission/out-of-range', '/prefill/n']]);
   });
 
   test('respondent prompt exposes constraints and factual agent kind for the types', () => {

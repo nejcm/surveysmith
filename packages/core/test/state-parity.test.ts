@@ -328,16 +328,18 @@ function runSequence(
         }
         continue;
       }
-      if (question.type !== 'single' && question.type !== 'multi' && question.type !== 'grid') continue;
       let tamperedAnswers: Answers | undefined;
       let expectedPath: string | undefined;
-      if (question.type === 'single') {
+      let expectedCode: string | undefined;
+      if (question.type === 'single' || question.type === 'dropdown') {
         tamperedAnswers = { ...submission.answers, [question.id]: '__not_an_option__' };
         expectedPath = `/answers/${question.id}`;
+        expectedCode = 'submission/option-not-in-list';
       } else if (question.type === 'multi') {
         tamperedAnswers = { ...submission.answers, [question.id]: ['__not_an_option__'] };
         expectedPath = `/answers/${question.id}/0`;
-      } else if (question.rows.length > 0) {
+        expectedCode = 'submission/option-not-in-list';
+      } else if (question.type === 'grid' && question.rows.length > 0) {
         const row = question.rows[0]!;
         tamperedAnswers = {
           ...submission.answers,
@@ -348,15 +350,25 @@ function runSequence(
           question.mode === 'single'
             ? `/answers/${question.id}/${row.value}`
             : `/answers/${question.id}/${row.value}/0`;
+        expectedCode = 'submission/option-not-in-list';
+      } else if (question.type === 'number' || question.type === 'slider') {
+        tamperedAnswers = { ...submission.answers, [question.id]: '__not_a_number__' };
+        expectedPath = `/answers/${question.id}`;
+        expectedCode = 'submission/wrong-shape';
+      } else if (question.type === 'boolean') {
+        tamperedAnswers = { ...submission.answers, [question.id]: '__not_a_boolean__' };
+        expectedPath = `/answers/${question.id}`;
+        expectedCode = 'submission/wrong-shape';
+      } else if (question.type === 'date') {
+        tamperedAnswers = { ...submission.answers, [question.id]: '2026-02-30' };
+        expectedPath = `/answers/${question.id}`;
+        expectedCode = 'submission/invalid-date';
       }
-      if (!tamperedAnswers || !expectedPath) continue;
+      if (!tamperedAnswers || !expectedPath || !expectedCode) continue;
       const result = validateSubmission(def, { ...submission, answers: tamperedAnswers });
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.issues.map((issue) => [issue.code, issue.path])).toContainEqual([
-          'submission/option-not-in-list',
-          expectedPath,
-        ]);
+        expect(result.issues.map((issue) => [issue.code, issue.path])).toContainEqual([expectedCode, expectedPath]);
       }
       optionTampers += 1;
       optionTamperTypes[question.type] = (optionTamperTypes[question.type] ?? 0) + 1;
@@ -395,7 +407,16 @@ test('parity: state-machine submissions are accepted and tampered submissions re
   );
   let totalHiddenTampered = 0;
   let totalOptionTampers = 0;
-  const optionTamperTypes: Record<string, number> = { single: 0, multi: 0, grid: 0 };
+  const optionTamperTypes: Record<string, number> = {
+    single: 0,
+    multi: 0,
+    grid: 0,
+    dropdown: 0,
+    number: 0,
+    boolean: 0,
+    date: 0,
+    slider: 0,
+  };
   let totalBackRevisions = 0;
   let totalHiddenRetained = 0;
   let totalSequences = 0;
@@ -427,6 +448,11 @@ test('parity: state-machine submissions are accepted and tampered submissions re
   expect(optionTamperTypes.single).toBeGreaterThan(0);
   expect(optionTamperTypes.multi).toBeGreaterThan(0);
   expect(optionTamperTypes.grid).toBeGreaterThan(0);
+  expect(optionTamperTypes.dropdown).toBeGreaterThan(0);
+  expect(optionTamperTypes.number).toBeGreaterThan(0);
+  expect(optionTamperTypes.boolean).toBeGreaterThan(0);
+  expect(optionTamperTypes.date).toBeGreaterThan(0);
+  expect(optionTamperTypes.slider).toBeGreaterThan(0);
   expect(totalBackRevisions).toBeGreaterThan(0);
   expect(totalHiddenRetained).toBeGreaterThan(0);
 });

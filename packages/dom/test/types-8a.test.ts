@@ -109,8 +109,18 @@ describe('phase 8a native renderers', () => {
     expect(attr(input ?? question, 'min')).toBe('0');
     expect(attr(input ?? question, 'max')).toBe('120');
     expect(attr(input ?? question, 'step')).toBe('1');
+    expect(attr(input ?? question, 'inputmode')).toBe('numeric');
     expect(hasAttr(input ?? question, 'required')).toBe(true);
     expect(attr(byKey(question, 'label') ?? question, 'for')).toBe('sv-dom-8a-age-input');
+
+    const free = def();
+    const age = free.sections[0]?.questions.find((candidate) => candidate.id === 'age');
+    if (!age || age.type !== 'number') throw new Error('missing age');
+    delete age.step;
+    const freeTree = render({ def: free });
+    const freeInput = byId(findQuestion(freeTree, 'age'), 'sv-dom-8a-age-input');
+    expect(attr(freeInput ?? freeTree, 'step')).toBe('any');
+    expect(attr(freeInput ?? freeTree, 'inputmode')).toBe('decimal');
   });
 
   test('boolean renders a required yes/no native radio group', () => {
@@ -133,6 +143,7 @@ describe('phase 8a native renderers', () => {
     const input = byId(question, 'sv-dom-8a-day-input');
     expect(attr(input ?? question, 'type')).toBe('date');
     expect(attr(input ?? question, 'value')).toBe('2024-02-29');
+    expect(attr(input ?? question, 'placeholder')).toBe('YYYY-MM-DD');
     expect(hasAttr(input ?? question, 'required')).toBe(true);
   });
 
@@ -148,12 +159,16 @@ describe('phase 8a native renderers', () => {
     expect(attr(range ?? question, 'step')).toBe('5');
     expect(attr(range ?? question, 'value')).toBe('0');
     expect(attr(range ?? question, 'aria-valuetext')).toBe('No answer');
+    expect(hasAttr(range ?? question, 'required')).toBe(false);
     expect(output?.tag).toBe('output');
     expect(attr(output ?? question, 'for')).toBe('sv-dom-8a-score-input');
     expect(textOf(output ?? question)).toBe('No answer');
     expect(attr(none ?? question, 'type')).toBe('checkbox');
     expect(attr(none ?? question, SV_ATTR.sliderNone)).toBe('score');
     expect(props(none ?? question).checked).toBe(true);
+    expect(attr(none ?? question, 'aria-labelledby')).toBe('sv-dom-8a-score-none-label sv-dom-8a-score-label');
+    expect(byId(question, 'sv-dom-8a-score-label')?.tag).toBe('label');
+    expect(byId(question, 'sv-dom-8a-score-none-label')?.tag).toBe('span');
     expect(attr(question, SV_ATTR.state)).toBe('normal');
 
     const answered = render({ state: state({ score: 50 }) });

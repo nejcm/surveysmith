@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "input-validity",
+  "title": "Input validity",
+  "pagination": "single-page",
+  "sections": [
+    {
+      "id": "main",
+      "questions": [
+        { "id": "opt_num", "type": "number", "title": "Optional number" },
+        { "id": "opt_date", "type": "date", "title": "Optional date" },
+        {
+          "id": "req_num",
+          "type": "number",
+          "title": "Required number",
+          "required": true,
+          "min": 0,
+          "max": 10,
+          "step": 1
+        },
+        { "id": "req_date", "type": "date", "title": "Required date", "required": true },
+        { "id": "decimal_num", "type": "number", "title": "Decimal number", "min": 0, "max": 10 },
+        { "id": "wheel_num", "type": "number", "title": "Wheel number", "min": 0, "max": 100 }
+      ]
+    }
+  ]
+}

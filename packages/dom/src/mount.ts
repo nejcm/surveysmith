@@ -10,7 +10,7 @@ import type {
 } from '@surveysmith/core';
 import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
 import { parsePrefill } from '@surveysmith/core/agent';
-import { SV_ATTR, SV_CLASS } from './contract.js';
+import { SV_ATTR, SV_BAD_INPUT, SV_CLASS } from './contract.js';
 import {
   beginTransition,
   createMotionController,
@@ -143,8 +143,16 @@ function patchChildren(
   }
 }
 
+function hasBadInput(element: Element): boolean {
+  return (
+    element instanceof HTMLInputElement &&
+    (element.type === 'number' || element.type === 'date') &&
+    element.validity.badInput
+  );
+}
+
 function patchElement(doc: Document, element: Element, oldNode: VNode, newNode: VNode): void {
-  const skipValue = shouldSkipValuePatch(newNode.tag, element === doc.activeElement);
+  const skipValue = shouldSkipValuePatch(newNode.tag, element === doc.activeElement) || hasBadInput(element);
   const oldAttrs = oldNode.attrs ?? {};
   const newAttrs = newNode.attrs ?? {};
   for (const name of Object.keys(oldAttrs)) {
@@ -515,6 +523,32 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     }
   }
 
+  function syncInputAnswer(element: HTMLInputElement | HTMLTextAreaElement, questionId: string, type: string): void {
+    if (type === 'text' || type === 'longtext') {
+      applyAnswer(() => survey.setAnswer(questionId, element.value));
+      return;
+    }
+    if (type === 'date') {
+      const bad = element instanceof HTMLInputElement && element.validity.badInput;
+      const value = bad ? SV_BAD_INPUT : element.value;
+      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+      return;
+    }
+    if (type === 'number' || type === 'slider') {
+      if (element instanceof HTMLInputElement && element.validity.badInput) {
+        applyAnswer(() => survey.setAnswer(questionId, SV_BAD_INPUT));
+        return;
+      }
+      const value = element.value;
+      if (value === '') {
+        applyAnswer(() => survey.setAnswer(questionId, undefined));
+        return;
+      }
+      const numeric = Number(value);
+      applyAnswer(() => survey.setAnswer(questionId, numeric));
+    }
+  }
+
   function onInput(event: Event): void {
     const element = event.target;
     if (!(element instanceof Element) || !root.contains(element)) return;
@@ -530,26 +564,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (questionHost === null) return;
     const questionId = questionHost.getAttribute(SV_ATTR.id);
     const type = questionHost.getAttribute(SV_ATTR.type);
-    if (questionId === null) return;
-    if (type === 'text' || type === 'longtext') {
-      const value = element.value;
-      applyAnswer(() => survey.setAnswer(questionId, value));
-      return;
-    }
-    if (type === 'date') {
-      const value = element.value;
-      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
-      return;
-    }
-    if (type === 'number' || type === 'slider') {
-      const value = element.value;
-      if (value === '') {
-        applyAnswer(() => survey.setAnswer(questionId, undefined));
-        return;
-      }
-      const numeric = Number(value);
-      if (Number.isFinite(numeric)) applyAnswer(() => survey.setAnswer(questionId, numeric));
-    }
+    if (questionId === null || type === null) return;
+    if (type !== 'text' && type !== 'longtext' && type !== 'date' && type !== 'number' && type !== 'slider') return;
+    if (element instanceof HTMLInputElement && (element.type === 'checkbox' || element.type === 'radio')) return;
+    syncInputAnswer(element, questionId, type);
   }
 
   function onChange(event: Event): void {
@@ -569,6 +587,10 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       if (type !== 'dropdown') return;
       const value = element.value;
       applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+      return;
+    }
+    if (type === 'number' || type === 'date') {
+      syncInputAnswer(element, questionId, type);
       return;
     }
     if (element.type !== 'radio' && element.type !== 'checkbox') return;
@@ -635,6 +657,28 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     }
   }
 
+  function onKeyUp(event: KeyboardEvent): void {
+    const element = event.target;
+    if (!(element instanceof HTMLInputElement) || !root.contains(element) || element.type !== 'date') return;
+    const questionHost = element.closest(`[${SV_ATTR.type}]`);
+    if (questionHost === null) return;
+    const questionId = questionHost.getAttribute(SV_ATTR.id);
+    const type = questionHost.getAttribute(SV_ATTR.type);
+    if (questionId !== null && type === 'date') syncInputAnswer(element, questionId, type);
+  }
+
+  function onWheel(event: WheelEvent): void {
+    const element = event.target;
+    if (
+      element instanceof HTMLInputElement &&
+      element.type === 'number' &&
+      element === doc.activeElement &&
+      root.contains(element)
+    ) {
+      event.preventDefault();
+    }
+  }
+
   function onClick(event: MouseEvent): void {
     const element = event.target;
     if (!(element instanceof Element) || !root.contains(element)) return;
@@ -669,6 +713,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
   target.addEventListener('change', onChange);
   target.addEventListener('click', onClick);
   target.addEventListener('submit', onSubmitForm);
+  target.addEventListener('wheel', onWheel, { passive: false });
+  target.addEventListener('keyup', onKeyUp);
 
   return {
     survey,
@@ -684,6 +730,8 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       target.removeEventListener('change', onChange);
       target.removeEventListener('click', onClick);
       target.removeEventListener('submit', onSubmitForm);
+      target.removeEventListener('wheel', onWheel);
+      target.removeEventListener('keyup', onKeyUp);
       root.remove();
     },
   };

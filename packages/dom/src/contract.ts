@@ -1,3 +1,5 @@
+export const SV_BAD_INPUT = '\u0000invalid';
+
 export const SV_ATTR = {
   id: 'data-sv-id',
   type: 'data-sv-type',

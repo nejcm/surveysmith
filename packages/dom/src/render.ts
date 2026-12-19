@@ -17,7 +17,7 @@ import type {
   State,
   SurveyDefinition,
 } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from './contract.js';
+import { SV_ATTR, SV_BAD_INPUT, SV_CLASS } from './contract.js';
 import type { VNode, VNodeChild, VNodeProps } from './vdom.js';
 
 export type RenderInput = {
@@ -867,7 +867,16 @@ function renderNumber(input: RenderInput, question: QuestionNumber): VNode {
           value,
           min: question.min === undefined ? undefined : String(question.min),
           max: question.max === undefined ? undefined : String(question.max),
-          step: question.step === undefined ? undefined : String(question.step),
+          step: question.step === undefined ? 'any' : String(question.step),
+          inputmode:
+            question.step !== undefined &&
+            Number.isInteger(question.step) &&
+            question.min !== undefined &&
+            question.min >= 0 &&
+            Number.isInteger(question.min) &&
+            (question.max === undefined || question.max >= 0)
+              ? 'numeric'
+              : 'decimal',
           required: chrome.required ? '' : undefined,
           'aria-invalid': markAttr(chrome.errors.length > 0),
           [SV_ATTR.prefilled]: markAttr(prefilled),
@@ -921,7 +930,7 @@ function renderBoolean(input: RenderInput, question: QuestionBoolean): VNode {
 function renderDate(input: RenderInput, question: QuestionDate): VNode {
   const chrome = questionChrome(input, question);
   const raw = answerAt(input.state.answers, question.id);
-  const value = typeof raw === 'string' ? raw : '';
+  const value = typeof raw === 'string' && raw !== SV_BAD_INPUT ? raw : '';
   const inputId = textInputId(input.def, question.id);
   const prefilled = prefilledKeyMatches(input, question, question.id);
   return h('div', {
@@ -944,6 +953,7 @@ function renderDate(input: RenderInput, question: QuestionDate): VNode {
           id: inputId,
           name: `${chrome.prefix}-${question.id}`,
           value,
+          placeholder: 'YYYY-MM-DD',
           required: chrome.required ? '' : undefined,
           'aria-invalid': markAttr(chrome.errors.length > 0),
           [SV_ATTR.prefilled]: markAttr(prefilled),
@@ -963,6 +973,8 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
   const inputId = textInputId(input.def, question.id);
   const outputId = `${chrome.prefix}-${question.id}-value`;
   const noneId = sliderNoneId(input.def, question.id);
+  const labelId = `${chrome.prefix}-${question.id}-label`;
+  const noneLabelId = `${chrome.prefix}-${question.id}-none-label`;
   const prefilled = prefilledKeyMatches(input, question, question.id);
   return h('div', {
     key: `question-${question.id}`,
@@ -970,7 +982,7 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
     children: nonNullChildren([
       h('label', {
         key: 'label',
-        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId, id: labelId },
         children: chrome.titleChildren,
       }),
       chrome.descriptionNode,
@@ -990,7 +1002,6 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
               max: String(question.max),
               step: String(question.step ?? 1),
               value: String(rangeValue),
-              required: chrome.required ? '' : undefined,
               'aria-valuetext': display,
               'aria-invalid': markAttr(chrome.errors.length > 0),
               [SV_ATTR.prefilled]: markAttr(prefilled),
@@ -1016,13 +1027,14 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
               type: 'checkbox',
               id: noneId,
               [SV_ATTR.sliderNone]: question.id,
+              'aria-labelledby': `${noneLabelId} ${labelId}`,
               'aria-describedby': chrome.describedBy,
             },
             props: { checked: !hasAnswer },
           }),
           h('span', {
             key: 'label',
-            attrs: { class: SV_CLASS.optionLabel },
+            attrs: { class: SV_CLASS.optionLabel, id: noneLabelId },
             children: ['No answer'],
           }),
         ],
