@@ -15,6 +15,7 @@ export const SV_ATTR = {
   otherInput: 'data-sv-other-input',
   action: 'data-sv-action',
   motionToggle: 'data-sv-motion-toggle',
+  sliderNone: 'data-sv-slider-none',
 } as const;
 
 export const SV_CLASS = {
@@ -54,6 +55,8 @@ export const SV_CLASS = {
   gridTitle: 'sv-grid-title',
   agree: 'sv-agree',
   agreeValue: 'sv-agree-value',
+  slider: 'sv-slider',
+  sliderValue: 'sv-slider-value',
   info: 'sv-info',
   infoTitle: 'sv-info-title',
   required: 'sv-required',

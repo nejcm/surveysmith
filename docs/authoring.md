@@ -10,6 +10,16 @@
 - Identifiers match `^[a-z][a-z0-9_]*$` and are unique across sections, questions and hidden fields. Do not use `hidden`, `__proto__`, `constructor` or `prototype`.
 - Conditions and `next` rules only reference earlier questions or hidden fields, and `goto` only jumps to a later section.
 
+## Question types
+
+The implemented question types are `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `date` and `slider` (`nps`, `rating` and `ranking` are schema-valid only until phase 8b).
+
+- `dropdown` uses `options` like `single` but has no `other` or `shuffle`.
+- `number` accepts `min`, `max` and `step`; `step` is measured from `min ?? 0`, and a finite number without `step` is any value in bounds.
+- `boolean` stores `true` or `false` (`false` counts as answered).
+- `date` stores a real Gregorian `YYYY-MM-DD` date (no time or time zone; leap years are checked).
+- `slider` requires `min` and `max`, optional `step` (defaults to `1` from `min`), and starts with no answer until the respondent moves it or chooses the minimum; the `No answer` control clears it so an untouched slider is never submitted as a value.
+
 ## Authoring loop
 
 1. **Read** [llms.txt](../llms.txt), the schema and the complete [sample survey](../examples/sample-survey/survey.yaml).

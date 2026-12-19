@@ -737,11 +737,11 @@ describe('validateSubmission review-round fixes', () => {
       sections: [
         {
           id: 's',
-          questions: [{ id: 'num', type: 'number', title: 'Number', required: true }],
+          questions: [{ id: 'nps', type: 'nps', title: 'NPS', required: true }],
         },
       ],
     };
-    for (const answers of [{}, { num: 5 }]) {
+    for (const answers of [{}, { nps: 5 }]) {
       const result = validation(def, {
         schemaVersion: 1,
         surveyId: 'unsupported',
@@ -753,7 +753,7 @@ describe('validateSubmission review-round fixes', () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.truncated).toBeUndefined();
-        expect(pairs(result.issues)).toEqual([['submission/invalid-value', '/answers/num']]);
+        expect(pairs(result.issues)).toEqual([['submission/invalid-value', '/answers/nps']]);
       }
     }
   });

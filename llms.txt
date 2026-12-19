@@ -21,6 +21,6 @@
 
 ## Notes
 
-- The schema defines 15 question types; the current core and DOM adapters implement `single`, `multi`, `grid`, `agree`, `text`, `longtext` and `info` (the other eight are schema-validated only until their runtime phase).
+- The schema defines 15 question types; the current core and DOM adapters implement `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `date` and `slider` (`nps`, `rating` and `ranking` are schema-validated only until phase 8b).
 - Conditions and `next` jumps only reference earlier questions and later sections.
 - `core`, `dom` and `server` have zero runtime dependencies; the CLI depends only on `yaml`, `ajv` and `@surveysmith/core`.

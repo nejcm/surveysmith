@@ -5,9 +5,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { checkA11y, expectNoHorizontalScroll } from './helpers';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const validFixtures = readdirSync(join(root, 'fixtures/valid'))
-  .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
-  .toSorted();
+const validFixtures = [
+  ...readdirSync(join(root, 'fixtures/valid'))
+    .filter((name) => name.endsWith('.yaml') || name.endsWith('.json'))
+    .map((name) => `fixtures/valid/${name}`),
+  ...['boolean', 'date', 'dropdown', 'number', 'slider'].map((name) => `fixtures/schema-only/${name}.yaml`),
+].toSorted();
 
 async function loadHarness(page: Page, defPath: string): Promise<void> {
   await page.goto(`/e2e/harness.html?def=${encodeURIComponent(defPath)}`);
@@ -23,7 +26,7 @@ test.describe('valid fixtures render', () => {
     test(`fixture ${name} mounts and is accessible`, async ({ page }) => {
       const pageErrors: string[] = [];
       page.on('pageerror', (error) => pageErrors.push(error.message));
-      await loadHarness(page, `fixtures/valid/${name}`);
+      await loadHarness(page, name);
       await expect(page.locator('.sv-root')).toBeVisible();
       expect(pageErrors).toEqual([]);
       await checkA11y(page, `fixture ${name}`);

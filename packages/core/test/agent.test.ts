@@ -551,8 +551,12 @@ describe('parsePrefill answer validation and normalization', () => {
       .filter((name) => /\.(yaml|yml|json)$/.test(name) && !name.endsWith('.expect.json'))
       .toSorted();
     expect(names.length).toBeGreaterThan(5);
+    const schemaOnly = ['boolean', 'date', 'dropdown', 'number', 'slider'].map((name) =>
+      join(rootDir, 'fixtures/schema-only', `${name}.yaml`),
+    );
     const paths = [
       ...names.map((name) => join(rootDir, 'fixtures/valid', name)),
+      ...schemaOnly,
       join(rootDir, 'examples/sample-survey/survey.yaml'),
     ];
     for (const path of paths) {

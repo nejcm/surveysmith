@@ -95,6 +95,13 @@ const features: [string, (def: SurveyDefinition) => boolean][] = [
     (def) => firstTypes.every((type) => allQuestions(def).some((question) => question.type === type)),
   ],
   [
+    'Extra: phase 8a types',
+    (def) =>
+      ['dropdown', 'number', 'boolean', 'date', 'slider'].every((type) =>
+        allQuestions(def).some((question) => question.type === type),
+      ),
+  ],
+  [
     'LP §3 Single choice with "Other" text',
     (def) => allQuestions(def).some((question) => question.type === 'single' && question.other === true),
   ],

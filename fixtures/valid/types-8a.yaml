@@ -1,0 +1,61 @@
+schemaVersion: 1
+id: types-8a
+title: 'Phase 8a question types'
+pagination: section
+hidden:
+  - id: src
+sections:
+  - id: main
+    title: 'Details'
+    questions:
+      - id: country
+        type: dropdown
+        title: 'Country'
+        required: true
+        options:
+          - { value: si, label: 'Slovenia' }
+          - { value: de, label: 'Germany' }
+      - id: age
+        type: number
+        title: 'Age'
+        required: true
+        min: 0
+        max: 120
+        step: 1
+      - id: subscribed
+        type: boolean
+        title: 'Subscribe to updates'
+        required: true
+      - id: visited
+        type: date
+        title: 'When did you last visit?'
+        required: true
+      - id: satisfaction
+        type: slider
+        title: 'Satisfaction'
+        required: true
+        min: 0
+        max: 100
+        step: 5
+  - id: followup
+    visibleIf: { q: subscribed, eq: true }
+    questions:
+      - id: visits
+        type: number
+        title: 'How many visits this year?'
+        min: 1
+        max: 10
+      - id: followup_score
+        type: slider
+        title: 'Optional follow-up score'
+        min: 0
+        max: 10
+  - id: german
+    visibleIf: { q: country, eq: de }
+    questions:
+      - id: city
+        type: dropdown
+        title: 'City'
+        options:
+          - { value: berlin, label: 'Berlin' }
+          - { value: munich, label: 'Munich' }

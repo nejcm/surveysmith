@@ -32,11 +32,38 @@ function loadFixture(path: string): SurveyDefinition {
   return (path.endsWith('.json') ? JSON.parse(contents) : Bun.YAML.parse(contents)) as SurveyDefinition;
 }
 
+const SUPPORTED_TYPES = new Set([
+  'single',
+  'multi',
+  'grid',
+  'agree',
+  'text',
+  'longtext',
+  'info',
+  'dropdown',
+  'number',
+  'boolean',
+  'date',
+  'slider',
+]);
+
+function schemaOnlyFixtures(): string[] {
+  return readdirSync(join(rootDir, 'fixtures/schema-only'))
+    .filter((name) => /\.(yaml|yml|json)$/.test(name) && !name.endsWith('.expect.json'))
+    .toSorted()
+    .map((name) => join(rootDir, 'fixtures/schema-only', name))
+    .filter((path) => {
+      const def = loadFixture(path);
+      return def.sections.every((section) => section.questions.every((question) => SUPPORTED_TYPES.has(question.type)));
+    });
+}
+
 function validFixturePaths(): string[] {
   const paths = readdirSync(join(rootDir, 'fixtures/valid'))
     .filter((name) => /\.(yaml|yml|json)$/.test(name) && !name.endsWith('.expect.json'))
     .toSorted()
     .map((name) => join(rootDir, 'fixtures/valid', name));
+  paths.push(...schemaOnlyFixtures());
   paths.push(join(rootDir, 'examples/sample-survey/survey.yaml'));
   return paths;
 }

@@ -1,0 +1,119 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  checkA11y,
+  chooseRadioKey,
+  expectNoHorizontalScroll,
+  optionInputId,
+  pressActionKey,
+  tabUntil,
+  typeIntoKey,
+  waitForSubmission,
+} from './helpers';
+
+const prefix = 'sv-types-8a';
+
+async function loadTypes(page: Page, fragment = ''): Promise<void> {
+  await page.goto(`/e2e/harness.html?def=fixtures/valid/types-8a.yaml${fragment}`);
+  await page.waitForFunction(() => (globalThis as unknown as Record<string, unknown>).surveysmithE2eMounted === true);
+  const mountError = await page.evaluate(
+    () => (globalThis as unknown as Record<string, unknown>).surveysmithE2eMountError ?? null,
+  );
+  expect(mountError).toBeNull();
+  await expect(page.locator('.sv-root')).toBeVisible();
+}
+
+async function chooseSelectOption(page: Page, id: string, label: string): Promise<void> {
+  await tabUntil(page, (info) => info.tag === 'select' && info.id === id, `select ${id}`);
+  await page.locator(`#${id}`).selectOption({ label });
+}
+
+test.describe('phase 8a types', () => {
+  test('renders, validates, completes and submits with no-answer slider omitted', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await loadTypes(page);
+    expect(pageErrors).toEqual([]);
+    await checkA11y(page, '8a initial');
+    await expectNoHorizontalScroll(page, '8a initial');
+
+    const slider = page.locator(`#${prefix}-satisfaction-input`);
+    const sliderNone = page.locator(`#${prefix}-satisfaction-none`);
+    await expect(slider).toHaveAttribute('type', 'range');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'No answer');
+    await expect(page.locator(`#${prefix}-satisfaction-value`)).toHaveText('No answer');
+    await expect(sliderNone).toBeChecked();
+
+    await pressActionKey(page, 'submit');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(5);
+    await checkA11y(page, '8a required errors');
+    await expectNoHorizontalScroll(page, '8a required errors');
+
+    await chooseSelectOption(page, `${prefix}-country-input`, 'Slovenia');
+    await typeIntoKey(page, `${prefix}-age-input`, '42');
+    await chooseRadioKey(page, await optionInputId(page, 'subscribed', 'true'));
+    await page.locator(`#${prefix}-visited-input`).fill('2024-02-29');
+    await tabUntil(
+      page,
+      (info) => info.type === 'checkbox' && info.id === `${prefix}-satisfaction-none`,
+      'slider no-answer checkbox',
+    );
+    await page.keyboard.press('Space');
+    await expect(slider).toBeEnabled();
+    await expect(slider).not.toHaveAttribute('aria-valuetext', 'No answer');
+    await page.keyboard.press('Shift+Tab');
+    await expect(slider).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    const currentValue = await slider.inputValue();
+    expect(Number(currentValue)).toBeGreaterThanOrEqual(5);
+    await expect(slider).toHaveAttribute('aria-valuetext', currentValue);
+    await expect(page.locator(`#${prefix}-satisfaction-value`)).toHaveText(currentValue);
+
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Phase 8a question types');
+    await expect(page.locator(`#${prefix}-followup_score-none`)).toBeChecked();
+    await checkA11y(page, '8a followup');
+    await expectNoHorizontalScroll(page, '8a followup');
+    await pressActionKey(page, 'submit');
+
+    const submission = (await waitForSubmission(page)) as {
+      answers: Record<string, unknown>;
+      meta: { outcome: string };
+    };
+    expect(submission.meta.outcome).toBe('complete');
+    expect(submission.answers).toEqual({
+      country: 'si',
+      age: 42,
+      subscribed: true,
+      visited: '2024-02-29',
+      satisfaction: Number(currentValue),
+    });
+    expect(submission.answers).not.toHaveProperty('followup_score');
+  });
+
+  test('prefills values, marks controls and reports invalid answers', async ({ page }) => {
+    const payload = encodeURIComponent(
+      JSON.stringify({
+        country: 'de',
+        age: 30,
+        subscribed: true,
+        visited: '2024-02-29',
+        satisfaction: 50,
+        followup_score: 3,
+        bad: 'ignored',
+      }),
+    );
+    await loadTypes(page, `#prefill=${payload}`);
+    await checkA11y(page, '8a prefilled');
+    await expect(page.locator('[data-sv-notice="prefilled"]')).toContainText('6 answers were prefilled');
+    await expect(page.locator('[data-sv-notice="prefill-rejected"]')).toContainText('1 prefilled answer was invalid');
+    await expect(page.locator(`#${prefix}-country-input`)).toHaveValue('de');
+    await expect(page.locator(`#${prefix}-age-input`)).toHaveValue('30');
+    await expect(page.locator(`#${prefix}-subscribed-opt-0`)).toBeChecked();
+    await expect(page.locator(`#${prefix}-visited-input`)).toHaveValue('2024-02-29');
+    await expect(page.locator(`#${prefix}-satisfaction-input`)).toHaveValue('50');
+    await expect(page.locator(`#${prefix}-satisfaction-value`)).toHaveText('50');
+    await expect(page.locator(`[data-sv-id="satisfaction"]`)).toHaveAttribute('data-sv-prefilled', 'true');
+    await expect(page.locator(`#${prefix}-satisfaction-input`)).toHaveAttribute('data-sv-prefilled', 'true');
+  });
+});

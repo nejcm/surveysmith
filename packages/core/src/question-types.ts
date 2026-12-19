@@ -13,43 +13,30 @@ function builtinMessages(
   return issues.length === 0 ? null : issues.map((issue) => issue.code);
 }
 
-const builtinTypeEntries: QuestionType[] = [
-  {
-    type: 'single',
+function builtinEntry(type: Question['type']): QuestionType {
+  return {
+    type,
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('single', value),
-  },
-  {
-    type: 'multi',
-    validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('multi', value),
-  },
-  {
-    type: 'grid',
-    validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('grid', value),
-  },
-  {
-    type: 'agree',
-    validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('agree', value),
-  },
-  {
-    type: 'text',
-    validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('text', value),
-  },
-  {
-    type: 'longtext',
-    validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('longtext', value),
-  },
-  {
-    type: 'info',
-    validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue('info', value),
-  },
-];
+    isEmpty: (value) => isEmptyValue(type, value),
+  };
+}
+
+const builtinTypeEntries: QuestionType[] = (
+  [
+    'single',
+    'multi',
+    'grid',
+    'agree',
+    'text',
+    'longtext',
+    'info',
+    'dropdown',
+    'number',
+    'boolean',
+    'date',
+    'slider',
+  ] as const
+).map(builtinEntry);
 
 export const builtinTypes: readonly QuestionType[] = Object.freeze(
   builtinTypeEntries.map((type) => Object.freeze(type)),

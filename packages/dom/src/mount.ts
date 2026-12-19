@@ -73,7 +73,11 @@ function syncProps(
   const next = newProps ?? {};
   const keys = new Set([...Object.keys(old), ...Object.keys(next)]);
   if (keys.has('value') && !skipValue) {
-    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+    if (
+      element instanceof HTMLInputElement ||
+      element instanceof HTMLTextAreaElement ||
+      element instanceof HTMLSelectElement
+    ) {
       const value = next.value ?? '';
       if (element.value !== value) element.value = value;
     }
@@ -97,8 +101,8 @@ function createDomNode(doc: Document, child: VNodeChild): Node {
   if (typeof child === 'string') return doc.createTextNode(child);
   const element = doc.createElement(child.tag);
   applyAttrs(element, child.attrs);
-  syncProps(element, undefined, child.props, false);
   for (const grandchild of child.children ?? []) element.appendChild(createDomNode(doc, grandchild));
+  syncProps(element, undefined, child.props, false);
   return element;
 }
 
@@ -526,17 +530,33 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     if (questionHost === null) return;
     const questionId = questionHost.getAttribute(SV_ATTR.id);
     const type = questionHost.getAttribute(SV_ATTR.type);
-    if (questionId === null || (type !== 'text' && type !== 'longtext')) return;
-    const value = element.value;
-    applyAnswer(() => survey.setAnswer(questionId, value));
+    if (questionId === null) return;
+    if (type === 'text' || type === 'longtext') {
+      const value = element.value;
+      applyAnswer(() => survey.setAnswer(questionId, value));
+      return;
+    }
+    if (type === 'date') {
+      const value = element.value;
+      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+      return;
+    }
+    if (type === 'number' || type === 'slider') {
+      const value = element.value;
+      if (value === '') {
+        applyAnswer(() => survey.setAnswer(questionId, undefined));
+        return;
+      }
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) applyAnswer(() => survey.setAnswer(questionId, numeric));
+    }
   }
 
   function onChange(event: Event): void {
     const element = event.target;
     if (!(element instanceof Element) || !root.contains(element)) return;
-    if (!(element instanceof HTMLInputElement)) return;
-    if (element.type !== 'radio' && element.type !== 'checkbox') return;
-    if (element.hasAttribute(SV_ATTR.motionToggle)) {
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement)) return;
+    if (element instanceof HTMLInputElement && element.hasAttribute(SV_ATTR.motionToggle)) {
       setMotion(!element.checked);
       return;
     }
@@ -545,6 +565,27 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     const questionId = questionHost.getAttribute(SV_ATTR.id);
     const type = questionHost.getAttribute(SV_ATTR.type);
     if (questionId === null || type === null) return;
+    if (element instanceof HTMLSelectElement) {
+      if (type !== 'dropdown') return;
+      const value = element.value;
+      applyAnswer(() => survey.setAnswer(questionId, value === '' ? undefined : value));
+      return;
+    }
+    if (element.type !== 'radio' && element.type !== 'checkbox') return;
+    if (type === 'slider' && element.hasAttribute(SV_ATTR.sliderNone)) {
+      if (element.checked) {
+        applyAnswer(() => survey.setAnswer(questionId, undefined));
+        return;
+      }
+      const question = questionById.get(questionId);
+      const minimum = question?.type === 'slider' ? question.min : 0;
+      applyAnswer(() => survey.setAnswer(questionId, minimum));
+      return;
+    }
+    if (type === 'boolean') {
+      applyAnswer(() => survey.setAnswer(questionId, element.value === 'true'));
+      return;
+    }
     if (type === 'single') {
       const value = element.value;
       applyAnswer(() => survey.setAnswer(questionId, value));

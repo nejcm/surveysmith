@@ -182,6 +182,20 @@ function normalizeQuestionAnswer(
       if (typeof raw !== 'string' || raw.trim() === '') return;
       setOwn(out, id, raw);
       return;
+    case 'dropdown':
+    case 'date':
+      if (typeof raw !== 'string' || raw === '') return;
+      setOwn(out, id, raw);
+      return;
+    case 'number':
+    case 'slider':
+      if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
+      setOwn(out, id, raw);
+      return;
+    case 'boolean':
+      if (typeof raw !== 'boolean') return;
+      setOwn(out, id, raw);
+      return;
     case 'info':
       return;
     default: {

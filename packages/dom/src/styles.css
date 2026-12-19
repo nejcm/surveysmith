@@ -284,6 +284,10 @@
     font: inherit;
   }
 
+  select.sv-text-input {
+    padding-block: 0.375rem;
+  }
+
   .sv-textarea {
     min-block-size: 6rem;
     resize: vertical;
@@ -293,6 +297,28 @@
   .sv-textarea[aria-invalid='true'] {
     border-color: var(--sv-color-error);
     border-width: 2px;
+  }
+
+  .sv-slider {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sv-space-3);
+    margin-block-end: var(--sv-space-2);
+  }
+
+  .sv-slider input[type='range'] {
+    display: block;
+    flex: 1 1 12rem;
+    min-inline-size: 0;
+    min-block-size: var(--sv-touch-target);
+    accent-color: var(--sv-color-accent);
+  }
+
+  .sv-slider-value {
+    min-inline-size: 3rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--sv-color-muted);
   }
 
   .sv-error-summary {

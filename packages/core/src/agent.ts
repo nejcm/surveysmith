@@ -42,7 +42,19 @@ export type BuildPrefillUrlOptions = {
   onWarning?: (message: string) => void;
 };
 
-const PREFILLABLE_TYPES: ReadonlySet<string> = new Set(['single', 'multi', 'grid', 'agree', 'text', 'longtext']);
+const PREFILLABLE_TYPES: ReadonlySet<string> = new Set([
+  'single',
+  'multi',
+  'grid',
+  'agree',
+  'text',
+  'longtext',
+  'dropdown',
+  'number',
+  'boolean',
+  'date',
+  'slider',
+]);
 
 function prefillIssue(code: string, path: string, hint?: string): Issue {
   return answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint);
@@ -156,6 +168,14 @@ function normalizeBase(question: Question, raw: unknown): unknown {
     case 'text':
     case 'longtext':
       return typeof raw === 'string' && raw.trim() !== '' ? raw : undefined;
+    case 'dropdown':
+    case 'date':
+      return typeof raw === 'string' && raw !== '' ? raw : undefined;
+    case 'number':
+    case 'slider':
+      return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
+    case 'boolean':
+      return typeof raw === 'boolean' ? raw : undefined;
     default:
       return undefined;
   }

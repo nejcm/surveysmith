@@ -1,15 +1,21 @@
 import type {
   Question,
   QuestionAgree,
+  QuestionBoolean,
+  QuestionDate,
+  QuestionDropdown,
   QuestionGrid,
   QuestionLongtext,
   QuestionMulti,
+  QuestionNumber,
   QuestionSingle,
+  QuestionSlider,
   QuestionText,
   SurveyDefinition,
 } from './types.generated.js';
 import type { Answers, HiddenValues, Issue, QuestionType } from './types.js';
 import { BUILTIN_TYPE_NAMES } from './types.js';
+import { isNearInteger, isValidDateString } from './operators.js';
 
 export type AnswerLookupContext = {
   def: SurveyDefinition;
@@ -350,7 +356,7 @@ function validateOtherKey(id: string, selected: boolean, answers: Answers, other
   }
 }
 
-function validateChoice(question: QuestionSingle, answers: Answers, root: string): Issue[] {
+function validateChoice(question: QuestionSingle | QuestionDropdown, answers: Answers, root: string): Issue[] {
   const issues: Issue[] = [];
   const id = question.id;
   const path = basePath(root, id);
@@ -501,6 +507,43 @@ function validateAgree(question: QuestionAgree, answers: Answers, root: string):
   return [];
 }
 
+function validateNumeric(question: QuestionNumber | QuestionSlider, answers: Answers, root: string): Issue[] {
+  const id = question.id;
+  const raw = ownProp(answers, id);
+  if (raw === undefined) return [];
+  const path = basePath(root, id);
+  if (typeof raw !== 'number') return [wrongShape(path, 'a number', id)];
+  if (!Number.isFinite(raw)) return [issue('submission/out-of-range', path, 'Number')];
+  if ((question.min !== undefined && raw < question.min) || (question.max !== undefined && raw > question.max)) {
+    return [issue('submission/out-of-range', path, 'Range')];
+  }
+  const step = question.type === 'slider' ? (question.step ?? 1) : question.step;
+  if (step !== undefined) {
+    const base = question.min ?? 0;
+    if (!Number.isFinite(step) || step <= 0 || !isNearInteger((raw - base) / step)) {
+      return [issue('submission/step-mismatch', path, 'Step')];
+    }
+  }
+  return [];
+}
+
+function validateBoolean(question: QuestionBoolean, answers: Answers, root: string): Issue[] {
+  const id = question.id;
+  const raw = ownProp(answers, id);
+  if (raw === undefined) return [];
+  if (typeof raw === 'boolean') return [];
+  return [wrongShape(basePath(root, id), 'a boolean', id)];
+}
+
+function validateDate(question: QuestionDate, answers: Answers, root: string): Issue[] {
+  const id = question.id;
+  const raw = ownProp(answers, id);
+  if (raw === undefined || raw === '') return [];
+  const path = basePath(root, id);
+  if (typeof raw !== 'string') return [wrongShape(path, 'a string', id)];
+  return isValidDateString(raw) ? [] : [issue('submission/invalid-date', path, 'Date')];
+}
+
 function validateText(question: QuestionText | QuestionLongtext, answers: Answers, root: string): Issue[] {
   const issues: Issue[] = [];
   const id = question.id;
@@ -589,6 +632,15 @@ export function validateQuestionValue(
     case 'text':
     case 'longtext':
       return validateText(question, answers, root);
+    case 'dropdown':
+      return validateChoice(question, answers, root);
+    case 'number':
+    case 'slider':
+      return validateNumeric(question, answers, root);
+    case 'boolean':
+      return validateBoolean(question, answers, root);
+    case 'date':
+      return validateDate(question, answers, root);
     case 'info':
       if (ownProp(answers, question.id) === undefined) return [];
       return [issue('submission/unknown-id', path, 'Question id')];

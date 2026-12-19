@@ -5,9 +5,14 @@ import type {
   Progress,
   Question,
   QuestionAgree,
+  QuestionBoolean,
+  QuestionDate,
+  QuestionDropdown,
   QuestionGrid,
   QuestionMulti,
+  QuestionNumber,
   QuestionSingle,
+  QuestionSlider,
   Section,
   State,
   SurveyDefinition,
@@ -31,7 +36,20 @@ export type RenderInput = {
 
 type HeadingTag = 'h3' | 'h4';
 
-const RENDERABLE_TYPE_NAMES = ['single', 'multi', 'grid', 'agree', 'text', 'longtext', 'info'] as const;
+const RENDERABLE_TYPE_NAMES = [
+  'single',
+  'multi',
+  'grid',
+  'agree',
+  'text',
+  'longtext',
+  'info',
+  'dropdown',
+  'number',
+  'boolean',
+  'date',
+  'slider',
+] as const;
 
 type RenderableType = (typeof RENDERABLE_TYPE_NAMES)[number];
 
@@ -56,6 +74,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   'submission/other-not-selected': 'Select Other before entering Other text.',
   'submission/missing-other': 'Enter text for Other.',
   'submission/out-of-range': 'Choose a value in the allowed range.',
+  'submission/step-mismatch': 'Choose a value on an allowed step.',
+  'submission/invalid-date': 'Enter a real date in YYYY-MM-DD format.',
   'submission/unknown-row-key': 'Choose an option for this row.',
   'submission/invalid-value': 'Enter a valid answer.',
 };
@@ -135,6 +155,10 @@ function otherOptionId(def: SurveyDefinition, questionId: string): string {
 
 function otherInputId(def: SurveyDefinition, questionId: string): string {
   return `${surveyPrefix(def)}-${questionId}-other`;
+}
+
+function sliderNoneId(def: SurveyDefinition, questionId: string): string {
+  return `${surveyPrefix(def)}-${questionId}-none`;
 }
 
 function textInputId(def: SurveyDefinition, questionId: string): string {
@@ -259,6 +283,11 @@ function prefilledKeyMatches(input: RenderInput, question: Question, key: string
     case 'agree':
     case 'text':
     case 'longtext':
+    case 'dropdown':
+    case 'number':
+    case 'boolean':
+    case 'date':
+    case 'slider':
       return current === prefilled;
     case 'multi':
       return sameStringArray(current, prefilled);
@@ -764,6 +793,244 @@ function renderLongtext(input: RenderInput, question: Extract<Question, { type: 
   });
 }
 
+function renderDropdown(input: RenderInput, question: QuestionDropdown): VNode {
+  const chrome = questionChrome(input, question);
+  const raw = answerAt(input.state.answers, question.id);
+  const value = typeof raw === 'string' ? raw : '';
+  const inputId = textInputId(input.def, question.id);
+  const prefilled = prefilledKeyMatches(input, question, question.id);
+  const options: VNode[] = [
+    h('option', { key: 'placeholder', attrs: { value: '' }, children: ['Select an option'] }),
+    ...question.options.map((option, index) =>
+      h('option', {
+        key: `option-${index}`,
+        attrs: { value: option.value },
+        children: [resolveLocalizedText(option.label, input.locale)],
+      }),
+    ),
+  ];
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h('label', {
+        key: 'label',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('select', {
+        key: 'control',
+        attrs: {
+          class: SV_CLASS.textInput,
+          id: inputId,
+          name: `${chrome.prefix}-${question.id}`,
+          required: chrome.required ? '' : undefined,
+          'aria-invalid': markAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: markAttr(prefilled),
+          'aria-describedby': chrome.describedBy,
+        },
+        props: { value },
+        children: options,
+      }),
+    ]),
+  });
+}
+
+function renderNumber(input: RenderInput, question: QuestionNumber): VNode {
+  const chrome = questionChrome(input, question);
+  const raw = answerAt(input.state.answers, question.id);
+  const value = typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
+  const inputId = textInputId(input.def, question.id);
+  const prefilled = prefilledKeyMatches(input, question, question.id);
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h('label', {
+        key: 'label',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('input', {
+        key: 'control',
+        attrs: {
+          class: SV_CLASS.textInput,
+          type: 'number',
+          id: inputId,
+          name: `${chrome.prefix}-${question.id}`,
+          value,
+          min: question.min === undefined ? undefined : String(question.min),
+          max: question.max === undefined ? undefined : String(question.max),
+          step: question.step === undefined ? undefined : String(question.step),
+          required: chrome.required ? '' : undefined,
+          'aria-invalid': markAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: markAttr(prefilled),
+          'aria-describedby': chrome.describedBy,
+        },
+      }),
+    ]),
+  });
+}
+
+function renderBoolean(input: RenderInput, question: QuestionBoolean): VNode {
+  const chrome = questionChrome(input, question);
+  const selected = answerAt(input.state.answers, question.id);
+  const prefilledBase = prefilledKeyMatches(input, question, question.id);
+  const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
+  const invalid = chrome.errors.length > 0;
+  const choices: Array<{ value: boolean; label: string }> = [
+    { value: true, label: 'Yes' },
+    { value: false, label: 'No' },
+  ];
+  const optionNodes: VNode[] = choices.map((choice, index) =>
+    h('label', {
+      key: `option-${choice.value}`,
+      attrs: { class: SV_CLASS.option, [SV_ATTR.value]: String(choice.value) },
+      children: [
+        optionControl(
+          {
+            class: SV_CLASS.optionInput,
+            type: 'radio',
+            id: optionInputId(input.def, question.id, index),
+            name: `${chrome.prefix}-${question.id}`,
+            value: String(choice.value),
+            required: chrome.required ? '' : undefined,
+            'aria-invalid': markAttr(invalid),
+            [SV_ATTR.prefilled]: markAttr(prefilledValue === choice.value),
+            'aria-describedby': chrome.describedBy,
+          },
+          selected === choice.value,
+        ),
+        h('span', {
+          key: 'label',
+          attrs: { class: SV_CLASS.optionLabel },
+          children: [choice.label],
+        }),
+      ],
+    }),
+  );
+  return choiceQuestion(question, chrome, '', optionNodes);
+}
+
+function renderDate(input: RenderInput, question: QuestionDate): VNode {
+  const chrome = questionChrome(input, question);
+  const raw = answerAt(input.state.answers, question.id);
+  const value = typeof raw === 'string' ? raw : '';
+  const inputId = textInputId(input.def, question.id);
+  const prefilled = prefilledKeyMatches(input, question, question.id);
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h('label', {
+        key: 'label',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('input', {
+        key: 'control',
+        attrs: {
+          class: SV_CLASS.textInput,
+          type: 'date',
+          id: inputId,
+          name: `${chrome.prefix}-${question.id}`,
+          value,
+          required: chrome.required ? '' : undefined,
+          'aria-invalid': markAttr(chrome.errors.length > 0),
+          [SV_ATTR.prefilled]: markAttr(prefilled),
+          'aria-describedby': chrome.describedBy,
+        },
+      }),
+    ]),
+  });
+}
+
+function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
+  const chrome = questionChrome(input, question);
+  const raw = answerAt(input.state.answers, question.id);
+  const hasAnswer = typeof raw === 'number' && Number.isFinite(raw);
+  const rangeValue = hasAnswer ? raw : question.min;
+  const display = hasAnswer ? String(raw) : 'No answer';
+  const inputId = textInputId(input.def, question.id);
+  const outputId = `${chrome.prefix}-${question.id}-value`;
+  const noneId = sliderNoneId(input.def, question.id);
+  const prefilled = prefilledKeyMatches(input, question, question.id);
+  return h('div', {
+    key: `question-${question.id}`,
+    attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
+    children: nonNullChildren([
+      h('label', {
+        key: 'label',
+        attrs: { class: `${SV_CLASS.questionTitle} ${SV_CLASS.label}`, for: inputId },
+        children: chrome.titleChildren,
+      }),
+      chrome.descriptionNode,
+      chrome.prefilledNode,
+      chrome.errorNode,
+      h('div', {
+        key: 'slider-field',
+        attrs: { class: SV_CLASS.slider },
+        children: [
+          h('input', {
+            key: 'control',
+            attrs: {
+              id: inputId,
+              name: `${chrome.prefix}-${question.id}`,
+              type: 'range',
+              min: String(question.min),
+              max: String(question.max),
+              step: String(question.step ?? 1),
+              value: String(rangeValue),
+              required: chrome.required ? '' : undefined,
+              'aria-valuetext': display,
+              'aria-invalid': markAttr(chrome.errors.length > 0),
+              [SV_ATTR.prefilled]: markAttr(prefilled),
+              'aria-describedby': chrome.describedBy,
+            },
+            props: { value: String(rangeValue) },
+          }),
+          h('output', {
+            key: 'value',
+            attrs: { class: SV_CLASS.sliderValue, id: outputId, for: inputId },
+            children: [display],
+          }),
+        ],
+      }),
+      h('label', {
+        key: 'none-label',
+        attrs: { class: SV_CLASS.option },
+        children: [
+          h('input', {
+            key: 'input',
+            attrs: {
+              class: SV_CLASS.optionInput,
+              type: 'checkbox',
+              id: noneId,
+              [SV_ATTR.sliderNone]: question.id,
+              'aria-describedby': chrome.describedBy,
+            },
+            props: { checked: !hasAnswer },
+          }),
+          h('span', {
+            key: 'label',
+            attrs: { class: SV_CLASS.optionLabel },
+            children: ['No answer'],
+          }),
+        ],
+      }),
+    ]),
+  });
+}
+
 function renderInfo(input: RenderInput, question: Extract<Question, { type: 'info' }>, headingTag: HeadingTag): VNode {
   const title = resolveLocalizedText(question.title, input.locale);
   const description =
@@ -898,7 +1165,13 @@ function primaryControlId(
       return agreeInputId(def, question.id, 1);
     case 'text':
     case 'longtext':
+    case 'dropdown':
+    case 'number':
+    case 'date':
+    case 'slider':
       return textInputId(def, question.id);
+    case 'boolean':
+      return optionInputId(def, question.id, 0);
     case 'grid': {
       const row = question.rows[0];
       if (!row) return null;
@@ -1014,6 +1287,16 @@ function renderQuestion(input: RenderInput, question: RenderableQuestion, headin
       return renderInfo(input, question, headingTag);
     case 'grid':
       return renderGrid(input, question, headingTag);
+    case 'dropdown':
+      return renderDropdown(input, question);
+    case 'number':
+      return renderNumber(input, question);
+    case 'boolean':
+      return renderBoolean(input, question);
+    case 'date':
+      return renderDate(input, question);
+    case 'slider':
+      return renderSlider(input, question);
   }
 }
 

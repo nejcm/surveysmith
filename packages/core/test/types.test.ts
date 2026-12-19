@@ -6,14 +6,19 @@ import { isQuestionAnswered, validateRequiredAnswer, type AnswerLookupContext } 
 import type { Answers, HiddenValues } from '../src/types';
 
 describe('question type registry', () => {
-  test('builtinTypes contains the seven first types', () => {
+  test('builtinTypes contains the twelve implemented types', () => {
     expect(builtinTypes.map((type) => type.type).toSorted()).toEqual([
       'agree',
+      'boolean',
+      'date',
+      'dropdown',
       'grid',
       'info',
       'longtext',
       'multi',
+      'number',
       'single',
+      'slider',
       'text',
     ]);
     const single = builtinTypes.find((type) => type.type === 'single')!;

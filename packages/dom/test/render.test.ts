@@ -176,6 +176,8 @@ describe('markup contract snapshot', () => {
       gridTitle: 'sv-grid-title',
       agree: 'sv-agree',
       agreeValue: 'sv-agree-value',
+      slider: 'sv-slider',
+      sliderValue: 'sv-slider-value',
       info: 'sv-info',
       infoTitle: 'sv-info-title',
       required: 'sv-required',
@@ -217,6 +219,7 @@ describe('markup contract snapshot', () => {
       otherInput: 'data-sv-other-input',
       action: 'data-sv-action',
       motionToggle: 'data-sv-motion-toggle',
+      sliderNone: 'data-sv-slider-none',
     });
     for (const key of Object.keys(SV_CLASS)) {
       const className = SV_CLASS[key as keyof typeof SV_CLASS];
@@ -528,17 +531,10 @@ describe('question renderers', () => {
 
   test('a definition with an unsupported question type fails loudly', () => {
     const def = fullDef();
-    def.sections[0]?.questions.push({
-      id: 'pick_dropdown',
-      type: 'dropdown',
-      title: 'Pick from list',
-      options: [{ value: 'a', label: 'A' }],
-    });
-    expect(() => assertRenderable(def)).toThrow(
-      'surveysmith: unsupported question type "dropdown" for question "pick_dropdown"',
-    );
-    expect(() => render({ def, state: stateFor(['pick_dropdown']) })).toThrow(
-      'surveysmith: unsupported question type "dropdown" for question "pick_dropdown"',
+    def.sections[0]?.questions.push({ id: 'pick_nps', type: 'nps', title: 'Pick from scale' });
+    expect(() => assertRenderable(def)).toThrow('surveysmith: unsupported question type "nps" for question "pick_nps"');
+    expect(() => render({ def, state: stateFor(['pick_nps']) })).toThrow(
+      'surveysmith: unsupported question type "nps" for question "pick_nps"',
     );
   });
 });
