@@ -89,8 +89,7 @@ async function smokeBun(temp: string, tarballs: PackedTarball[], version: string
   const projectDir = join(temp, 'bun');
   await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, 'package.json'), scratchManifest('surveysmith-pack-smoke-bun', tarballs));
-  const installArgs = ['bun', 'install'];
-  if (offline) installArgs.push('--offline');
+  const installArgs = ['bun', 'install', offline ? '--offline' : '--prefer-offline'];
   await runCommand(installArgs, { cwd: projectDir });
 
   await writeFile(join(projectDir, 'smoke.ts'), smokeSource('bun', version));
@@ -106,8 +105,14 @@ async function smokeNode(temp: string, tarballs: PackedTarball[], version: strin
   const projectDir = join(temp, 'node');
   await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, 'package.json'), scratchManifest('surveysmith-pack-smoke-node', tarballs));
-  const installArgs = ['npm', 'install', '--no-audit', '--no-fund', '--loglevel=error'];
-  if (offline) installArgs.push('--offline');
+  const installArgs = [
+    'npm',
+    'install',
+    '--no-audit',
+    '--no-fund',
+    '--loglevel=error',
+    offline ? '--offline' : '--prefer-offline',
+  ];
   await runCommand(installArgs, { cwd: projectDir });
 
   await writeFile(join(projectDir, 'smoke.mjs'), smokeSource('node', version));

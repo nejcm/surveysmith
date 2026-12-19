@@ -15,6 +15,7 @@ test('passes when dependencies are absent or empty', async () => {
   try {
     await writeManifest(root, 'core', { name: '@surveysmith/core' });
     await writeManifest(root, 'dom', { name: '@surveysmith/dom', dependencies: {} });
+    await writeManifest(root, 'react', { name: '@surveysmith/react', dependencies: {} });
     await writeManifest(root, 'server', { name: '@surveysmith/server', dependencies: {} });
     expect(await findDependencyViolations(root)).toEqual([]);
   } finally {
@@ -22,11 +23,11 @@ test('passes when dependencies are absent or empty', async () => {
   }
 });
 
-test('fails on non-empty dependencies in core, dom or server', async () => {
-  for (const pkg of ['core', 'dom', 'server']) {
+test('fails on non-empty dependencies in core, dom, react or server', async () => {
+  for (const pkg of ['core', 'dom', 'react', 'server']) {
     const root = await mkdtemp(join(tmpdir(), 'surveysmith-deps-'));
     try {
-      for (const other of ['core', 'dom', 'server']) {
+      for (const other of ['core', 'dom', 'react', 'server']) {
         const manifest = other === pkg ? { dependencies: { 'left-pad': '1.3.0' } } : {};
         await writeManifest(root, other, manifest);
       }
@@ -42,7 +43,7 @@ test('fails on non-empty dependencies in core, dom or server', async () => {
 test('allows only the approved cli runtime dependencies', async () => {
   const root = await mkdtemp(join(tmpdir(), 'surveysmith-deps-'));
   try {
-    for (const pkg of ['core', 'dom', 'server']) await writeManifest(root, pkg, {});
+    for (const pkg of ['core', 'dom', 'react', 'server']) await writeManifest(root, pkg, {});
     await writeManifest(root, 'cli', {
       dependencies: { '@surveysmith/core': 'workspace:*', ajv: '^8.20.0', yaml: '^2.9.1' },
     });

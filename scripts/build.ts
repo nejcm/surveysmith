@@ -42,6 +42,7 @@ const builds = [
 for (const build of builds) {
   const dir = join(root, 'packages', build.package);
   await rm(join(dir, 'dist'), { recursive: true, force: true });
+  await rm(join(dir, 'tsconfig.tsbuildinfo'), { force: true });
   const result = await Bun.build({
     entrypoints: build.entrypoints.map((entry) => join(dir, entry)),
     outdir: join(dir, 'dist'),

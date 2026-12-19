@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const zeroDependencyPackages = ['core', 'dom', 'server'];
+const zeroDependencyPackages = ['core', 'dom', 'react', 'server'];
 const allowedCliDependencies = new Set(['@surveysmith/core', 'ajv', 'yaml']);
 
 type PackageManifest = {
@@ -37,5 +37,5 @@ if (import.meta.main) {
     console.error(`Dependency policy violations:\n${violations.map((violation) => `  ${violation}`).join('\n')}`);
     process.exit(1);
   }
-  console.log('ok: core, dom, server have no runtime dependencies; cli runtime dependencies are allowlisted');
+  console.log('ok: core, dom, react, server have no runtime dependencies; cli runtime dependencies are allowlisted');
 }

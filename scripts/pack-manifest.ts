@@ -148,7 +148,7 @@ export function validatePackageManifest(
   }
   if (manifest.license !== 'MIT') violations.push(`${prefix} license must be MIT`);
   if (manifest.type !== 'module') violations.push(`${prefix} type must be module`);
-  if (!sameValue(manifest.files, ['dist'])) violations.push(`${prefix} files must be ["dist"]`);
+  if (!sameValue(manifest.files, ['dist', 'LICENSE'])) violations.push(`${prefix} files must be ["dist", "LICENSE"]`);
   if (manifest.types !== './dist/index.d.ts') violations.push(`${prefix} top-level types must be ./dist/index.d.ts`);
   if (!sameValue(manifest.exports, expectedExports[pkg])) {
     violations.push(`${prefix} exports must match the expected map`);
@@ -167,8 +167,14 @@ export function validatePackageManifest(
   }
 
   for (const value of stringsIn(manifest)) {
-    if (value.includes('workspace:')) {
-      violations.push(`${prefix} manifest contains workspace protocol value ${value}`);
+    if (value.includes('workspace:') || value.startsWith('file:') || value.startsWith('link:')) {
+      violations.push(`${prefix} manifest contains unsupported protocol value ${value}`);
+    }
+  }
+
+  for (const key of ['dependencies', 'peerDependencies', 'devDependencies', 'publishConfig', 'engines']) {
+    if (manifest[key] !== undefined && !isRecord(manifest[key])) {
+      violations.push(`${prefix} ${key} must be an object`);
     }
   }
 
@@ -260,6 +266,7 @@ export function validatePackageManifest(
       }
     }
     if (!paths.has('package/package.json')) violations.push(`${prefix} tarball is missing package.json`);
+    if (!paths.has('package/LICENSE')) violations.push(`${prefix} tarball is missing LICENSE`);
     const targets = new Set<string>();
     for (const target of exportTargets(manifest.exports)) {
       targets.add(`package/${target.replace(/^\.\//, '')}`);
@@ -276,7 +283,7 @@ export function validatePackageManifest(
       const binFile = options.files.find((file) => file.path === 'package/dist/cli.js');
       if (!binFile) {
         violations.push(`${prefix} tarball is missing package/dist/cli.js`);
-      } else if (binFile.mode !== undefined && (binFile.mode & 0o111) === 0) {
+      } else if (typeof binFile.mode !== 'number' || (binFile.mode & 0o111) === 0) {
         violations.push(`${prefix} packaged bin is not executable`);
       }
     }

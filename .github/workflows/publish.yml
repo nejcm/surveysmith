@@ -10,10 +10,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - run: bun run release:check
+      - run: bun run check
+      - run: bun run pack:check
+      - run: bun run pack:smoke
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -26,17 +49,18 @@ jobs:
           bun-version-file: package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .node-version
-          registry-url: https://registry.npmjs.org
-      - name: Use npm with trusted publishing support
-        run: npm install -g npm@^11.5.1
+          # Node 24 bundles npm >= 11.5.1 for trusted publishing without a global npm install.
+          node-version: '24'
       - run: bun install --frozen-lockfile
-      - name: Check lockstep version
-        run: bun run release:check
-      - run: bun run check
-      - run: bun run pack:check
+      - run: bun run build
       - name: Publish packages
         run: |
           for pkg in core dom react server cli; do
-            (cd "packages/$pkg" && npm publish --provenance --access public)
+            version="$(node -p "require('./packages/$pkg/package.json').version")"
+            spec="@surveysmith/$pkg@$version"
+            if npm view "$spec" version >/dev/null 2>&1; then
+              echo "$spec already published"
+            else
+              (cd "packages/$pkg" && npm publish --provenance --access public)
+            fi
           done

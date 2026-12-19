@@ -66,6 +66,17 @@ test('pack policy catches workspace protocol, exact peer pins, wrong fields and 
     }),
   ).toContain('cli: dependencies must be exactly @surveysmith/core, ajv and yaml');
 
+  expect(
+    validatePackageManifest('cli', {
+      ...cli,
+      dependencies: { '@surveysmith/core': 'file:../core', ajv: '^8.20.0', yaml: '^2.9.1' },
+    }).some((violation) => violation.includes('unsupported protocol value file:../core')),
+  ).toBe(true);
+
+  expect(validatePackageManifest('core', { ...core, dependencies: 'none' })).toContain(
+    'core: dependencies must be an object',
+  );
+
   const violations = validatePackageManifest('core', core, {
     version,
     files: [
@@ -84,6 +95,19 @@ test('pack policy catches workspace protocol, exact peer pins, wrong fields and 
       'core: tarball is missing exported target package/dist/index.d.ts',
     ]),
   );
+
+  expect(
+    validatePackageManifest('cli', cli, {
+      version,
+      files: [
+        { path: 'package/package.json' },
+        { path: 'package/LICENSE' },
+        { path: 'package/dist/index.d.ts' },
+        { path: 'package/dist/index.js' },
+        { path: 'package/dist/cli.js', mode: 0o644 },
+      ],
+    }),
+  ).toContain('cli: packaged bin is not executable');
 });
 
 test('release check fails on mismatched versions, 0.0.0 and missing manifests', async () => {
@@ -104,6 +128,11 @@ test('release check fails on mismatched versions, 0.0.0 and missing manifests', 
     const invalid = await findReleaseViolations(temp);
     expect(invalid).toContain('core: version must be valid semver');
     expect(invalid.some((violation) => violation.includes('lockstep version'))).toBe(true);
+
+    await writeReleaseFixture(temp, {});
+    await rm(join(temp, 'packages', 'cli', 'package.json'));
+    const missing = await findReleaseViolations(temp);
+    expect(missing.some((violation) => violation.startsWith('cli: cannot read package.json'))).toBe(true);
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

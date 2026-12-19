@@ -11,7 +11,8 @@
     "surveysmith": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE"
   ],
   "type": "module",
   "types": "./dist/index.d.ts",
