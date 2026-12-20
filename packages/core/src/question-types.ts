@@ -1,7 +1,7 @@
 import type { Question, SurveyDefinition } from './types.generated.js';
 import type { Answers, HiddenValues, QuestionType } from './types.js';
 import { BUILTIN_TYPE_NAMES } from './types.js';
-import { isEmptyValue } from './answer-state.js';
+import { BUILTIN } from './builtin-types.js';
 import { validateQuestionValue } from './answers.js';
 
 function builtinMessages(
@@ -18,29 +18,11 @@ function builtinEntry(type: Question['type']): QuestionType {
   return {
     type,
     validate: (value, question, context) => builtinMessages(value, question, context),
-    isEmpty: (value) => isEmptyValue(type, value),
+    isEmpty: (value) => BUILTIN[type].isEmpty(value),
   };
 }
 
-const builtinTypeEntries: QuestionType[] = (
-  [
-    'single',
-    'multi',
-    'grid',
-    'agree',
-    'text',
-    'longtext',
-    'info',
-    'dropdown',
-    'number',
-    'boolean',
-    'date',
-    'slider',
-    'nps',
-    'rating',
-    'ranking',
-  ] as const
-).map(builtinEntry);
+const builtinTypeEntries: QuestionType[] = BUILTIN_TYPE_NAMES.map(builtinEntry);
 
 export const builtinTypes: readonly QuestionType[] = Object.freeze(
   builtinTypeEntries.map((type) => Object.freeze(type)),
@@ -68,7 +50,7 @@ export function buildTypeRegistry(types: readonly QuestionType[] = []): Map<stri
   for (const type of builtinTypes) registry.set(type.type, type);
   for (const type of types) {
     assertQuestionTypeShape(type);
-    if (BUILTIN_TYPE_NAMES.has(type.type) || registry.has(type.type)) {
+    if (registry.has(type.type)) {
       throw new TypeError(`Duplicate type "${type.type}"`);
     }
     registry.set(type.type, type);

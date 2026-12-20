@@ -1,6 +1,5 @@
-import type { Question, QuestionGrid, QuestionMulti, SurveyDefinition } from './types.generated.js';
+import type { Question, SurveyDefinition } from './types.generated.js';
 import type { Answers, HiddenValues, Issue, QuestionType, Submission, SubmissionMeta } from './types.js';
-import { BUILTIN_TYPE_NAMES } from './types.js';
 import {
   answerIssue,
   codePointLength,
@@ -10,6 +9,7 @@ import {
   ownProp,
   setOwn,
 } from './record.js';
+import { builtinType, isDisplay } from './builtin-types.js';
 import {
   defaultIsEmpty,
   findCustomType,
@@ -49,7 +49,7 @@ const META_KEYS: ReadonlySet<string> = new Set(['outcome', 'prefilled', 'startTo
 function classifyKey(key: string, index: DefinitionIndex): KeyTarget | null {
   const direct = index.questionsById.get(key);
   if (direct) {
-    if (direct.question.type === 'info') return null;
+    if (isDisplay(direct.question)) return null;
     return { kind: 'question', question: direct.question };
   }
   const dot = key.indexOf('.');
@@ -57,7 +57,7 @@ function classifyKey(key: string, index: DefinitionIndex): KeyTarget | null {
   const base = index.questionsById.get(key.slice(0, dot));
   if (!base) return null;
   const question = base.question;
-  if ((question.type === 'single' || question.type === 'multi') && isOtherEnabled(question)) {
+  if (builtinType(question.type)?.other && isOtherEnabled(question)) {
     return { kind: 'other', question };
   }
   return null;
@@ -101,37 +101,6 @@ function validatePrefilledEntry(
   if (issues.length > 0) add('submission/invalid-metadata', keyPath);
 }
 
-function orderMulti(question: QuestionMulti, values: readonly unknown[]): string[] {
-  const selected = new Set(values);
-  const result = question.options.map((option) => option.value).filter((value) => selected.has(value));
-  if (isOtherEnabled(question) && selected.has('other')) result.push('other');
-  return result;
-}
-
-function normalizeGrid(question: QuestionGrid, raw: Record<string, unknown>): Record<string, unknown> | null {
-  const clean: Record<string, unknown> = {};
-  for (const row of question.rows) {
-    const value = ownProp(raw, row.value);
-    if (value === undefined) continue;
-    if (question.mode === 'single') {
-      if (typeof value !== 'string' || value === '') continue;
-      setOwn(clean, row.value, value);
-      continue;
-    }
-    if (!Array.isArray(value) || value.length === 0) continue;
-    const remaining = new Set<unknown>(value);
-    const ordered: string[] = [];
-    for (const column of question.columns) {
-      if (remaining.has(column.value)) {
-        ordered.push(column.value);
-        remaining.delete(column.value);
-      }
-    }
-    if (ordered.length > 0) setOwn(clean, row.value, ordered);
-  }
-  return Object.keys(clean).length > 0 ? clean : null;
-}
-
 function normalizeQuestionAnswer(
   question: Question,
   answers: Answers,
@@ -141,76 +110,23 @@ function normalizeQuestionAnswer(
   const id = question.id;
   const raw = ownProp(answers, id);
   if (raw === undefined) return;
-  switch (question.type) {
-    case 'single': {
-      if (typeof raw !== 'string' || raw === '') return;
-      if (raw === 'other' && isOtherEnabled(question)) {
-        const text = otherTextValue(answers, id);
-        if (text === undefined) return;
-        setOwn(out, id, raw);
-        setOwn(out, `${id}.other`, text);
-        return;
-      }
-      setOwn(out, id, raw);
-      return;
-    }
-    case 'multi': {
-      if (!Array.isArray(raw) || raw.length === 0) return;
-      const ordered = orderMulti(question, raw);
-      if (ordered.length === 0) return;
-      if (ordered.includes('other')) {
-        if (!isOtherEnabled(question)) return;
-        const text = otherTextValue(answers, id);
-        if (text === undefined) return;
-        setOwn(out, id, ordered);
-        setOwn(out, `${id}.other`, text);
-        return;
-      }
-      setOwn(out, id, ordered);
-      return;
-    }
-    case 'grid': {
-      if (!isPlainObject(raw)) return;
-      const clean = normalizeGrid(question, raw);
-      if (clean) setOwn(out, id, clean);
-      return;
-    }
-    case 'agree':
-      setOwn(out, id, raw);
-      return;
-    case 'text':
-    case 'longtext':
-      if (typeof raw !== 'string' || raw.trim() === '') return;
-      setOwn(out, id, raw);
-      return;
-    case 'dropdown':
-    case 'date':
-      if (typeof raw !== 'string' || raw === '') return;
-      setOwn(out, id, raw);
-      return;
-    case 'number':
-    case 'slider':
-    case 'nps':
-    case 'rating':
-      if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
-      setOwn(out, id, raw === 0 ? 0 : raw);
-      return;
-    case 'ranking':
-      if (!Array.isArray(raw) || raw.length === 0) return;
-      setOwn(out, id, raw.slice());
-      return;
-    case 'boolean':
-      if (typeof raw !== 'boolean') return;
-      setOwn(out, id, raw);
-      return;
-    case 'info':
-      return;
-    default: {
-      const custom = findCustomType(question, types);
-      if (!custom || (custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw))) return;
-      setOwn(out, id, raw);
-    }
+  const builtin = builtinType(question.type);
+  if (!builtin) {
+    const custom = findCustomType(question, types);
+    if (!custom || (custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw))) return;
+    setOwn(out, id, raw);
+    return;
   }
+  const value = builtin.clean(raw, question);
+  if (value === undefined) return;
+  if (builtin.other?.(value) && isOtherEnabled(question)) {
+    const text = otherTextValue(answers, id);
+    if (text === undefined) return;
+    setOwn(out, id, value);
+    setOwn(out, `${id}.other`, text);
+    return;
+  }
+  setOwn(out, id, value);
 }
 
 export function buildVisibleAnswers(
@@ -222,7 +138,7 @@ export function buildVisibleAnswers(
   const out: Answers = {};
   for (const section of def.sections) {
     for (const question of section.questions) {
-      if (!visible.has(question.id) || question.type === 'info') continue;
+      if (!visible.has(question.id) || isDisplay(question)) continue;
       normalizeQuestionAnswer(question, answers, out, types);
     }
   }
@@ -241,12 +157,8 @@ function normalizePrefilled(meta: Record<string, unknown>, index: DefinitionInde
       if (typeof value === 'string') setOwn(out, key, value.trim());
       continue;
     }
-    let normalized = value;
-    if (target.question.type === 'multi' && Array.isArray(value)) normalized = orderMulti(target.question, value);
-    else if (target.question.type === 'ranking' && Array.isArray(value)) normalized = value.slice();
-    else if (target.question.type === 'grid' && isPlainObject(value))
-      normalized = normalizeGrid(target.question, value) ?? {};
-    setOwn(out, key, normalized);
+    const canonical = builtinType(target.question.type)?.canonical;
+    setOwn(out, key, canonical ? canonical(value, target.question) : value);
   }
   return out;
 }
@@ -420,8 +332,8 @@ function validateSubmissionChecked(
     for (const entry of index.questionsById.values()) {
       if (truncated) break;
       const question = entry.question;
-      if (!path.visible.has(question.id) || question.type === 'info') continue;
-      if (!BUILTIN_TYPE_NAMES.has(question.type) && !findCustomType(question, types)) {
+      if (!path.visible.has(question.id) || isDisplay(question)) continue;
+      if (!builtinType(question.type) && !findCustomType(question, types)) {
         record(
           answerIssue('submission/invalid-value', `/answers/${escapePointerSegment(question.id)}`, 'invalid-value'),
         );

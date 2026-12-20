@@ -10,6 +10,7 @@
 - Manual screen-reader and device checks: [docs/a11y-checklist.md](docs/a11y-checklist.md).
 - Read [docs/decisions.md](docs/decisions.md) for the fixed decisions the plan is built on.
 - Server handler, guards and deployment notes: [docs/server.md](docs/server.md).
+- Adding a built-in question type: follow the checklist in [docs/spec.md](docs/spec.md#adding-a-built-in-type).
 - Authoring or editing a survey definition: read [llms.txt](llms.txt) and [docs/authoring.md](docs/authoring.md), and use the `surveysmith validate` / `surveysmith lint` / `surveysmith prompt` loop.
 
 ## Constraints

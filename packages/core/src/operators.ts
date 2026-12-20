@@ -8,6 +8,8 @@ import type {
   QuestionSlider,
 } from './types.generated.js';
 import type { Target } from './references.js';
+import { builtinType } from './builtin-types.js';
+import { isFiniteNumber, isNearInteger, isValidDateString } from './record.js';
 
 export type Operator = 'eq' | 'ne' | 'in' | 'notIn' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'answered';
 
@@ -71,26 +73,6 @@ export function getOperator(leaf: ConditionLeaf): { operator: Operator; value: u
     }
   }
   return null;
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
-}
-
-export function isNearInteger(value: number): boolean {
-  return Math.abs(value - Math.round(value)) <= 1e-9;
-}
-
-export function isValidDateString(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1) return false;
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return day <= (daysInMonth[month - 1] ?? 0);
 }
 
 type ValueItem = { value?: unknown } | null | undefined;
@@ -211,7 +193,13 @@ function isValidEqualityLiteral(target: Target, literal: unknown, valueSet?: Rea
       return typeof literal === 'boolean';
     case 'date':
       return typeof literal === 'string' && isValidDateString(literal);
+    case 'text':
+    case 'longtext':
+    case 'grid':
+    case 'info':
+      return false;
     default:
+      question satisfies never;
       return false;
   }
 }
@@ -242,40 +230,22 @@ function isValidContainsLiteral(target: Target, literal: unknown): boolean {
 }
 
 export function isContainsCompatible(target: Target): boolean {
-  if (target.kind !== 'question') return false;
-  return target.question.type === 'multi' || target.question.type === 'text' || target.question.type === 'longtext';
+  return target.kind === 'question' && builtinType(target.question.type)?.contains === true;
 }
 
 export function isOperatorCompatible(target: Target, operator: Operator): boolean {
   if (operator === 'contains') return isContainsCompatible(target);
-  if (target.kind === 'hidden' || target.kind === 'other' || target.kind === 'grid-row') {
-    return operator !== 'gt' && operator !== 'gte' && operator !== 'lt' && operator !== 'lte';
-  }
-  const question = target.question;
-  switch (question.type) {
-    case 'single':
-    case 'dropdown':
-    case 'multi':
-    case 'ranking':
-    case 'boolean':
-    case 'date':
-      return (
-        operator === 'eq' || operator === 'ne' || operator === 'in' || operator === 'notIn' || operator === 'answered'
-      );
-    case 'agree':
-    case 'number':
-    case 'slider':
-    case 'nps':
-    case 'rating':
+  const ordering = ORDERING_OPERATORS.has(operator);
+  if (target.kind !== 'question') return !ordering;
+  switch (builtinType(target.question.type)?.operators ?? 'answered') {
+    case 'ordering':
       return true;
-    case 'text':
-    case 'longtext':
-    case 'grid':
+    case 'equality':
+      return !ordering;
+    case 'answered':
       return operator === 'answered';
-    case 'info':
+    case 'none':
       return false;
-    default:
-      return operator === 'answered';
   }
 }
 

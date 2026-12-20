@@ -1,25 +1,9 @@
 import type { LocalizedText, Question, Section, SurveyDefinition } from '../types.generated.js';
-import type { Progress } from '../types.js';
+import { BUILTIN_TYPE_NAMES, type Progress } from '../types.js';
 
 export type HeadingTag = 'h3' | 'h4';
 
-export const RENDERABLE_TYPE_NAMES = Object.freeze([
-  'single',
-  'multi',
-  'grid',
-  'agree',
-  'text',
-  'longtext',
-  'info',
-  'dropdown',
-  'number',
-  'boolean',
-  'date',
-  'slider',
-  'nps',
-  'rating',
-  'ranking',
-] as const);
+export const RENDERABLE_TYPE_NAMES = BUILTIN_TYPE_NAMES;
 
 export type RenderableType = (typeof RENDERABLE_TYPE_NAMES)[number];
 export type RenderableQuestion = Extract<Question, { type: RenderableType }>;

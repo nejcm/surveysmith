@@ -2,6 +2,7 @@ import type { SurveyDefinition } from './types.generated.js';
 import type { Answers, HiddenValues, Page, QuestionType, ResolvedPath } from './types.js';
 import { evaluate, type EvaluationContext } from './condition.js';
 import { indexDefinition } from './references.js';
+import { isDisplay } from './builtin-types.js';
 
 export function resolvePath(
   def: SurveyDefinition,
@@ -89,7 +90,7 @@ export function cutPages(def: SurveyDefinition, path: ResolvedPath): Page[] {
 
     let pendingInfo: string[] = [];
     for (const question of visibleQuestions) {
-      if (question.type === 'info') {
+      if (isDisplay(question)) {
         pendingInfo.push(question.id);
         continue;
       }

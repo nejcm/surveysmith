@@ -1,8 +1,9 @@
-import type { Question, SurveyDefinition } from '../types.generated.js';
+import type { Question, QuestionGrid, SurveyDefinition } from '../types.generated.js';
 import type { Answers, Issue, QuestionType } from '../types.js';
 import { answerIssue, codePointLength, escapePointerSegment, isPlainObject, ownProp, setOwn } from '../record.js';
 import { defaultIsEmpty, findCustomType, isOtherEnabled } from '../answer-state.js';
 import { validateQuestionValue } from '../answers.js';
+import { builtinType } from '../builtin-types.js';
 import { canonicalJson } from '../hash.js';
 import { indexDefinition } from '../references.js';
 import { resolvePath } from '../path.js';
@@ -21,23 +22,6 @@ export type BuildPrefillUrlOptions = {
   onWarning?: (message: string) => void;
 };
 
-const PREFILLABLE_TYPES: ReadonlySet<string> = new Set([
-  'single',
-  'multi',
-  'grid',
-  'agree',
-  'text',
-  'longtext',
-  'dropdown',
-  'number',
-  'boolean',
-  'date',
-  'slider',
-  'nps',
-  'rating',
-  'ranking',
-]);
-
 function prefillIssue(code: string, path: string, hint?: string): Issue {
   return answerIssue(code, path, code.slice(code.indexOf('/') + 1), hint);
 }
@@ -52,15 +36,18 @@ function keyForPath(path: string): string {
   return slash === -1 ? rest : rest.slice(0, slash);
 }
 
-function selectsOther(question: Question, value: unknown): boolean {
-  if (question.type === 'single') return value === 'other';
-  if (question.type === 'multi') {
-    if (!Array.isArray(value)) return false;
-    for (let position = 0; position < value.length; position += 1) {
-      if (ownProp(value, String(position)) === 'other') return true;
-    }
+function ownStrings(list: readonly unknown[]): Set<string> {
+  const strings = new Set<string>();
+  for (let position = 0; position < list.length; position += 1) {
+    const value = ownProp(list, String(position));
+    if (typeof value === 'string') strings.add(value);
   }
-  return false;
+  return strings;
+}
+
+function selectsOther(question: Question, value: unknown): boolean {
+  if (builtinType(question.type)?.other?.(value) !== true) return false;
+  return !Array.isArray(value) || ownStrings(value).has('other');
 }
 
 function isVisible(
@@ -104,74 +91,69 @@ function otherTextIssues(id: string, value: unknown, path: string): Issue[] {
   return [];
 }
 
-function normalizeBase(question: Question, raw: unknown): unknown {
-  switch (question.type) {
-    case 'single':
-      return typeof raw === 'string' && raw !== '' ? raw : undefined;
-    case 'multi': {
-      if (!Array.isArray(raw) || raw.length === 0) return undefined;
-      const selected = new Set<string>();
-      for (let position = 0; position < raw.length; position += 1) {
-        const value = ownProp(raw, String(position));
-        if (typeof value === 'string') selected.add(value);
-      }
-      const ordered: string[] = [];
-      for (const option of question.options) {
-        if (selected.has(option.value)) ordered.push(option.value);
-      }
-      if (isOtherEnabled(question) && selected.has('other')) ordered.push('other');
-      return ordered.length > 0 ? ordered : undefined;
+type Coercer<Q extends Question = Question> = (raw: unknown, question: Q) => unknown;
+
+const nonEmptyString: Coercer = (raw) => (typeof raw === 'string' && raw !== '' ? raw : undefined);
+const nonBlankString: Coercer = (raw) => (typeof raw === 'string' && raw.trim() !== '' ? raw : undefined);
+const finiteNumber: Coercer = (raw) =>
+  typeof raw === 'number' && Number.isFinite(raw) ? (raw === 0 ? 0 : raw) : undefined;
+
+function orderedSubset(selected: ReadonlySet<string>, choices: readonly { value: string }[]): string[] {
+  return choices.map((choice) => choice.value).filter((value) => selected.has(value));
+}
+
+function coerceGrid(raw: unknown, question: QuestionGrid): unknown {
+  if (!isPlainObject(raw)) return undefined;
+  const normalized: Record<string, unknown> = {};
+  let answered = false;
+  for (const row of question.rows) {
+    if (!Object.hasOwn(raw, row.value)) continue;
+    const rowValue = ownProp(raw, row.value);
+    if (question.mode === 'single') {
+      if (typeof rowValue !== 'string' || rowValue === '') continue;
+      setOwn(normalized, row.value, rowValue);
+      answered = true;
+      continue;
     }
-    case 'grid': {
-      if (!isPlainObject(raw)) return undefined;
-      const normalized: Record<string, unknown> = {};
-      let answered = false;
-      for (const row of question.rows) {
-        if (!Object.hasOwn(raw, row.value)) continue;
-        const rowValue = ownProp(raw, row.value);
-        if (question.mode === 'single') {
-          if (typeof rowValue !== 'string' || rowValue === '') continue;
-          setOwn(normalized, row.value, rowValue);
-          answered = true;
-          continue;
-        }
-        if (!Array.isArray(rowValue) || rowValue.length === 0) continue;
-        const selected = new Set<unknown>();
-        for (let position = 0; position < rowValue.length; position += 1) {
-          const value = ownProp(rowValue, String(position));
-          if (typeof value === 'string') selected.add(value);
-        }
-        const ordered: string[] = [];
-        for (const column of question.columns) {
-          if (selected.has(column.value)) ordered.push(column.value);
-        }
-        if (ordered.length > 0) {
-          setOwn(normalized, row.value, ordered);
-          answered = true;
-        }
-      }
-      return answered ? normalized : undefined;
+    if (!Array.isArray(rowValue) || rowValue.length === 0) continue;
+    const ordered = orderedSubset(ownStrings(rowValue), question.columns);
+    if (ordered.length > 0) {
+      setOwn(normalized, row.value, ordered);
+      answered = true;
     }
-    case 'agree':
-      return typeof raw === 'number' || raw === 'na' ? raw : undefined;
-    case 'text':
-    case 'longtext':
-      return typeof raw === 'string' && raw.trim() !== '' ? raw : undefined;
-    case 'dropdown':
-    case 'date':
-      return typeof raw === 'string' && raw !== '' ? raw : undefined;
-    case 'number':
-    case 'slider':
-    case 'nps':
-    case 'rating':
-      return typeof raw === 'number' && Number.isFinite(raw) ? (raw === 0 ? 0 : raw) : undefined;
-    case 'ranking':
-      return Array.isArray(raw) && raw.length > 0 ? raw.slice() : undefined;
-    case 'boolean':
-      return typeof raw === 'boolean' ? raw : undefined;
-    default:
-      return undefined;
   }
+  return answered ? normalized : undefined;
+}
+
+// Kept apart from submission normalization on purpose: prefill rules differ (multi with an authored `other` option).
+const PREFILL_COERCERS: { readonly [T in Question['type']]: Coercer<Extract<Question, { type: T }>> | undefined } = {
+  single: nonEmptyString,
+  multi(raw, question) {
+    if (!Array.isArray(raw) || raw.length === 0) return undefined;
+    const selected = ownStrings(raw);
+    const ordered = orderedSubset(selected, question.options);
+    if (isOtherEnabled(question) && selected.has('other')) ordered.push('other');
+    return ordered.length > 0 ? ordered : undefined;
+  },
+  grid: coerceGrid,
+  agree: (raw) => (typeof raw === 'number' || raw === 'na' ? raw : undefined),
+  text: nonBlankString,
+  longtext: nonBlankString,
+  info: undefined,
+  dropdown: nonEmptyString,
+  number: finiteNumber,
+  boolean: (raw) => (typeof raw === 'boolean' ? raw : undefined),
+  date: nonEmptyString,
+  slider: finiteNumber,
+  nps: finiteNumber,
+  rating: finiteNumber,
+  ranking: (raw) => (Array.isArray(raw) && raw.length > 0 ? raw.slice() : undefined),
+};
+
+function prefillCoercer(type: string): Coercer | undefined {
+  return typeof type === 'string' && Object.hasOwn(PREFILL_COERCERS, type)
+    ? (PREFILL_COERCERS[type as Question['type']] as Coercer | undefined)
+    : undefined;
 }
 
 function invalidPrefill(): ParsePrefillResult {
@@ -246,7 +228,8 @@ export function parsePrefill(
   for (const entry of index.questionsById.values()) {
     const question = entry.question;
     const custom = findCustomType(question, types);
-    if (!custom && !PREFILLABLE_TYPES.has(question.type)) continue;
+    const coerce = custom ? undefined : prefillCoercer(question.type);
+    if (!custom && !coerce) continue;
     if (Object.hasOwn(parsed, question.id)) {
       consumed.add(question.id);
       const path = keyPath(question.id);
@@ -269,8 +252,8 @@ export function parsePrefill(
           recordKnownAll(issues);
         } else if (custom) {
           if (!(custom.isEmpty ? custom.isEmpty(raw) : defaultIsEmpty(raw))) setOwn(accepted, question.id, raw);
-        } else {
-          const normalized = normalizeBase(question, raw);
+        } else if (coerce) {
+          const normalized = coerce(raw, question);
           if (normalized !== undefined) setOwn(accepted, question.id, normalized);
         }
       }

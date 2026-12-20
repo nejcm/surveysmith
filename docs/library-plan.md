@@ -364,6 +364,8 @@ surveysmith prompt <file> --url <survey url>
 
 A custom type is two pieces: `defineQuestionType(...)` passed as `types` to the core, and a renderer passed as `renderers` to the adapter. There is no global registry.
 
+Inside the core, the 15 built-in types dispatch through one internal descriptor per type (`packages/core/src/builtin-types.ts`, not exported); custom types keep their own path and contract. Steps for adding a built-in type: [docs/spec.md](spec.md#adding-a-built-in-type).
+
 ### Styling contract
 
 - Stable class names (`sv-question`, `sv-option`, ...) and data attributes (`data-sv-type`, `data-sv-id`, `data-sv-state`). A snapshot test fails when one changes.
