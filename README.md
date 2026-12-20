@@ -31,7 +31,7 @@ A survey is a config file, and the tooling is built for an agent to write, valid
 
 ## Install
 
-ES modules, Node 22+ or Bun 1.4.5. These packages are awaiting their [first npm release](docs/release.md). After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring, `@surveysmith/server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
+ES modules, Node 22+ or Bun 1.5.0. These packages are awaiting their [first npm release](docs/release.md). After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring, `@surveysmith/server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
 
 ### From a checkout
 
@@ -96,14 +96,14 @@ Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Ch
 
 ## Packages
 
-Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 22.98 KiB, `react+core` is 23.89 KiB).
+Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 22.81 KiB, `react+core` is 23.70 KiB).
 
 | Entry                       | Purpose                                   |   KiB |
 | --------------------------- | ----------------------------------------- | ----: |
-| `@surveysmith/core`         | State, navigation, validation and hashing |  9.69 |
-| `@surveysmith/core/adapter` | Adapter-author helpers                    |  4.59 |
-| `@surveysmith/core/agent`   | Respondent prompts and prefill links      | 10.66 |
-| `@surveysmith/dom`          | Browser renderer                          | 10.09 |
-| `@surveysmith/react`        | React 19 component and hook               | 11.47 |
-| `@surveysmith/server`       | Fetch handler and guards                  |  3.70 |
-| `@surveysmith/cli`          | Validate, lint, export and prompt         | 12.16 |
+| `@surveysmith/core`         | State, navigation, validation and hashing |  9.63 |
+| `@surveysmith/core/adapter` | Adapter-author helpers                    |  4.56 |
+| `@surveysmith/core/agent`   | Respondent prompts and prefill links      | 10.59 |
+| `@surveysmith/dom`          | Browser renderer                          | 10.02 |
+| `@surveysmith/react`        | React 19 component and hook               | 11.44 |
+| `@surveysmith/server`       | Fetch handler and guards                  |  3.69 |
+| `@surveysmith/cli`          | Validate, lint, export and prompt         | 12.09 |

@@ -1,6 +1,7 @@
 [install]
 minimumReleaseAge = 172800
 # For a vetted urgent update, use minimumReleaseAgeExcludes with exact package@version entries.
+minimumReleaseAgeExcludes = ["@types/bun@1.5.0", "bun-types@1.5.0"]
 
 [test]
 onlyFailures = true

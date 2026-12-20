@@ -262,6 +262,8 @@ export function buildColumns(
           });
           break;
         }
+        default:
+          question satisfies never;
       }
     }
   }

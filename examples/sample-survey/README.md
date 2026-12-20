@@ -13,7 +13,7 @@ The weekend farmers market survey asks how often visitors came before today. “
 
 ## Local run
 
-Requires Bun 1.4.5 and Node 22.19+ (for Wrangler). From the repo root:
+Requires Bun 1.5.0 and Node 22.19+ (for Wrangler). From the repo root:
 
 ```sh
 bun install --frozen-lockfile

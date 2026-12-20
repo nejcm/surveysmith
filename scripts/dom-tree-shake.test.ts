@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { coreSourceAliasPlugin, defaultEntries, measure } from './size';
 
 const root = join(import.meta.dir, '..');
-// Measured with Bun pinned by package.json's packageManager because Bun 1.5 emits a smaller bundle.
-const DOM_BASELINE_BYTES = 10335;
+// Bundle size depends on the bundler version. Measured with the pinned Bun 1.5.0.
+const DOM_BASELINE_BYTES = 10258;
 
 test('dom bundle tree-shakes the prompt builder and stays at its baseline size', async () => {
   const outdir = await mkdtemp(join(tmpdir(), 'surveysmith-dom-shake-'));

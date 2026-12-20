@@ -2098,17 +2098,17 @@ false
   facade null empty=false
 ["a","other"]
   set {"q":["a","other"]} answered=1 cond=true
-  draft {}
+  draft {"q":["a","other"]}
   next complete -
-  submit ok {}
+  submit ok {"q":["a","other"]}
   meta ok {"q":["a","other"]}
   prefill {"q":["a","other"]} -
   facade null empty=false
 ["other"]
   set {"q":["other"]} answered=1 cond=true
-  draft {}
+  draft {"q":["other"]}
   next complete -
-  submit ok {}
+  submit ok {"q":["other"]}
   meta ok {"q":["other"]}
   prefill {"q":["other"]} -
   facade null empty=false

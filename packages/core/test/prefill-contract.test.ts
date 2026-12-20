@@ -89,17 +89,12 @@ describe('prefill coercion versus submission normalization', () => {
   test.each([
     ['agree number', { agree: 4 }],
     ['agree na', { agree: 'na' }],
+    ['multi with an authored `other` option and Other off', { authored: ['other', 'a'] }],
     ['multi with Other enabled', { withOther: ['other', 'b', 'a'], 'withOther.other': ' text ' }],
     ['grid multi', { gridMulti: { r1: ['y', 'x'], r2: [] } }],
     ['grid single', { gridSingle: { r1: 'y', r2: '' } }],
   ])('%s: prefill and submission agree', (_name, answers) => {
     expect(prefilled(answers)).toEqual(cleaned(answers));
-  });
-
-  test('multi with an authored `other` option and Other off: prefill keeps it, submission drops it', () => {
-    const answers = { authored: ['other', 'a'] };
-    expect(prefilled(answers)).toEqual({ authored: ['a', 'other'] });
-    expect(cleaned(answers)).toEqual({});
   });
 
   test('prefill reorders values and trims Other text', () => {
