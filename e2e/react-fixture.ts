@@ -37,6 +37,8 @@ async function mountHarness(): Promise<void> {
     if (!response.ok) throw new Error(`definition ${defPath}: ${response.status}`);
     const def = (await response.json()) as SurveyDefinition;
     const hidden = readHiddenFields(def, location.search);
+    const failSubmit = Number(params.get('failSubmit') ?? '0');
+    let submitAttempts = 0;
     let root: Root | null = null;
     const tree = createElement(
       StrictMode,
@@ -57,8 +59,14 @@ async function mountHarness(): Promise<void> {
           };
           globals.surveysmithE2eMounted = true;
         },
-        onSubmit(submission: Submission) {
+        onSubmit(submission: Submission): Promise<void> | void {
+          submitAttempts += 1;
+          globals.surveysmithE2eSubmitCalls = submitAttempts;
+          if (submitAttempts <= failSubmit) {
+            return Promise.reject(new Error('submit failed'));
+          }
           writeSubmission(output, submission);
+          return undefined;
         },
       }),
     );

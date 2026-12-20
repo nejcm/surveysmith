@@ -35,8 +35,15 @@
           if (!response.ok) throw new Error(`definition ${defPath}: ${response.status}`);
           const def = await response.json();
           const output = document.getElementById('submission');
+          const failSubmit = Number(params.get('failSubmit') ?? '0');
+          let submitAttempts = 0;
           const mounted = mount(document.getElementById('survey'), def, {
             onSubmit(submission) {
+              submitAttempts += 1;
+              globalThis.surveysmithE2eSubmitCalls = submitAttempts;
+              if (submitAttempts <= failSubmit) {
+                return Promise.reject(new Error('submit failed'));
+              }
               output.hidden = false;
               output.textContent = JSON.stringify(submission, null, 2);
               output.dataset.ready = 'true';

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createSurvey, type State, type SurveyDefinition } from '@surveysmith/core';
+import { createSurvey, type State, type StepChangedEvent, type SurveyDefinition } from '@surveysmith/core';
 import { createElement, StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { Survey, useSurvey, type UseSurveyResult } from '../src/index';
@@ -184,6 +184,73 @@ describe('useSurvey', () => {
     expect(result.state.page.questions).toEqual(['always']);
     expect(result.state.page.questions).toEqual(core.getState().page.questions);
     expect(result.survey.toSubmission('sha256:hash').hidden).toEqual({ campaign: 'spring' });
+  });
+
+  test('next with blocked input and back navigation manage errors and answers', () => {
+    let observed: UseSurveyResult | undefined;
+    function Probe(): null {
+      observed = useSurvey(twoPageDef());
+      return null;
+    }
+    renderToString(createElement(Probe));
+    const result = observed;
+    if (result === undefined) throw new Error('probe did not run');
+
+    const snapshots: State[] = [];
+    const steps: StepChangedEvent[] = [];
+    const offSub = result.survey.subscribe((next) => snapshots.push(next));
+    const offStep = result.survey.on('step-changed', (event) => steps.push(event));
+
+    expect(result.state.canGoBack).toBe(false);
+    result.survey.back();
+    expect(snapshots).toHaveLength(0);
+    expect(result.survey.getState().progress.currentPage).toBe(1);
+
+    const blockedFirst = {
+      first: [
+        { code: 'submission/wrong-shape', severity: 'error' as const, path: '/answers/first', message: 'wrong-shape' },
+      ],
+    };
+    result.survey.next({ blocked: blockedFirst });
+    const afterBlocked = result.survey.getState();
+    expect(afterBlocked.progress.currentPage).toBe(1);
+    expect(afterBlocked.page.questions).toEqual(['first']);
+    expect(afterBlocked.errors).toEqual(blockedFirst);
+    expect(snapshots).toEqual([afterBlocked]);
+    expect(steps).toEqual([]);
+
+    result.survey.setAnswer('first', 'one');
+    expect(result.survey.getState().errors).toEqual({});
+
+    result.survey.next();
+    expect(result.survey.getState().progress.currentPage).toBe(2);
+    expect(result.survey.getState().page.questions).toEqual(['second']);
+    expect(result.survey.getState().canGoBack).toBe(true);
+
+    result.survey.setAnswer('second', 'two');
+    result.survey.next({
+      blocked: {
+        second: [
+          { code: 'submission/wrong-shape', severity: 'error', path: '/answers/second', message: 'wrong-shape' },
+        ],
+      },
+    });
+    expect(Object.keys(result.survey.getState().errors)).toEqual(['second']);
+
+    result.survey.back();
+    const afterBack = result.survey.getState();
+    expect(afterBack.progress.currentPage).toBe(1);
+    expect(afterBack.page.questions).toEqual(['first']);
+    expect(afterBack.canGoBack).toBe(false);
+    expect(afterBack.errors).toEqual({});
+    expect(afterBack.answers).toEqual({ first: 'one', second: 'two' });
+    expect(steps).toEqual([
+      { from: 0, to: 1, direction: 'next' },
+      { from: 1, to: 0, direction: 'back' },
+    ]);
+
+    offSub();
+    offStep();
   });
 });
 
