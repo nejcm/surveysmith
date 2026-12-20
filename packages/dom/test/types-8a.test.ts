@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { State, SurveyDefinition } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../src/contract';
+import { SV_ATTR, SV_CLASS } from '../src/index';
 import { renderSurvey, type RenderInput } from '../src/render';
 import { attr, byId, byKey, byTag, hasAttr, props, textOf } from './tree';
 

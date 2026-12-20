@@ -1,5 +1,6 @@
 import type { Issue, Question } from '@surveysmith/core';
 import {
+  SV_ATTR,
   baseErrorKeys,
   errorGroups,
   gridRowInvalid,
@@ -10,7 +11,6 @@ import {
   resolveLocalizedText,
   surveyPrefix,
 } from '@surveysmith/core/adapter';
-import { SV_ATTR } from '../contract.js';
 import type { RenderInput } from './shared.js';
 
 export { baseErrorKeys, errorGroups, gridRowInvalid };

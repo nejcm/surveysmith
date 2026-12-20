@@ -1,5 +1,7 @@
 import type { Section } from '@surveysmith/core';
 import {
+  SV_ATTR,
+  SV_CLASS,
   buildQuestionMaps,
   errorGroups,
   markAttr,
@@ -9,7 +11,6 @@ import {
   type HeadingTag,
   type RenderableQuestion,
 } from '@surveysmith/core/adapter';
-import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode } from '../vdom.js';
 import type { RenderInput, TreeInput } from './types.js';
 import { assertRenderable } from './helpers.js';

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createSurvey, type SurveyDefinition } from '@surveysmith/core';
-import { readHiddenFields, sanitizeHidden } from '../src/query';
+import { readHiddenFields, sanitizeHidden } from '../src/index';
 import { renderSurvey } from '../src/render';
 import { attr, byClass } from './tree';
 

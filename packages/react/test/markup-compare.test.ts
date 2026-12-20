@@ -5,11 +5,10 @@ import type { Answers, Issue, Question, State, SurveyDefinition } from '@surveys
 import { createSurvey } from '@surveysmith/core';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { SV_ATTR as DOM_ATTR, SV_CLASS as DOM_CLASS } from '../../dom/src/contract';
+import { SV_ATTR as DOM_ATTR, SV_CLASS as DOM_CLASS } from '../../dom/src/index';
 import { renderSurvey } from '../../dom/src/render';
 import type { VNode, VNodeChild } from '../../dom/src/vdom';
-import { SV_ATTR, SV_CLASS } from '../src/contract';
-import { Survey } from '../src/index';
+import { SV_ATTR, SV_CLASS, Survey } from '../src/index';
 import { SurveyView } from '../src/render/SurveyView';
 import type { RenderContext, SurveyHandlers } from '../src/render/context';
 import type { RenderInput } from '../src/render/shared';
@@ -463,7 +462,7 @@ describe('react and dom markup parity', () => {
     expect(SV_CLASS).toEqual(DOM_CLASS);
   });
 
-  for (const file of ['contract.ts', 'focus.ts', 'query.ts', 'styles.css']) {
+  for (const file of ['styles.css']) {
     test(`${file} matches the dom adapter byte for byte`, () => {
       expect(readFileSync(join(import.meta.dir, '../src', file))).toEqual(
         readFileSync(join(import.meta.dir, '../../dom/src', file)),

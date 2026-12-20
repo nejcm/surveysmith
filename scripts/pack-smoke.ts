@@ -12,13 +12,18 @@ function smokeSource(runtime: 'bun' | 'node', version: string): string {
 import * as validate from '@surveysmith/core/validate';
 import * as agent from '@surveysmith/core/agent';
 import {
+  SV_ATTR,
+  SV_CLASS,
   beginTransition,
   errorGroups,
+  focusIntent,
   mergeGridRowAnswer,
   moveRankingItem,
   orderedOptions,
   rankingOrder,
+  readHiddenFields,
   resolveLocalizedText,
+  sanitizeHidden,
   surveyPrefix,
 } from '@surveysmith/core/adapter';
 import * as dom from '@surveysmith/dom';
@@ -40,13 +45,33 @@ const exportsToCheck = [
   ['core/adapter.resolveLocalizedText', resolveLocalizedText],
   ['core/adapter.orderedOptions', orderedOptions],
   ['core/adapter.rankingOrder', rankingOrder],
+  ['core/adapter.focusIntent', focusIntent],
+  ['core/adapter.readHiddenFields', readHiddenFields],
+  ['core/adapter.sanitizeHidden', sanitizeHidden],
   ['dom.mount', dom.mount],
+  ['dom.sanitizeHidden', dom.sanitizeHidden],
   ['server.createSubmitHandler', server.createSubmitHandler],
   ['react.useSurvey', react.useSurvey],
+  ['react.sanitizeHidden', react.sanitizeHidden],
 ];
 
 for (const [name, value] of exportsToCheck) {
   if (typeof value !== 'function') throw new Error(\`\${name} is not a function\`);
+}
+if (SV_ATTR.id !== 'data-sv-id' || SV_CLASS.root !== 'sv-root') {
+  throw new Error('core/adapter contract constants mismatch');
+}
+if (dom.SV_ATTR !== SV_ATTR || react.SV_ATTR !== SV_ATTR || dom.SV_CLASS !== SV_CLASS || react.SV_CLASS !== SV_CLASS) {
+  throw new Error('adapter contract re-exports do not match core/adapter');
+}
+if (dom.focusIntent !== focusIntent || react.focusIntent !== focusIntent) {
+  throw new Error('adapter focusIntent re-exports do not match core/adapter');
+}
+if (dom.readHiddenFields !== readHiddenFields || react.readHiddenFields !== readHiddenFields) {
+  throw new Error('adapter readHiddenFields re-exports do not match core/adapter');
+}
+if (dom.sanitizeHidden !== sanitizeHidden || react.sanitizeHidden !== sanitizeHidden) {
+  throw new Error('adapter sanitizeHidden re-exports do not match core/adapter');
 }
 
 const largeRanking = {

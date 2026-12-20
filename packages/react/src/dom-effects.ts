@@ -1,7 +1,11 @@
 import type { Issue, Question } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from './contract.js';
-import type { ExitContext, TransitionHandle } from '@surveysmith/core/adapter';
-import type { FocusIntent } from './focus.js';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  type ExitContext,
+  type FocusIntent,
+  type TransitionHandle,
+} from '@surveysmith/core/adapter';
 
 export type ActiveExit = {
   context: ExitContext;

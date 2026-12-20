@@ -1,11 +1,10 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionGrid } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { gridRowInvalid, questionAttrs, questionChrome } from '../errors.js';
-import { gridInputId, surveyPrefix } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, gridInputId, surveyPrefix } from '@surveysmith/core/adapter';
 import { arrayContains, gridRowAnswer, isRecord, prefilledKeyMatches } from '../prefill.js';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 

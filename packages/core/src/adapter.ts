@@ -64,3 +64,10 @@ export {
 export type { PrefillInput } from './adapter/prefill.js';
 
 export { authoredOptionIndex, gridRowAnswer, orderedOptions, rankingOrder, selectsOther } from './adapter/options.js';
+
+export { SV_ATTR, SV_CLASS } from './adapter/contract.js';
+
+export { focusIntent } from './adapter/focus.js';
+export type { FocusIntent } from './adapter/focus.js';
+
+export { readHiddenFields, sanitizeHidden } from './adapter/query.js';

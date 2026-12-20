@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createSurvey, type Question } from '@surveysmith/core';
-import { SV_ATTR } from '../src/contract';
+import { SV_ATTR } from '../src/index';
 import { collectBadInputs, createInputSync } from '../src/events';
 
 test('maps native bad input only for date and number questions', () => {

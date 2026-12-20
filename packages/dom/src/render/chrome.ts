@@ -1,5 +1,7 @@
 import type { Question, QuestionMulti, QuestionSingle } from '@surveysmith/core';
 import {
+  SV_ATTR,
+  SV_CLASS,
   answerAt,
   markAttr,
   otherInputId,
@@ -10,7 +12,6 @@ import {
   resolveLocalizedText,
   surveyPrefix,
 } from '@surveysmith/core/adapter';
-import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode, VNodeChild, VNodeProps } from '../vdom.js';
 import type { QuestionChrome, RenderInput } from './types.js';
 

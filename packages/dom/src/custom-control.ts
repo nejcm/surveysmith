@@ -1,5 +1,5 @@
 import type { State } from '@surveysmith/core';
-import { SV_ATTR } from './contract.js';
+import { SV_ATTR } from '@surveysmith/core/adapter';
 import { answerAt } from './render.js';
 import type { Renderer, RendererContext, TreeInput } from './render/types.js';
 

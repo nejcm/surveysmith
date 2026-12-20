@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { Question } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../../contract.js';
+import { SV_ATTR, SV_CLASS } from '@surveysmith/core/adapter';
 import type { QuestionRendererProps } from '../context.js';
 import { resolveLocalizedText } from '../shared.js';
 

@@ -10,12 +10,9 @@ import type {
 } from '@surveysmith/core';
 import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
 import { parsePrefill } from '@surveysmith/core/agent';
-import { SV_ATTR } from './contract.js';
 import type { Renderer, TreeInput } from './render/types.js';
 import type { VNode } from './vdom.js';
 import { assertRenderable, renderTree } from './render.js';
-import { focusIntent, type FocusIntent } from './focus.js';
-import { readHiddenFields } from './query.js';
 import { createDomNode, patchDomNode } from './vdom-patch.js';
 import { createCustomControl } from './custom-control.js';
 import {
@@ -30,11 +27,15 @@ import {
 } from './exit-ui.js';
 import {
   SUBMIT_ERROR_MESSAGE,
+  SV_ATTR,
   beginTransition,
   buildQuestionMaps,
   createMotionController,
   exitBackAction,
+  focusIntent,
+  readHiddenFields,
   type ExitContext,
+  type FocusIntent,
   type RevealMode,
   type TransitionHandle,
 } from '@surveysmith/core/adapter';

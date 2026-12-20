@@ -1,4 +1,4 @@
-import type { State } from '@surveysmith/core';
+import type { State } from '../types.js';
 
 export type FocusIntent = 'error-summary' | 'page-heading' | null;
 

@@ -1,11 +1,10 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionRanking } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { rankingMoveId } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, rankingMoveId } from '@surveysmith/core/adapter';
 import { authoredOptionIndex, rankingOrder } from '../prefill.js';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 

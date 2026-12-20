@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Issue } from '../src/types';
+import type { Issue, State } from '../src/types';
 import type {
   Question,
   QuestionGrid,
@@ -16,6 +16,8 @@ import {
   RENDERABLE_TYPES,
   RENDERABLE_TYPE_NAMES,
   SUBMIT_ERROR_MESSAGE,
+  SV_ATTR,
+  SV_CLASS,
   agreeInputId,
   answerAt,
   arrayContains,
@@ -25,6 +27,7 @@ import {
   errorGroups,
   errorMessage,
   errorTargetId,
+  focusIntent,
   gridInputId,
   gridRowAnswer,
   gridRowInvalid,
@@ -45,11 +48,14 @@ import {
   questionPrefilled,
   rankingMoveId,
   rankingOrder,
+  readHiddenFields,
   resolveLocalizedText,
+  sanitizeHidden,
   selectsOther,
   sliderNoneId,
   surveyPrefix,
   textInputId,
+  type FocusIntent,
 } from '../src/adapter';
 import { sameGridAnswer, sameJson, sameStringArray } from '../src/adapter/prefill';
 
@@ -717,5 +723,114 @@ if (full.length !== 150000 || full[0].value !== 'v0' || full[149999].value !== '
       { encoding: 'utf8' },
     );
     expect(nodeCheck.status).toBe(0);
+  });
+});
+
+function focusState(overrides: Partial<State> = {}): State {
+  return {
+    status: 'in-progress',
+    page: { sections: ['s1'], questions: ['q1'] },
+    answers: {},
+    hidden: {},
+    errors: {},
+    progress: { currentPage: 1, totalPages: 2, answered: 0, total: 2 },
+    canGoBack: false,
+    isLastPage: false,
+    ...overrides,
+  };
+}
+
+describe('@surveysmith/core/adapter contract, focus, and query helpers', () => {
+  test('exports markup contract attributes and classes', () => {
+    expect(SV_ATTR.id).toBe('data-sv-id');
+    expect(SV_ATTR.prefilled).toBe('data-sv-prefilled');
+    expect(SV_ATTR.rankMove).toBe('data-sv-rank-move');
+    expect(SV_CLASS.root).toBe('sv-root');
+    expect(SV_CLASS.errorSummary).toBe('sv-error-summary');
+    expect(SV_CLASS.visuallyHidden).toBe('sv-visually-hidden');
+  });
+
+  test('focusIntent resolves error-summary, page-heading, and null transitions', () => {
+    const first = focusState();
+    const intents: FocusIntent[] = [
+      focusIntent(null, first),
+      focusIntent(null, focusState({ errors: { q1: [] } })),
+      focusIntent(first, focusState({ answers: { q1: 'a' } })),
+      focusIntent(first, focusState({ progress: { currentPage: 2, totalPages: 2, answered: 1, total: 2 } })),
+      focusIntent(first, focusState({ status: 'complete' })),
+      focusIntent(first, focusState({ status: 'screen-out' })),
+    ];
+    expect(intents).toEqual([null, 'error-summary', null, 'page-heading', 'page-heading', 'page-heading']);
+  });
+
+  test('readHiddenFields and sanitizeHidden enforce allow-list, repeated-param and override rules', () => {
+    const hiddenDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'hidden-query',
+      title: 'Hidden query',
+      hidden: [
+        { id: 'src', values: ['web', 'email'] },
+        { id: 'campaign' },
+        { id: 'empty_allow', values: [] },
+        { id: 'malformed_allow', values: 'web' as unknown as string[] },
+      ],
+      sections: [{ id: 's1', questions: [{ id: 'q1', type: 'text', title: 'Q1' }] }],
+    };
+
+    expect(readHiddenFields(hiddenDef, '?src=bogus&src=email&src=web')).toEqual({ src: 'email' });
+    expect(readHiddenFields(hiddenDef, '?src=web&src=email')).toEqual({ src: 'web' });
+    expect(readHiddenFields(hiddenDef, '?src=&src=email&campaign=spring%20sale')).toEqual({
+      src: 'email',
+      campaign: 'spring sale',
+    });
+    expect(readHiddenFields(hiddenDef, 'src=email')).toEqual({ src: 'email' });
+    expect(readHiddenFields(hiddenDef, '')).toEqual({});
+
+    expect(readHiddenFields(hiddenDef, '?src=web&campaign=query', { src: 'email', campaign: 'page' })).toEqual({
+      src: 'email',
+      campaign: 'page',
+    });
+    expect(readHiddenFields(hiddenDef, '?src=web&campaign=query', { src: 'bogus', campaign: '' })).toEqual({
+      src: 'web',
+      campaign: 'query',
+    });
+    expect(readHiddenFields(hiddenDef, '?src=web', { ghost: 'x' })).toEqual({ src: 'web' });
+
+    expect(readHiddenFields(hiddenDef, '?empty_allow=web&malformed_allow=web')).toEqual({});
+    expect(
+      sanitizeHidden(hiddenDef, {
+        src: 'email',
+        campaign: 'spring',
+        empty_allow: 'web',
+        malformed_allow: 'web',
+        ghost: 'x',
+      }),
+    ).toEqual({ src: 'email', campaign: 'spring' });
+    expect(sanitizeHidden(hiddenDef, { src: 'bogus', campaign: '' })).toEqual({});
+    expect(sanitizeHidden(def, { src: 'web' })).toEqual({});
+    expect(readHiddenFields(def, '?src=web', { src: 'web' })).toEqual({});
+
+    const inherited = Object.create({ src: 'web' }) as Record<string, string>;
+    expect(sanitizeHidden(hiddenDef, inherited)).toEqual({});
+    expect(readHiddenFields(hiddenDef, '?src=email', inherited)).toEqual({ src: 'email' });
+    expect(readHiddenFields(hiddenDef, '', inherited)).toEqual({});
+
+    let getterCalls = 0;
+    const withGetter = Object.defineProperty({}, 'src', {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return 'web';
+      },
+    }) as Record<string, string>;
+    expect(sanitizeHidden(hiddenDef, withGetter)).toEqual({});
+    expect(readHiddenFields(hiddenDef, '?src=email', withGetter)).toEqual({ src: 'email' });
+    expect(readHiddenFields(hiddenDef, '', withGetter)).toEqual({});
+    expect(getterCalls).toBe(0);
+
+    const proto = JSON.parse('{"__proto__":"polluted"}') as Record<string, string>;
+    expect(sanitizeHidden(hiddenDef, proto)).toEqual({});
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.prototype).not.toHaveProperty('polluted');
   });
 });

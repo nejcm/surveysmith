@@ -54,18 +54,20 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   }
 }
 
+export function isAllowedHiddenValue(field: { values?: string[] }, value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    (field.values === undefined || (Array.isArray(field.values) && field.values.includes(value)))
+  );
+}
+
 export function declaredHidden(def: SurveyDefinition, source: HiddenValues | undefined): HiddenValues {
   const out: HiddenValues = {};
   if (typeof source !== 'object' || source === null) return out;
   for (const field of def.hidden ?? []) {
     const value = ownProp(source, field.id);
-    if (
-      typeof value === 'string' &&
-      value.length > 0 &&
-      (field.values === undefined || (Array.isArray(field.values) && field.values.includes(value)))
-    ) {
-      setOwn(out, field.id, value);
-    }
+    if (isAllowedHiddenValue(field, value)) setOwn(out, field.id, value);
   }
   return out;
 }

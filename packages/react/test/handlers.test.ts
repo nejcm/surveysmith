@@ -7,7 +7,7 @@ import {
   type QuestionNumber,
   type SurveyDefinition,
 } from '@surveysmith/core';
-import { SV_ATTR } from '../src/contract';
+import { SV_ATTR } from '../src/index';
 import { collectBadInputs } from '../src/dom-effects';
 import { createControlHandlers } from '../src/handlers';
 

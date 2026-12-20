@@ -1,9 +1,8 @@
 import type { Issue, Question, QuestionRanking, Survey, SurveyDefinition } from '@surveysmith/core';
 import type { MouseEvent } from 'react';
-import { SV_ATTR } from './contract.js';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
-import { mergeGridRowAnswer, moveRankingItem, rankingMoveId } from '@surveysmith/core/adapter';
+import { SV_ATTR, mergeGridRowAnswer, moveRankingItem, rankingMoveId } from '@surveysmith/core/adapter';
 import { answerAt, authoredOptionIndex, orderedOptions, rankingOrder } from './render/prefill.js';
 
 function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {

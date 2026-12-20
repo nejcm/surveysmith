@@ -127,7 +127,7 @@ survey.yaml ──cli validate──▶ survey.json (normalized) + definition ha
 | `core` | Types, condition evaluator, path resolver, answer validation, state machine with `step-changed` and `answer-committed` events, submission validation, hashing | None |
 | `core/validate` (subpath) | Semantic checks on a definition: ids, references, jumps, reachability | None |
 | `core/agent` (subpath) | `buildPrefillUrl`, `parsePrefill`, `buildRespondentPrompt` | None |
-| `core/adapter` (subpath) | Documented, semver-covered public helpers for first- and third-party adapter authors: control id builders, exit-transition state machine (`beginTransition`, `createMotionController`, `exitBackAction`, `DEFAULT_EXIT_TIMEOUT_MS`), pure interaction decisions (`moveRankingItem`, `mergeGridRowAnswer`), `SUBMIT_ERROR_MESSAGE`, and shared view/error/prefill/option helpers (`errorMessage`, `errorGroups`, `resolveLocalizedText`, `progressText`, `RENDERABLE_TYPES`, `questionPrefilled`, `orderedOptions`, `rankingOrder`, `gridRowInvalid`, etc.) | None |
+| `core/adapter` (subpath) | Documented, semver-covered public helpers for first- and third-party adapter authors: control id builders, markup contract (`SV_ATTR`, `SV_CLASS`), focus intent (`focusIntent`), hidden-field query helpers (`readHiddenFields`, `sanitizeHidden`), exit-transition state machine (`beginTransition`, `createMotionController`, `exitBackAction`, `DEFAULT_EXIT_TIMEOUT_MS`), pure interaction decisions (`moveRankingItem`, `mergeGridRowAnswer`), `SUBMIT_ERROR_MESSAGE`, and shared view/error/prefill/option helpers (`errorMessage`, `errorGroups`, `resolveLocalizedText`, `progressText`, `RENDERABLE_TYPES`, `questionPrefilled`, `orderedOptions`, `rankingOrder`, `gridRowInvalid`, etc.) | None |
 | `dom` | Renderers for all types, navigation, focus and error handling, exit-transition hook, optional `styles.css` | `core` |
 | `react` | `useSurvey` hook, `<Survey>` component, renderers, same `styles.css` | `core`, peer `react` |
 | `server` | Fetch-standard submit handler, guards: honeypot, minimum time, Turnstile, rate limit | `core` |
@@ -332,6 +332,7 @@ AGREE_LABELS, RENDERABLE_TYPE_NAMES, RENDERABLE_TYPES, resolveLocalizedText, pro
 errorMessage, questionErrors, questionMessage, baseErrorKeys, gridRowInvalid, primaryControlId, errorTargetId, errorGroups
 answerAt, arrayContains, isRecord, prefilledKeyMatches, questionPrefilled
 isOtherEnabled, selectsOther, gridRowAnswer, authoredOptionIndex, orderedOptions, rankingOrder
+SV_ATTR, SV_CLASS, focusIntent, readHiddenFields, sanitizeHidden
 
 // dom
 mount(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, beforeSubmit?, onExit?, exitTimeoutMs? })

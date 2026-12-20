@@ -1,11 +1,10 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionBoolean } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
-import { optionInputId } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, optionInputId } from '@surveysmith/core/adapter';
 import { answerAt, prefilledKeyMatches } from '../prefill.js';
 import { markAttr } from '../shared.js';
 

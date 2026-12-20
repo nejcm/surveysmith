@@ -1,6 +1,5 @@
 import type { Issue, Question, State, Survey } from '@surveysmith/core';
-import { mergeGridRowAnswer, moveRankingItem } from '@surveysmith/core/adapter';
-import { SV_ATTR, SV_CLASS } from './contract.js';
+import { SV_ATTR, SV_CLASS, mergeGridRowAnswer, moveRankingItem } from '@surveysmith/core/adapter';
 import { focusCustomControl, type Controls } from './custom-control.js';
 import { answerAt } from './render.js';
 

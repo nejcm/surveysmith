@@ -2,8 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Question, State, SurveyDefinition } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../src/contract';
-import { focusIntent } from '../src/focus';
+import { SV_ATTR, SV_CLASS, focusIntent } from '../src/index';
 import {
   RENDERABLE_TYPES,
   assertRenderable,

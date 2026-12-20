@@ -1,11 +1,10 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionDate } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle, SyncedInput } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { textInputId } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, textInputId } from '@surveysmith/core/adapter';
 import { answerAt, prefilledKeyMatches } from '../prefill.js';
 import { markAttr } from '../shared.js';
 

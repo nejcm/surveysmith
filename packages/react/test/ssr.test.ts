@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import type { SurveyDefinition } from '@surveysmith/core';
 import { createElement, memo, forwardRef } from 'react';
 import { renderToString } from 'react-dom/server';
-import { SV_CLASS } from '../src/contract';
 import {
   RENDERABLE_TYPES,
+  SV_CLASS,
   Survey,
   assertRenderable,
   isRenderableQuestion,

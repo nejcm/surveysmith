@@ -1,6 +1,6 @@
 import type { ComponentType, FormEvent, MouseEvent } from 'react';
 import type { Issue, Question, QuestionType } from '@surveysmith/core';
-import type { SV_ATTR } from '../contract.js';
+import type { SV_ATTR } from '@surveysmith/core/adapter';
 import type { HeadingTag, RenderInput, RenderableQuestion } from './shared.js';
 
 export type RendererContext = {

@@ -1,12 +1,11 @@
 import { createElement, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Section } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../contract.js';
 import { ErrorSummary, RequiredTitle, QuestionMeta } from './chrome.js';
 import type { RenderContext } from './context.js';
 import { assertRenderable, rendererFor } from './registry.js';
 import { questionAttrs, questionChrome } from './errors.js';
-import { surveyPrefix, textInputId } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, surveyPrefix, textInputId } from '@surveysmith/core/adapter';
 import { answerAt } from './prefill.js';
 import {
   buildQuestionMaps,

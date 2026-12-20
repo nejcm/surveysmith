@@ -1,11 +1,10 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { QuestionSingle } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { ChoiceQuestion, OtherField, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { baseErrorKeys, questionChrome } from '../errors.js';
-import { optionInputId, otherOptionId } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, optionInputId, otherOptionId } from '@surveysmith/core/adapter';
 import { answerAt, authoredOptionIndex, orderedOptions, prefilledKeyMatches } from '../prefill.js';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 

@@ -15,16 +15,17 @@ import { createElement, useCallback, useEffect, useMemo, useState, useSyncExtern
 import type { RenderContext, Renderer, SurveyHandlers } from './render/context.js';
 import { SurveyView } from './render/SurveyView.js';
 import { buildQuestionMaps } from './render/shared.js';
-import { readHiddenFields } from './query.js';
 import {
   SUBMIT_ERROR_MESSAGE,
   beginTransition,
   createMotionController,
   exitBackAction,
+  focusIntent,
+  readHiddenFields,
   type ExitContext,
+  type FocusIntent,
   type TransitionHandle,
 } from '@surveysmith/core/adapter';
-import { focusIntent, type FocusIntent } from './focus.js';
 import { definitionKey, normalizePrefillFragment } from './definition-key.js';
 import {
   prepareSetupKey,
