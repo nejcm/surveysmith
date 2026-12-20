@@ -19,7 +19,8 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./themes/aurora.css": "./dist/themes/aurora.css"
   },
   "publishConfig": {
     "access": "public"

@@ -11,6 +11,14 @@
       }
     </style>
     <link rel="stylesheet" href="../dist/styles.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('theme') === 'aurora') {
+        const theme = document.createElement('link');
+        theme.rel = 'stylesheet';
+        theme.href = '../dist/themes/aurora.css';
+        document.head.append(theme);
+      }
+    </script>
     <script type="importmap">
       {
         "imports": {

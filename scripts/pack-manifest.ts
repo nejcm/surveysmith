@@ -41,6 +41,7 @@ const expectedExports: Record<PublishablePackage, Record<string, unknown>> = {
       default: './dist/index.js',
     },
     './styles.css': './dist/styles.css',
+    './themes/aurora.css': './dist/themes/aurora.css',
   },
   react: {
     '.': {
@@ -49,6 +50,7 @@ const expectedExports: Record<PublishablePackage, Record<string, unknown>> = {
       default: './dist/index.js',
     },
     './styles.css': './dist/styles.css',
+    './themes/aurora.css': './dist/themes/aurora.css',
   },
   server: {
     '.': {

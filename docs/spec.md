@@ -299,6 +299,8 @@ Markup contract, focus and hidden-field helpers:
 
 ### Styling reference
 
+Aurora is an optional override. Load `@surveysmith/dom/styles.css` first, then `@surveysmith/dom/themes/aurora.css` (or both paths under `@surveysmith/react`). Aurora appends to `sv.theme` and follows the system color scheme. Omitting it preserves the defaults below.
+
 Both adapters ship the same optional card stylesheet. It starts with `@layer sv.base, sv.theme;`. The `sv.base` layer owns layout and interaction states. The `sv.theme` layer sets these 26 properties on `.sv-root` and switches colors under `prefers-color-scheme: dark`. Override them with unlayered CSS. The new `--sv-color-line` separates subtle dividers from input borders. Native selections now use `--sv-color-focus`, while `--sv-color-accent` still controls primary actions.
 
 | Token                     | Light                                                      | Dark                                                       | Role                                                                      |
