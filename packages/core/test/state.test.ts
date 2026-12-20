@@ -548,6 +548,51 @@ describe('toSubmission meta, prefilled, hidden and outcomes', () => {
     expect(survey.toSubmission('sha256:hash').meta.prefilled).toEqual({ choice: 'a' });
   });
 
+  test('disallowed hidden values are dropped from state, visibility and submission', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'hidden-allowlist',
+      title: 'Hidden allowlist',
+      hidden: [{ id: 'src', values: ['web', 'email'] }, { id: 'skin' }],
+      sections: [
+        {
+          id: 's',
+          questions: [
+            { id: 'always', type: 'text', title: 'Always' },
+            {
+              id: 'when_src',
+              type: 'text',
+              title: 'When src',
+              visibleIf: { q: 'hidden.src', answered: true },
+            },
+            {
+              id: 'when_no_src',
+              type: 'text',
+              title: 'When no src',
+              visibleIf: { not: { q: 'hidden.src', answered: true } },
+            },
+            {
+              id: 'when_skin',
+              type: 'text',
+              title: 'When skin',
+              visibleIf: { q: 'hidden.skin', answered: true },
+            },
+          ],
+        },
+      ],
+    };
+
+    const disallowed = createSurvey(def, { hidden: { src: 'bogus', skin: 'dark', ghost: 'x' } });
+    expect(disallowed.getState().hidden).toEqual({ skin: 'dark' });
+    expect(disallowed.getState().page.questions).toEqual(['always', 'when_no_src', 'when_skin']);
+    expect(disallowed.toSubmission('sha256:hash').hidden).toEqual({ skin: 'dark' });
+
+    const allowed = createSurvey(def, { hidden: { src: 'web', skin: 'light' } });
+    expect(allowed.getState().hidden).toEqual({ src: 'web', skin: 'light' });
+    expect(allowed.getState().page.questions).toEqual(['always', 'when_src', 'when_skin']);
+    expect(allowed.toSubmission('sha256:hash').hidden).toEqual({ src: 'web', skin: 'light' });
+  });
+
   test('screen-out outcome and completion outcome', () => {
     const def: SurveyDefinition = {
       schemaVersion: 1,

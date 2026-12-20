@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import type { SurveyDefinition } from '@surveysmith/core';
+import { createSurvey, type SurveyDefinition } from '@surveysmith/core';
 import { readHiddenFields, sanitizeHidden } from '../src/query';
+import { renderSurvey } from '../src/render';
+import { attr, byClass } from './tree';
 
 const def: SurveyDefinition = {
   schemaVersion: 1,
@@ -48,5 +50,42 @@ describe('hidden fields from the query string', () => {
     expect(sanitizeHidden(def, proto)).toEqual({});
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(Object.prototype).not.toHaveProperty('polluted');
+  });
+
+  test('disallowed explicit hidden values match core across query sanitization and renderSurvey', () => {
+    const gatedDef: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'hidden-parity',
+      title: 'Hidden parity',
+      hidden: [{ id: 'src', values: ['web', 'email'] }, { id: 'campaign' }],
+      sections: [
+        {
+          id: 's',
+          questions: [
+            { id: 'always', type: 'text', title: 'Always' },
+            {
+              id: 'gated',
+              type: 'text',
+              title: 'Gated',
+              visibleIf: { q: 'hidden.src', answered: true },
+            },
+          ],
+        },
+      ],
+    };
+    const explicit = { src: 'bogus', campaign: 'spring' };
+    const fromQuery = readHiddenFields(gatedDef, '', explicit);
+    const sanitized = sanitizeHidden(gatedDef, explicit);
+    const directSurvey = createSurvey(gatedDef, { hidden: explicit });
+    const mountPathSurvey = createSurvey(gatedDef, { hidden: fromQuery });
+
+    expect(directSurvey.getState().hidden).toEqual({ campaign: 'spring' });
+    expect(fromQuery).toEqual(directSurvey.getState().hidden);
+    expect(sanitized).toEqual(directSurvey.getState().hidden);
+
+    const directTree = renderSurvey({ def: gatedDef, state: directSurvey.getState() });
+    const mountPathTree = renderSurvey({ def: gatedDef, state: mountPathSurvey.getState() });
+    expect(byClass(directTree, 'sv-question').map((node) => attr(node, 'data-sv-id'))).toEqual(['always']);
+    expect(byClass(mountPathTree, 'sv-question').map((node) => attr(node, 'data-sv-id'))).toEqual(['always']);
   });
 });

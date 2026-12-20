@@ -5,6 +5,7 @@
 ### Core
 
 - No core API changes were required by the React adapter.
+- Fix hidden-field allow-list enforcement in `createSurvey`: drop undeclared, empty or disallowed `hidden` values when `field.values` is defined, and resolve `validateSubmission` paths and validators with sanitized hidden values while continuing to reject disallowed values with `submission/unknown-hidden-value`.
 
 ### React
 

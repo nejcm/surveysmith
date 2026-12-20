@@ -59,7 +59,13 @@ export function declaredHidden(def: SurveyDefinition, source: HiddenValues | und
   if (typeof source !== 'object' || source === null) return out;
   for (const field of def.hidden ?? []) {
     const value = ownProp(source, field.id);
-    if (typeof value === 'string' && value.length > 0) setOwn(out, field.id, value);
+    if (
+      typeof value === 'string' &&
+      value.length > 0 &&
+      (field.values === undefined || (Array.isArray(field.values) && field.values.includes(value)))
+    ) {
+      setOwn(out, field.id, value);
+    }
   }
   return out;
 }

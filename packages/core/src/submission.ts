@@ -395,7 +395,8 @@ function validateSubmissionChecked(
 
   let visible: Set<string> | null = null;
   if (answers && hidden) {
-    const path = resolvePath(def, answers, hidden as HiddenValues, types);
+    const safeHidden = declaredHidden(def, hidden as HiddenValues);
+    const path = resolvePath(def, answers, safeHidden, types);
     visible = path.visible;
     if (meta) {
       const outcome = ownProp(meta, 'outcome');
@@ -415,7 +416,7 @@ function validateSubmissionChecked(
         add('submission/hidden-answer', keyPath);
       }
     }
-    const context: AnswerLookupContext = { def, hidden: hidden as HiddenValues, types };
+    const context: AnswerLookupContext = { def, hidden: safeHidden, types };
     for (const entry of index.questionsById.values()) {
       if (truncated) break;
       const question = entry.question;

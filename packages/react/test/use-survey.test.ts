@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { State, SurveyDefinition } from '@surveysmith/core';
+import { createSurvey, type State, type SurveyDefinition } from '@surveysmith/core';
 import { createElement, StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { Survey, useSurvey, type UseSurveyResult } from '../src/index';
@@ -146,6 +146,44 @@ describe('useSurvey', () => {
     expect(surveyHtml.match(/data-sv-id="q1"/g)).toHaveLength(1);
     expect(surveyHtml).toContain('data-sv-type="single"');
     expect(surveyHtml).toContain('Submit');
+  });
+
+  test('useSurvey drops disallowed explicit hidden values like core', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'react-hidden',
+      title: 'React hidden',
+      hidden: [{ id: 'src', values: ['web', 'email'] }, { id: 'campaign' }],
+      sections: [
+        {
+          id: 'main',
+          questions: [
+            { id: 'always', type: 'text', title: 'Always' },
+            {
+              id: 'gated',
+              type: 'text',
+              title: 'Gated',
+              visibleIf: { q: 'hidden.src', answered: true },
+            },
+          ],
+        },
+      ],
+    };
+    const explicit = { src: 'bogus', campaign: 'spring' };
+    let observed: UseSurveyResult | undefined;
+    function Probe(): null {
+      observed = useSurvey(def, { hidden: explicit });
+      return null;
+    }
+    renderToString(createElement(Probe));
+    const result = observed;
+    if (result === undefined) throw new Error('probe did not run');
+    const core = createSurvey(def, { hidden: explicit });
+    expect(result.state.hidden).toEqual({ campaign: 'spring' });
+    expect(result.state.hidden).toEqual(core.getState().hidden);
+    expect(result.state.page.questions).toEqual(['always']);
+    expect(result.state.page.questions).toEqual(core.getState().page.questions);
+    expect(result.survey.toSubmission('sha256:hash').hidden).toEqual({ campaign: 'spring' });
   });
 });
 

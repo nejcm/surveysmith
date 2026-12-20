@@ -421,6 +421,82 @@ describe('validateSubmission shape and meta rules', () => {
     expect(open.ok).toBe(true);
     if (open.ok) expect(open.clean.hidden).toEqual({ skin: 'anything' });
   });
+
+  test('disallowed hidden values reject without skewing path resolution or custom validators', () => {
+    const seenHidden: Record<string, string>[] = [];
+    const probeType = defineQuestionType({
+      type: 'x_probe',
+      validate: (value, _question, context) => {
+        seenHidden.push({ ...context.hidden });
+        return typeof value === 'string' ? [] : ['expected string'];
+      },
+    });
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'hidden-path',
+      title: 'Hidden path',
+      hidden: [{ id: 'src', values: ['web', 'email'] }, { id: 'skin' }],
+      sections: [
+        {
+          id: 'main',
+          questions: [
+            {
+              id: 'when_no_src',
+              type: 'text',
+              title: 'No src',
+              visibleIf: { not: { q: 'hidden.src', answered: true } },
+            },
+            {
+              id: 'when_src',
+              type: 'text',
+              title: 'With src',
+              visibleIf: { q: 'hidden.src', answered: true },
+            },
+            { id: 'probe', type: 'x_probe', title: 'Probe' } as unknown as Question,
+          ],
+          next: [{ if: { q: 'hidden.src', answered: true }, end: 'screen-out' }],
+        },
+      ],
+    };
+
+    const result = validateSubmission(
+      def,
+      {
+        schemaVersion: 1,
+        surveyId: 'hidden-path',
+        definitionHash: 'sha256:abc',
+        answers: { when_no_src: 'ok', probe: 'ok' },
+        hidden: { src: 'bogus', skin: 'dark' },
+        meta: { outcome: 'complete', prefilled: {}, client: {} },
+      },
+      { types: [probeType] },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(pairs(result.issues)).toEqual([['submission/unknown-hidden-value', '/hidden/src']]);
+    }
+    expect(seenHidden).toEqual([{ skin: 'dark' }]);
+
+    const gatedAnswer = validateSubmission(
+      def,
+      {
+        schemaVersion: 1,
+        surveyId: 'hidden-path',
+        definitionHash: 'sha256:abc',
+        answers: { when_src: 'should-be-hidden' },
+        hidden: { src: 'bogus' },
+        meta: { outcome: 'complete', prefilled: {}, client: {} },
+      },
+      { types: [probeType] },
+    );
+    expect(gatedAnswer.ok).toBe(false);
+    if (!gatedAnswer.ok) {
+      expect(pairs(gatedAnswer.issues)).toEqual([
+        ['submission/unknown-hidden-value', '/hidden/src'],
+        ['submission/hidden-answer', '/answers/when_src'],
+      ]);
+    }
+  });
 });
 
 describe('validateSubmission answer and path rules', () => {
