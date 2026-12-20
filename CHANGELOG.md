@@ -4,6 +4,9 @@
 
 ### Core
 
+- Dispatch built-in question types through a single internal descriptor table in `packages/core/src/builtin-types.ts` (answer state, validation, submission, conditions, operators, references and adapters), keep custom types on their separate path, give prefill its own coercion table in `agent/prefill.ts`, and document the built-in-type checklist in `docs/spec.md`. Public API and existing behavior are unchanged; `packages/core/test/type-contract.test.ts` pins the contract.
+- Fix `multi` answers with an authored `other` option: when Other is off, the selected authored option is kept instead of the whole answer being dropped (matching `single`, `parsePrefill` and `meta.prefilled`).
+- Make the `@surveysmith/cli` `export` and `lint` type switches compiler-exhaustive so a new built-in type fails typecheck until both handle it, and clarify the `getOptionOrder` docs for an authored `other` option.
 - Export `MAX_CONDITION_DEPTH` (`32`) from `@surveysmith/core/validate` so core validation messages and `@surveysmith/cli` share the single condition nesting limit constant, and derive `@surveysmith/cli` localized-field structural validation paths from `schema/v1.json`.
 - Move the remaining shared adapter modules (`SV_ATTR`, `SV_CLASS`, `focusIntent`/`FocusIntent`, `readHiddenFields`, `sanitizeHidden`) into `@surveysmith/core/adapter`, reuse core's hidden-field allow-list rule in `query.ts` while preserving repeated-parameter and explicit-override URL semantics, remove duplicate adapter copies (leaving only `styles.css` copied), and keep public re-exports on `@surveysmith/dom` and `@surveysmith/react` source-compatible.
 - Expand `@surveysmith/core/adapter` with shared view, error, prefill and option/ranking helpers (`errorMessage`, `questionErrors`, `questionMessage`, `baseErrorKeys`, `gridRowInvalid`, `errorGroups`, `resolveLocalizedText`, `progressText`, `markAttr`, `AGREE_LABELS`, `RENDERABLE_TYPE_NAMES`, `RENDERABLE_TYPES`, `buildQuestionMaps`, `answerAt`, `arrayContains`, `prefilledKeyMatches`, `questionPrefilled`, `gridRowAnswer`, `authoredOptionIndex`, `orderedOptions`, `rankingOrder` and their types), replace the temporary `resolveText` helper in `moveRankingItem` with `resolveLocalizedText`, and switch `@surveysmith/dom` and `@surveysmith/react` to import them while keeping public adapter re-exports (`errorMessage`, `resolveLocalizedText`, `progressText`, `RENDERABLE_TYPES`) source-compatible. The subpath exports only helpers that `@surveysmith/dom` or `@surveysmith/react` import; `primaryControlId`, `errorTargetId`, `isOtherEnabled`, `selectsOther` and `isRecord` stay internal (see `docs/spec.md`).
@@ -17,3 +20,7 @@
 - Order `multi`-mode `grid` row selections in `getState().answers` by `question.columns` order as `@surveysmith/dom` already does; submitted payloads are unchanged.
 - Build `multi` answers in `getState().answers` in display order (Other last) as `@surveysmith/dom` does; submitted payloads are unchanged.
 - Initial `@surveysmith/react` adapter: `useSurvey`, `<Survey>`, renderers for all 15 question types, SSR/hydration, StrictMode safety, prefill/hidden-field handling, exit-hook support and the optional `onSurvey` callback exposing the core survey instance.
+
+### Tooling
+
+- Pin Bun and `@types/bun` to 1.5.0, refreshing the lockfile, README package sizes and the DOM tree-shake baseline.
