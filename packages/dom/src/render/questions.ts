@@ -11,32 +11,31 @@ import type {
   QuestionSlider,
 } from '@surveysmith/core';
 import {
-  agreeInputId,
-  gridInputId,
-  optionInputId,
-  otherOptionId,
-  rankingMoveId,
-  sliderNoneId,
-  textInputId,
-} from '@surveysmith/core/adapter';
-import { SV_ATTR, SV_CLASS } from '../contract.js';
-import type { VNode } from '../vdom.js';
-import type { HeadingTag, RenderInput, RenderableQuestion, TreeInput } from './types.js';
-import {
   AGREE_LABELS,
+  agreeInputId,
   answerAt,
   arrayContains,
   authoredOptionIndex,
   baseErrorKeys,
+  gridInputId,
   gridRowAnswer,
   gridRowInvalid,
-  isRecord,
   markAttr,
+  optionInputId,
   orderedOptions,
+  otherOptionId,
   prefilledKeyMatches,
+  rankingMoveId,
   rankingOrder,
   resolveLocalizedText,
-} from './helpers.js';
+  sliderNoneId,
+  textInputId,
+  type HeadingTag,
+  type RenderableQuestion,
+} from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS } from '../contract.js';
+import type { VNode } from '../vdom.js';
+import type { RenderInput, TreeInput } from './types.js';
 import {
   choiceQuestion,
   h,
@@ -154,20 +153,22 @@ function renderRanking(input: RenderInput, question: QuestionRanking): VNode {
   const itemNodes: VNode[] = order.map((option, position) => {
     const index = authoredOptionIndex(question, option.value);
     const label = resolveLocalizedText(option.label, input.locale);
-    const directionButton = (direction: 'up' | 'down', unavailable: boolean): VNode =>
-      h('button', {
+    const directionButton = (direction: 'up' | 'down', unavailable: boolean): VNode => {
+      const action = `Move ${direction}`;
+      return h('button', {
         key: direction,
         attrs: {
           type: 'button',
           class: `${SV_CLASS.button} ${SV_CLASS.rankingMove}`,
           id: rankingMoveId(input.def, question.id, index, direction),
           [SV_ATTR.rankMove]: direction,
-          'aria-label': direction === 'up' ? `Move up ${label}` : `Move down ${label}`,
-          'aria-disabled': unavailable ? 'true' : undefined,
+          'aria-label': `${action} ${label}`,
+          'aria-disabled': markAttr(unavailable),
           'aria-describedby': chrome.describedBy,
         },
-        children: [direction === 'up' ? 'Move up' : 'Move down'],
+        children: [action],
       });
+    };
     return h('li', {
       key: `item-${option.value}`,
       attrs: { class: SV_CLASS.rankingItem, [SV_ATTR.value]: option.value },
@@ -322,7 +323,6 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
   const noneId = sliderNoneId(input.def, question.id);
   const labelId = `${chrome.prefix}-${question.id}-label`;
   const noneLabelId = `${chrome.prefix}-${question.id}-none-label`;
-  const prefilled = prefilledKeyMatches(input, question, question.id);
   return h('div', {
     key: `question-${question.id}`,
     attrs: { class: SV_CLASS.question, ...questionAttrs(question, chrome) },
@@ -351,7 +351,7 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
               value: String(rangeValue),
               'aria-valuetext': display,
               'aria-invalid': markAttr(chrome.errors.length > 0),
-              [SV_ATTR.prefilled]: markAttr(prefilled),
+              [SV_ATTR.prefilled]: markAttr(chrome.prefilled),
               'aria-describedby': chrome.describedBy,
             },
             props: { value: String(rangeValue) },
@@ -392,8 +392,7 @@ function renderSlider(input: RenderInput, question: QuestionSlider): VNode {
 
 function renderInfo(input: RenderInput, question: Extract<Question, { type: 'info' }>, headingTag: HeadingTag): VNode {
   const title = resolveLocalizedText(question.title, input.locale);
-  const description =
-    question.description === undefined ? '' : resolveLocalizedText(question.description, input.locale);
+  const description = resolveLocalizedText(question.description, input.locale);
   const descriptionNode =
     description === ''
       ? null
@@ -424,20 +423,13 @@ function renderInfo(input: RenderInput, question: Extract<Question, { type: 'inf
 function renderGrid(input: RenderInput, question: QuestionGrid, headingTag: HeadingTag): VNode {
   const chrome = questionChrome(input, question);
   const titleId = `${chrome.prefix}-${question.id}-title`;
-  const prefilledBase = prefilledKeyMatches(input, question, question.id);
-  const prefilledGrid = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
-  const prefilledRows = isRecord(prefilledGrid) ? prefilledGrid : null;
   const rowNodes: VNode[] = question.rows.map((row, rowIndex) => {
     const rowLabel = resolveLocalizedText(row.label, input.locale);
     const rowAnswer = gridRowAnswer(input.state.answers, question.id, row.value);
-    const prefilledRow =
-      prefilledRows !== null && Object.hasOwn(prefilledRows, row.value) ? prefilledRows[row.value] : undefined;
     const rowInvalid = gridRowInvalid(question.id, row.value, chrome.errors);
     const optionNodes: VNode[] = question.columns.map((column, columnIndex) => {
       const inputId = gridInputId(input.def, question.id, row.value, columnIndex);
       const checked = question.mode === 'single' ? rowAnswer === column.value : arrayContains(rowAnswer, column.value);
-      const prefilledMark =
-        question.mode === 'single' ? prefilledRow === column.value : arrayContains(prefilledRow, column.value);
       const inputType = question.mode === 'single' ? 'radio' : 'checkbox';
       const name = `${chrome.prefix}-${question.id}-${row.value}`;
       return h('label', {
@@ -453,7 +445,7 @@ function renderGrid(input: RenderInput, question: QuestionGrid, headingTag: Head
               value: column.value,
               required: question.mode === 'single' && chrome.required ? '' : undefined,
               'aria-invalid': markAttr(rowInvalid),
-              [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledMark),
+              [SV_ATTR.prefilled]: markAttr(chrome.prefilled && checked),
               'aria-describedby': chrome.describedBy,
             },
             checked,

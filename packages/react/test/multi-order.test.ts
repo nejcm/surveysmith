@@ -10,7 +10,7 @@ import {
 } from '@surveysmith/core';
 import { SV_ATTR } from '../../dom/src/contract';
 import { onChange } from '../../dom/src/events';
-import { orderedOptions as domOrderedOptions } from '../../dom/src/render/helpers';
+import { orderedOptions as domOrderedOptions } from '@surveysmith/core/adapter';
 import { createControlHandlers } from '../src/handlers';
 
 function withFakeDomGlobals<T>(run: (ctors: { Input: new (value: string) => HTMLInputElement }) => T): T {

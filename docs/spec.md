@@ -260,6 +260,13 @@ Exit transitions and pure interaction decisions:
 - `mergeGridRowAnswer(question, current, rowValue, columnValue, checked?)` returns a new answer record keeping declared rows only, pruning empty row arrays and stale keys, and ordering `multi` row selections by `question.columns` order (toggling when `checked` is omitted).
 - `SUBMIT_ERROR_MESSAGE` (`'Your answers could not be submitted. Please try again.'`).
 
+View, error, prefill and option helpers:
+
+- `AGREE_LABELS`, `RENDERABLE_TYPE_NAMES`, `RENDERABLE_TYPES`, `resolveLocalizedText(value, locale?)`, `progressText(progress)`, `markAttr(mark)`, `buildQuestionMaps(def)` (`QuestionMaps`) and the types `HeadingTag`, `RenderableType`, `RenderableQuestion`. Both `@surveysmith/dom` and `@surveysmith/react` re-export `RENDERABLE_TYPES`, `resolveLocalizedText`, `errorMessage` and `progressText`.
+- `errorMessage(issue)`, `questionErrors(input, question)`, `questionMessage(issue)`, `baseErrorKeys(questionId, issues)`, `gridRowInvalid(questionId, rowValue, issues)`, `primaryControlId(def, question, answers, optionOrder?)`, `errorTargetId(input, question, issue)` (`ErrorTargetInput`) and `errorGroups(input, questionMap)` (`ErrorGroup`, `ErrorGroupsInput`).
+- `answerAt(answers, key)`, `arrayContains(value, item)`, `isRecord(value)`, `prefilledKeyMatches(input, question, key)` and `questionPrefilled(input, question)` (`PrefillInput`).
+- `isOtherEnabled(question)`, `selectsOther(question, value)`, `gridRowAnswer(answers, questionId, rowValue)`, `authoredOptionIndex(question, value)`, `orderedOptions(question, order?)` and `rankingOrder(question, answers)`.
+
 ## DOM adapter
 
 - **Entry point:** `@surveysmith/dom` exports `mount(target, def, options)` returning `{ survey, destroy(), setMotion(enabled) }`. Options: `onSubmit(submission)` (required), `definitionHash?`, `types?`, `renderers?`, `locale?`, `unstyled?`, `prefill?` (fragment override, defaults to `location.hash`), `hidden?` (page-supplied hidden fields), `onExit?`, `exitTimeoutMs?`. `destroy()` cancels any pending exit (including when called synchronously inside `onExit`), clears its timer, and removes the rendered DOM and listeners. `types` is forwarded to core for survey creation and validation. `mount` snapshots the renderer map and rejects built-in overrides. A custom question without both a validator and a renderer fails at mount with its id and type. See [custom question types](#custom-question-types-programmatic-only-in-v1).

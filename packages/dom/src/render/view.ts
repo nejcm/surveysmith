@@ -1,117 +1,20 @@
-import type { Answers, Issue, Question, Section, SurveyDefinition } from '@surveysmith/core';
+import type { Section } from '@surveysmith/core';
 import {
-  agreeInputId,
-  gridInputId,
-  optionInputId,
-  otherInputId,
-  otherOptionId,
-  rankingMoveId,
+  buildQuestionMaps,
+  errorGroups,
+  markAttr,
+  progressText,
+  resolveLocalizedText,
   surveyPrefix,
-  textInputId,
+  type HeadingTag,
+  type RenderableQuestion,
 } from '@surveysmith/core/adapter';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode } from '../vdom.js';
-import type { HeadingTag, RenderInput, RenderableQuestion, TreeInput } from './types.js';
-import {
-  answerAt,
-  assertRenderable,
-  authoredOptionIndex,
-  isOtherEnabled,
-  orderedOptions,
-  progressText,
-  questionErrors,
-  questionMessage,
-  rankingOrder,
-  resolveLocalizedText,
-  selectsOther,
-} from './helpers.js';
+import type { RenderInput, TreeInput } from './types.js';
+import { assertRenderable } from './helpers.js';
 import { h, nonNullChildren } from './chrome.js';
 import { renderQuestion } from './questions.js';
-
-function primaryControlId(
-  def: SurveyDefinition,
-  question: Question,
-  answers: Answers,
-  optionOrder?: (questionId: string) => string[],
-): string | null {
-  switch (question.type) {
-    case 'single':
-    case 'multi': {
-      const first = orderedOptions(question, optionOrder?.(question.id))[0];
-      if (first) return optionInputId(def, question.id, authoredOptionIndex(question, first.value));
-      return question.other === true ? otherOptionId(def, question.id) : null;
-    }
-    case 'agree':
-      return agreeInputId(def, question.id, 1);
-    case 'nps':
-    case 'rating':
-      return optionInputId(def, question.id, 0);
-    case 'ranking': {
-      const first = rankingOrder(question, answers)[0];
-      if (!first) return null;
-      const index = authoredOptionIndex(question, first.value);
-      return rankingMoveId(def, question.id, index, question.options.length > 1 ? 'down' : 'up');
-    }
-    case 'boolean':
-      return optionInputId(def, question.id, 0);
-    case 'grid': {
-      const row = question.rows[0];
-      if (!row) return null;
-      return gridInputId(def, question.id, row.value, 0);
-    }
-    case 'info':
-      return null;
-    default:
-      return textInputId(def, question.id);
-  }
-}
-
-function errorTargetId(input: RenderInput, question: Question, issue: Issue): string | null {
-  if (issue.path.endsWith('.other')) {
-    const base = answerAt(input.state.answers, question.id);
-    if (isOtherEnabled(question) && selectsOther(question, base)) {
-      return otherInputId(input.def, question.id);
-    }
-    return primaryControlId(input.def, question, input.state.answers, input.optionOrder);
-  }
-  if (question.type === 'grid') {
-    const prefix = `/answers/${question.id}/`;
-    if (issue.path.startsWith(prefix)) {
-      const remainder = issue.path.slice(prefix.length);
-      const slash = remainder.indexOf('/');
-      const rowKey = slash === -1 ? remainder : remainder.slice(0, slash);
-      if (question.rows.some((row) => row.value === rowKey)) {
-        return gridInputId(input.def, question.id, rowKey, 0);
-      }
-    }
-  }
-  return primaryControlId(input.def, question, input.state.answers, input.optionOrder);
-}
-
-type ErrorGroup = { targetId: string; title: string; messages: string[] };
-
-function errorGroups(input: RenderInput, questionMap: Map<string, RenderableQuestion>): ErrorGroup[] {
-  const groups = new Map<string, ErrorGroup>();
-  for (const questionId of input.state.page.questions) {
-    const question = questionMap.get(questionId);
-    if (!question) continue;
-    const issues = questionErrors(input, question);
-    if (issues.length === 0) continue;
-    const title = resolveLocalizedText(question.title, input.locale);
-    for (const issue of issues) {
-      const targetId = errorTargetId(input, question, issue);
-      if (targetId === null) continue;
-      const message = questionMessage(issue);
-      const existing = groups.get(targetId);
-      if (existing) {
-        if (!existing.messages.includes(message)) existing.messages.push(message);
-      } else {
-        groups.set(targetId, { targetId, title, messages: [message] });
-      }
-    }
-  }
-  return [...groups.values()];
-}
 
 function renderErrorSummary(input: RenderInput, questionMap: Map<string, RenderableQuestion>): VNode | null {
   const groups = errorGroups(input, questionMap);
@@ -165,19 +68,14 @@ function renderPage(
   const state = input.state;
   const multipleSections = state.page.sections.length > 1;
   const firstSection = state.page.sections[0] === undefined ? undefined : sectionMap.get(state.page.sections[0]);
-  const firstTitle =
-    !multipleSections && firstSection?.title !== undefined
-      ? resolveLocalizedText(firstSection.title, input.locale)
-      : '';
+  const firstTitle = multipleSections ? '' : resolveLocalizedText(firstSection?.title, input.locale);
   const headingText = firstTitle !== '' ? firstTitle : resolveLocalizedText(input.def.title, input.locale);
   const headingId = `${surveyPrefix(input.def)}-page-heading`;
   const summary = renderErrorSummary(input, questionMap);
   const sectionNodes: VNode[] = state.page.sections.map((sectionId) => {
     const section = sectionMap.get(sectionId);
-    const description =
-      section?.description === undefined ? '' : resolveLocalizedText(section.description, input.locale);
-    const sectionTitle =
-      multipleSections && section?.title !== undefined ? resolveLocalizedText(section.title, input.locale) : '';
+    const description = resolveLocalizedText(section?.description, input.locale);
+    const sectionTitle = multipleSections ? resolveLocalizedText(section?.title, input.locale) : '';
     const headingTag: HeadingTag = multipleSections && sectionTitle !== '' ? 'h4' : 'h3';
     const questionNodes = state.page.questions
       .filter((questionId) => sectionByQuestion.get(questionId) === sectionId)
@@ -270,12 +168,8 @@ function renderEnding(input: RenderInput): VNode {
   const outcome = state.status === 'screen-out' ? 'screen-out' : 'complete';
   const screen = input.def.endings?.[outcome];
   const title =
-    screen?.title === undefined
-      ? outcome === 'screen-out'
-        ? 'Survey ended'
-        : 'Thank you'
-      : resolveLocalizedText(screen.title, input.locale);
-  const description = screen?.description === undefined ? '' : resolveLocalizedText(screen.description, input.locale);
+    resolveLocalizedText(screen?.title, input.locale) || (outcome === 'screen-out' ? 'Survey ended' : 'Thank you');
+  const description = resolveLocalizedText(screen?.description, input.locale);
   const children: VNode[] = [
     h('h2', {
       key: 'ending-heading',
@@ -305,7 +199,7 @@ function renderEnding(input: RenderInput): VNode {
       }),
     );
   }
-  if (input.submitError !== undefined && input.submitError !== null && input.submitError !== '') {
+  if (input.submitError) {
     children.push(
       h('div', {
         key: 'submit-error',
@@ -338,7 +232,7 @@ function renderEnding(input: RenderInput): VNode {
     key: 'ending',
     attrs: {
       class: SV_CLASS.ending,
-      'aria-busy': input.submitting === true ? 'true' : undefined,
+      'aria-busy': markAttr(input.submitting === true),
     },
     children,
   });
@@ -351,23 +245,11 @@ export function renderSurvey(input: RenderInput): VNode {
 
 export function renderTree(input: TreeInput): VNode {
   const state = input.state;
-  const questionMap = new Map<string, RenderableQuestion>();
-  const sectionMap = new Map<string, Section>();
-  const sectionByQuestion = new Map<string, string>();
-  for (const section of input.def.sections) {
-    if (!sectionMap.has(section.id)) sectionMap.set(section.id, section);
-    for (const question of section.questions) {
-      if (!questionMap.has(question.id)) {
-        questionMap.set(question.id, question);
-      }
-      if (!sectionByQuestion.has(question.id)) sectionByQuestion.set(question.id, section.id);
-    }
-  }
+  const { questionMap, sectionMap, sectionByQuestion } = buildQuestionMaps(input.def);
   const prefilledCount = Object.keys(input.prefilled ?? {}).length;
   const rejectedCount = input.rejectedCount ?? 0;
   const title = resolveLocalizedText(input.def.title, input.locale);
-  const description =
-    input.def.description === undefined ? '' : resolveLocalizedText(input.def.description, input.locale);
+  const description = resolveLocalizedText(input.def.description, input.locale);
   const headerChildren: VNode[] = [h('h1', { key: 'title', attrs: { class: SV_CLASS.title }, children: [title] })];
   if (description !== '') {
     headerChildren.push(

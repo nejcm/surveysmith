@@ -11,7 +11,16 @@ function smokeSource(runtime: 'bun' | 'node', version: string): string {
   return `import * as core from '@surveysmith/core';
 import * as validate from '@surveysmith/core/validate';
 import * as agent from '@surveysmith/core/agent';
-import { beginTransition, mergeGridRowAnswer, moveRankingItem, surveyPrefix } from '@surveysmith/core/adapter';
+import {
+  beginTransition,
+  errorGroups,
+  mergeGridRowAnswer,
+  moveRankingItem,
+  orderedOptions,
+  rankingOrder,
+  resolveLocalizedText,
+  surveyPrefix,
+} from '@surveysmith/core/adapter';
 import * as dom from '@surveysmith/dom';
 import * as server from '@surveysmith/server';
 import * as react from '@surveysmith/react';
@@ -27,6 +36,10 @@ const exportsToCheck = [
   ['core/adapter.beginTransition', beginTransition],
   ['core/adapter.moveRankingItem', moveRankingItem],
   ['core/adapter.mergeGridRowAnswer', mergeGridRowAnswer],
+  ['core/adapter.errorGroups', errorGroups],
+  ['core/adapter.resolveLocalizedText', resolveLocalizedText],
+  ['core/adapter.orderedOptions', orderedOptions],
+  ['core/adapter.rankingOrder', rankingOrder],
   ['dom.mount', dom.mount],
   ['server.createSubmitHandler', server.createSubmitHandler],
   ['react.useSurvey', react.useSurvey],
@@ -34,6 +47,21 @@ const exportsToCheck = [
 
 for (const [name, value] of exportsToCheck) {
   if (typeof value !== 'function') throw new Error(\`\${name} is not a function\`);
+}
+
+const largeRanking = {
+  id: 'big_rank',
+  type: 'ranking',
+  title: 'Big Rank',
+  options: Array.from({ length: 150000 }, (_, index) => ({ value: \`v\${index}\`, label: \`Option \${index}\` })),
+};
+const partialOrder = orderedOptions(largeRanking, ['v149999', 'v0']);
+if (partialOrder.length !== 150000 || partialOrder[0]?.value !== 'v149999' || partialOrder[149999]?.value !== 'v149998') {
+  throw new Error('orderedOptions failed large-list ordering');
+}
+const defaultOrder = rankingOrder(largeRanking, {});
+if (defaultOrder.length !== 150000 || defaultOrder[0]?.value !== 'v0' || defaultOrder[149999]?.value !== 'v149999') {
+  throw new Error('rankingOrder failed large-list ordering');
 }
 
 console.log(

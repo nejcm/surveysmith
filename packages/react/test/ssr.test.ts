@@ -6,8 +6,10 @@ import { createElement, memo, forwardRef } from 'react';
 import { renderToString } from 'react-dom/server';
 import { SV_CLASS } from '../src/contract';
 import {
+  RENDERABLE_TYPES,
   Survey,
   assertRenderable,
+  isRenderableQuestion,
   type Renderer,
   type RendererContext,
   errorMessage,
@@ -333,5 +335,26 @@ describe('other field and definition edge cases', () => {
     expect(html).toContain('data-sv-id="q2"');
     expect(html).toContain('Second question');
     expect(html).not.toContain('data-sv-id="q1"');
+  });
+
+  test('internal built-in type checks stay intact if RENDERABLE_TYPES is mutated at runtime', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'isolated-set',
+      title: 'Isolated Set',
+      sections: [{ id: 's1', questions: [{ id: 'q1', type: 'text', title: 'Q1' }] }],
+    };
+    const mutable = RENDERABLE_TYPES as Set<string>;
+    const originalOrder = [...RENDERABLE_TYPES];
+    mutable.delete('text');
+    try {
+      expect(isRenderableQuestion(def.sections[0]!.questions[0]!)).toBe(true);
+      expect(() => assertRenderable(def)).not.toThrow();
+      expect(() => assertRenderable(def, { text: () => null })).toThrow(TypeError);
+    } finally {
+      mutable.clear();
+      for (const entry of originalOrder) mutable.add(entry);
+    }
+    expect([...RENDERABLE_TYPES]).toEqual(originalOrder);
   });
 });

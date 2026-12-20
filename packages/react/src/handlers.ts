@@ -4,7 +4,7 @@ import { SV_ATTR } from './contract.js';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
 import { mergeGridRowAnswer, moveRankingItem, rankingMoveId } from '@surveysmith/core/adapter';
-import { answerAt, orderedOptions, rankingOptionIndex, rankingOrder } from './render/prefill.js';
+import { answerAt, authoredOptionIndex, orderedOptions, rankingOrder } from './render/prefill.js';
 
 function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {
   if (question.type !== 'number') return;
@@ -115,7 +115,7 @@ export function createControlHandlers({
       const selected = new Set<unknown>(Array.isArray(current) ? current : []);
       if (selected.has(element.value)) selected.delete(element.value);
       else selected.add(element.value);
-      const order = orderedOptions(question, (id) => survey.getOptionOrder(id)).map((option) => option.value);
+      const order = orderedOptions(question, survey.getOptionOrder(question.id)).map((option) => option.value);
       if (question.other === true) order.push('other');
       const values = order.filter((value) => selected.has(value));
       applyAnswer(() => survey.setAnswer(questionId, values));
@@ -151,7 +151,7 @@ export function createControlHandlers({
     if (moved === null) return;
     setRankingStatus({ [ranking.id]: moved.status });
     applyAnswer(() => survey.setAnswer(ranking.id, moved.values), true);
-    requestFocusId(rankingMoveId(definition, ranking.id, rankingOptionIndex(ranking, value), direction));
+    requestFocusId(rankingMoveId(definition, ranking.id, authoredOptionIndex(ranking, value), direction));
   }
 
   function summaryClick(targetId: string, event: MouseEvent<HTMLAnchorElement>): void {

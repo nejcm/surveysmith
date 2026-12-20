@@ -2,7 +2,6 @@ import type {
   Answers,
   HiddenValues,
   Issue,
-  Question,
   QuestionType,
   StepChangedEvent,
   Submission,
@@ -32,6 +31,7 @@ import {
 import {
   SUBMIT_ERROR_MESSAGE,
   beginTransition,
+  buildQuestionMaps,
   createMotionController,
   exitBackAction,
   type ExitContext,
@@ -86,12 +86,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     typeof globalThis.location === 'undefined' ? '' : globalThis.location.search,
     options.hidden,
   );
-  const questionById = new Map<string, Question>();
-  for (const section of def.sections) {
-    for (const question of section.questions) {
-      if (!questionById.has(question.id)) questionById.set(question.id, question);
-    }
-  }
+  const { questionMap: questionById } = buildQuestionMaps(def);
   const survey = createSurvey(def, {
     prefilled,
     hidden,

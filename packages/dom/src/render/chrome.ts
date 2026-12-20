@@ -1,17 +1,18 @@
 import type { Question, QuestionMulti, QuestionSingle } from '@surveysmith/core';
-import { otherInputId, surveyPrefix } from '@surveysmith/core/adapter';
-import { SV_ATTR, SV_CLASS } from '../contract.js';
-import type { VNode, VNodeChild, VNodeProps } from '../vdom.js';
-import type { QuestionChrome, RenderInput } from './types.js';
 import {
   answerAt,
   markAttr,
+  otherInputId,
   prefilledKeyMatches,
   questionErrors,
   questionMessage,
   questionPrefilled,
   resolveLocalizedText,
-} from './helpers.js';
+  surveyPrefix,
+} from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS } from '../contract.js';
+import type { VNode, VNodeChild, VNodeProps } from '../vdom.js';
+import type { QuestionChrome, RenderInput } from './types.js';
 
 type HOptions = {
   key?: string;
@@ -40,8 +41,7 @@ export function questionChrome(input: RenderInput, question: Question): Question
   const id = question.id;
   const errors = questionErrors(input, question);
   const prefilled = questionPrefilled(input, question);
-  const descriptionText =
-    question.description === undefined ? '' : resolveLocalizedText(question.description, input.locale);
+  const descriptionText = resolveLocalizedText(question.description, input.locale);
   const descriptionId = `${prefix}-${id}-description`;
   const prefilledId = `${prefix}-${id}-prefilled`;
   const errorId = `${prefix}-${id}-error`;

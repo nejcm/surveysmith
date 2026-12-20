@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import type { Question, State, SurveyDefinition } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../src/contract';
 import { focusIntent } from '../src/focus';
-import { assertRenderable, errorMessage, progressText, renderSurvey, resolveLocalizedText } from '../src/render';
+import {
+  RENDERABLE_TYPES,
+  assertRenderable,
+  errorMessage,
+  progressText,
+  renderSurvey,
+  resolveLocalizedText,
+} from '../src/render';
 import { matchChildren } from '../src/vdom';
 import type { VNode } from '../src/vdom';
 import {
@@ -1199,5 +1206,27 @@ describe('localization, markup safety, progress and endings', () => {
     expect(css).not.toContain('.sv-page-heading:focus');
     expect(css).not.toContain('@import');
     expect((css.match(/\{/g) ?? []).length).toBe((css.match(/\}/g) ?? []).length);
+  });
+
+  test('assertRenderable guards stay intact if RENDERABLE_TYPES is mutated at runtime', () => {
+    const def: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'isolated-set',
+      title: 'Isolated Set',
+      sections: [{ id: 's1', questions: [{ id: 'q1', type: 'text', title: 'Q1' }] }],
+    };
+    const mutable = RENDERABLE_TYPES as Set<string>;
+    const originalOrder = [...RENDERABLE_TYPES];
+    mutable.delete('text');
+    try {
+      expect(() => assertRenderable(def)).not.toThrow();
+      expect(() => assertRenderable(def, { text: () => ({ el: {} as HTMLElement, update() {}, focus() {} }) })).toThrow(
+        TypeError,
+      );
+    } finally {
+      mutable.clear();
+      for (const entry of originalOrder) mutable.add(entry);
+    }
+    expect([...RENDERABLE_TYPES]).toEqual(originalOrder);
   });
 });

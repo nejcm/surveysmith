@@ -6,7 +6,7 @@ import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
 import { rankingMoveId } from '@surveysmith/core/adapter';
-import { rankingOptionIndex, rankingOrder } from '../prefill.js';
+import { authoredOptionIndex, rankingOrder } from '../prefill.js';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function RankingRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
@@ -20,7 +20,7 @@ export function RankingRenderer({ question: rawQuestion, ctx }: QuestionRenderer
       : '';
   const count = order.length;
   const itemNodes: ReactNode[] = order.map((option, position) => {
-    const index = rankingOptionIndex(question, option.value);
+    const index = authoredOptionIndex(question, option.value);
     const label = resolveLocalizedText(option.label, input.locale);
     const directionButton = (direction: 'up' | 'down', unavailable: boolean): ReactNode =>
       createElement(

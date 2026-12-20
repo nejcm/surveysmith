@@ -18,7 +18,7 @@ export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererPr
   const prefilledBase = prefilledKeyMatches(input, question, question.id);
   const prefilledValue = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
   const errors = baseErrorKeys(question.id, chrome.errors);
-  const optionNodes: ReactNode[] = orderedOptions(question, input.optionOrder).map((option) => {
+  const optionNodes: ReactNode[] = orderedOptions(question, input.optionOrder?.(question.id)).map((option) => {
     const optionIndex = authoredOptionIndex(question, option.value);
     const inputId = optionInputId(input.def, question.id, optionIndex);
     const controlProps: OptionControlProps = {

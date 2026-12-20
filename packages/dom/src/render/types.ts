@@ -34,30 +34,6 @@ export type TreeInput = RenderInput & {
   customControl?: (question: Question, chrome: QuestionChrome, id: string) => VNode;
 };
 
-export type HeadingTag = 'h3' | 'h4';
-
-export const RENDERABLE_TYPE_NAMES = [
-  'single',
-  'multi',
-  'grid',
-  'agree',
-  'text',
-  'longtext',
-  'info',
-  'dropdown',
-  'number',
-  'boolean',
-  'date',
-  'slider',
-  'nps',
-  'rating',
-  'ranking',
-] as const;
-
-type RenderableType = (typeof RENDERABLE_TYPE_NAMES)[number];
-
-export type RenderableQuestion = Extract<Question, { type: RenderableType }>;
-
 export type QuestionChrome = {
   id: string;
   prefix: string;

@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { Question, QuestionType, SurveyDefinition } from '@surveysmith/core';
+import { RENDERABLE_TYPES, RENDERABLE_TYPE_NAMES } from '@surveysmith/core/adapter';
 import type { QuestionRendererProps, Renderer } from './context.js';
 import type { RenderableQuestion, RenderableType } from './shared.js';
 import { AgreeRenderer } from './types/agree.js';
@@ -52,17 +53,20 @@ function isComponent(value: unknown): boolean {
   );
 }
 
+const builtInTypeNames: readonly string[] = RENDERABLE_TYPE_NAMES;
+
 export function assertRenderable(
   def: SurveyDefinition,
   renderers?: Readonly<Record<string, Renderer>>,
   types?: readonly QuestionType[],
 ): void {
   for (const type of Object.keys(renderers ?? {})) {
-    if (RENDERABLE_TYPES.has(type)) throw new TypeError(`surveysmith: cannot override built-in renderer "${type}"`);
+    if (builtInTypeNames.includes(type))
+      throw new TypeError(`surveysmith: cannot override built-in renderer "${type}"`);
   }
   for (const section of def.sections) {
     for (const question of section.questions) {
-      if (RENDERABLE_TYPES.has(question.type)) continue;
+      if (builtInTypeNames.includes(question.type)) continue;
       if (!renderers || !Object.hasOwn(renderers, question.type) || !isComponent(renderers[question.type])) {
         throw new Error(
           `surveysmith: unsupported question type "${question.type}" for question "${question.id}" (missing renderer)`,
@@ -75,8 +79,8 @@ export function assertRenderable(
   }
 }
 
-export const RENDERABLE_TYPES: ReadonlySet<string> = new Set(Object.keys(QUESTION_RENDERERS));
+export { RENDERABLE_TYPES };
 
 export function isRenderableQuestion(question: Question): question is RenderableQuestion {
-  return RENDERABLE_TYPES.has(question.type);
+  return builtInTypeNames.includes(question.type);
 }
