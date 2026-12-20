@@ -14,6 +14,32 @@ const bootstrap = JSON.parse(bootstrapElement.textContent ?? '') as Bootstrap;
 const honeypotInput = document.getElementById('honeypot');
 let startToken = bootstrap.startToken;
 
+const themeToggle = document.getElementById('theme-toggle');
+if (themeToggle) {
+  const root = document.documentElement;
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const nextTheme = () => {
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : systemDark.matches;
+    return dark ? 'light' : 'dark';
+  };
+  const updateLabel = () => {
+    themeToggle.textContent = `Switch to ${nextTheme()} theme`;
+  };
+  updateLabel();
+  themeToggle.hidden = false;
+  systemDark.addEventListener('change', updateLabel);
+  themeToggle.addEventListener('click', () => {
+    const theme = nextTheme();
+    root.dataset.theme = theme;
+    updateLabel();
+    try {
+      localStorage.setItem('surveysmith-theme', theme);
+    } catch {
+      return;
+    }
+  });
+}
+
 function startTokenIssuedAt(token: string): number | undefined {
   const match = /^v1\.(0|[1-9]\d{0,15})\./.exec(token);
   return match === null ? undefined : Number(match[1]);

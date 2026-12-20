@@ -175,6 +175,44 @@ async function fillScreenOutPath(page: Page): Promise<void> {
   await clickAndWaitForSubmit(page, 'submit', 'Thanks for stopping by');
 }
 
+for (const system of ['dark', 'light'] as const) {
+  test(`follows the system theme and remembers an override from ${system}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js', (route) =>
+      route.fulfill({ contentType: 'application/javascript', body: '' }),
+    );
+
+    const card = page.locator('.sv-root');
+    const toggle = page.getByRole('button', { name: /^Switch to (light|dark) theme$/ });
+    async function expectTheme(theme: 'light' | 'dark') {
+      const dark = theme === 'dark';
+      await expect(page.locator('body')).toHaveCSS('background-color', dark ? 'rgb(9, 9, 11)' : 'rgb(244, 244, 245)');
+      await expect(card).toHaveCSS('background-color', dark ? 'rgb(24, 24, 27)' : 'rgb(255, 255, 255)');
+      await expect(toggle).toHaveAccessibleName(dark ? 'Switch to light theme' : 'Switch to dark theme');
+    }
+
+    const choice = system === 'dark' ? 'light' : 'dark';
+    await page.emulateMedia({ colorScheme: system });
+    await page.goto('/');
+    await expect(card).toBeVisible();
+    await expectTheme(system);
+    await page.emulateMedia({ colorScheme: choice });
+    await expectTheme(choice);
+    await page.emulateMedia({ colorScheme: system });
+    await expectTheme(system);
+    await toggle.press('Enter');
+    await expectTheme(choice);
+    await expect(card).toHaveCSS('color-scheme', choice);
+    await page.reload();
+    await expectTheme(choice);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('submits all paths, dumps, exports and analyzes rows', async ({ page }, testInfo) => {
   const prefill = encodeURIComponent(JSON.stringify({ email: PREFILL_EMAIL }));
   await waitForReady(page, `/#prefill=${prefill}`);
