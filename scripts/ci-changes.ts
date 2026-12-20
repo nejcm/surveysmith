@@ -43,12 +43,12 @@ export function selectJobs(files: readonly string[]): CiSelection {
 
 function changedFiles(base: string, head: string): string[] | null {
   if (!base || /^0+$/.test(base)) return null;
-  const diff = Bun.spawnSync(['git', 'diff', '--name-only', base, head], { stderr: 'pipe' });
+  const diff = Bun.spawnSync(['git', 'diff', '--no-renames', '--name-only', '-z', base, head], { stderr: 'pipe' });
   if (diff.exitCode !== 0) {
     console.error(`git diff ${base} ${head} failed: ${diff.stderr.toString().trim()}`);
     return null;
   }
-  return diff.stdout.toString().split('\n').filter(Boolean);
+  return diff.stdout.toString().split('\0').filter(Boolean);
 }
 
 if (import.meta.main) {

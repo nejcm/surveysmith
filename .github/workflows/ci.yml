@@ -117,7 +117,7 @@ jobs:
           retention-days: 7
 
   ci-ok:
-    if: always()
+    if: ${{ always() && !cancelled() }}
     needs: [changes, check, e2e, e2e-example]
     runs-on: ubuntu-latest
     timeout-minutes: 2
