@@ -2,7 +2,7 @@
 
 `@surveysmith/react` renders the same accessible markup and behavior as `@surveysmith/dom` from a headless `@surveysmith/core` survey. It supports all 15 question types: `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
 
-The package has an empty `dependencies` field and peers on `@surveysmith/core` and React. Import `@surveysmith/react/styles.css` yourself when you want the stylesheet; it is never imported automatically and matches the DOM adapter stylesheet.
+The package has an empty `dependencies` field and peers on `@surveysmith/core` and React. Import `@surveysmith/react/styles.css` yourself when you want the stylesheet; it is never imported automatically and is a build-time copy of the DOM adapter stylesheet.
 
 For TypeScript with React 19, install `@types/react@19` and `@types/react-dom@19` as dev dependencies. The latter supplies declarations for `react-dom/client` and `react-dom/server`.
 

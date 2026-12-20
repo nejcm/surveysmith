@@ -461,14 +461,6 @@ describe('react and dom markup parity', () => {
     expect(SV_CLASS).toEqual(DOM_CLASS);
   });
 
-  for (const file of ['styles.css']) {
-    test(`${file} matches the dom adapter byte for byte`, () => {
-      expect(readFileSync(join(import.meta.dir, '../src', file))).toEqual(
-        readFileSync(join(import.meta.dir, '../../dom/src', file)),
-      );
-    });
-  }
-
   const fixtures = fixturePaths();
 
   test('covers every valid fixture, schema-only fixture and the sample survey', () => {
