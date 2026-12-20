@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkSize, consumerBundleEntries, defaultEntries, measureConsumerBundles } from './size';
+import { checkSize, consumerBundleEntries, defaultEntries } from './size';
 
 async function writeEntry(root: string, pkg: string, source: string): Promise<void> {
   const dir = join(root, 'packages', pkg, 'src');
@@ -129,38 +129,59 @@ test('core/adapter has a separate non-vacuous size budget', async () => {
   }
 });
 
-test('consumer bundles include core and core/adapter while keeping react external', async () => {
+test('consumer bundles include core and core/adapter while keeping react external and enforce budgets', async () => {
   const root = await mkdtemp(join(tmpdir(), 'surveysmith-consumer-size-'));
   try {
     const coreDir = join(root, 'packages/core/src');
     await mkdir(coreDir, { recursive: true });
     await writeFile(join(coreDir, 'index.ts'), 'export const coreVal = "core";\n');
     await writeFile(join(coreDir, 'adapter.ts'), 'export const idVal = "id";\n');
-    await writeEntry(
-      root,
-      'dom',
-      "import { coreVal } from '@surveysmith/core';\nimport { idVal } from '@surveysmith/core/adapter';\nexport const out = coreVal + idVal;\n",
-    );
-    await writeEntry(
-      root,
-      'react',
-      "import { createElement } from 'react';\nimport { coreVal } from '@surveysmith/core';\nimport { idVal } from '@surveysmith/core/adapter';\nexport const out = () => createElement('div', null, coreVal + idVal);\n",
-    );
+    const domBase =
+      "import { coreVal } from '@surveysmith/core';\nimport { idVal } from '@surveysmith/core/adapter';\nexport const out = coreVal + idVal;\n";
+    const reactBase =
+      "import { createElement } from 'react';\nimport { coreVal } from '@surveysmith/core';\nimport { idVal } from '@surveysmith/core/adapter';\nexport const out = () => createElement('div', null, coreVal + idVal);\n";
+    await writeEntry(root, 'dom', domBase);
+    await writeEntry(root, 'react', reactBase);
 
-    const small = await measureConsumerBundles(consumerBundleEntries(root));
-    expect(small.map((item) => item.name)).toEqual(['dom+core', 'react+core']);
+    const small = await checkSize(consumerBundleEntries(root));
+    expect(small.ok).toBe(true);
+    expect(small.results.map((item) => item.name)).toEqual(['dom+core', 'react+core']);
+    expect(small.results.map((item) => item.budgetBytes)).toEqual([24 * 1024, 25 * 1024]);
 
-    const noise = Buffer.from(crypto.getRandomValues(new Uint8Array(10_000))).toString('base64');
-    await writeFile(join(coreDir, 'index.ts'), `export const coreVal = ${JSON.stringify(noise)};\n`);
-    const largerCore = await measureConsumerBundles(consumerBundleEntries(root));
-    expect(largerCore[0]!.bytes).toBeGreaterThan(small[0]!.bytes + 5_000);
-    expect(largerCore[1]!.bytes).toBeGreaterThan(small[1]!.bytes + 5_000);
+    const mediumNoise = Buffer.from(crypto.getRandomValues(new Uint8Array(10_000))).toString('base64');
+    await writeFile(join(coreDir, 'index.ts'), `export const coreVal = ${JSON.stringify(mediumNoise)};\n`);
+    const largerCore = await checkSize(consumerBundleEntries(root));
+    expect(largerCore.ok).toBe(true);
+    expect(largerCore.results[0]!.bytes).toBeGreaterThan(small.results[0]!.bytes + 5_000);
+    expect(largerCore.results[1]!.bytes).toBeGreaterThan(small.results[1]!.bytes + 5_000);
 
     await writeFile(join(coreDir, 'index.ts'), 'export const coreVal = "core";\n');
-    await writeFile(join(coreDir, 'adapter.ts'), `export const idVal = ${JSON.stringify(noise)};\n`);
-    const larger = await measureConsumerBundles(consumerBundleEntries(root));
-    expect(larger[0]!.bytes).toBeGreaterThan(small[0]!.bytes + 5_000);
-    expect(larger[1]!.bytes).toBeGreaterThan(small[1]!.bytes + 5_000);
+    await writeFile(join(coreDir, 'adapter.ts'), `export const idVal = ${JSON.stringify(mediumNoise)};\n`);
+    const largerAdapter = await checkSize(consumerBundleEntries(root));
+    expect(largerAdapter.ok).toBe(true);
+    expect(largerAdapter.results[0]!.bytes).toBeGreaterThan(small.results[0]!.bytes + 5_000);
+    expect(largerAdapter.results[1]!.bytes).toBeGreaterThan(small.results[1]!.bytes + 5_000);
+
+    const oversizedNoise = Buffer.from(crypto.getRandomValues(new Uint8Array(30_000))).toString('base64');
+    await writeFile(join(coreDir, 'adapter.ts'), `export const idVal = ${JSON.stringify(oversizedNoise)};\n`);
+    const overAdapter = await checkSize(consumerBundleEntries(root));
+    expect(overAdapter.ok).toBe(false);
+    expect(overAdapter.results.map((item) => item.ok)).toEqual([false, false]);
+
+    await writeFile(join(coreDir, 'adapter.ts'), 'export const idVal = "id";\n');
+    await writeEntry(root, 'dom', `${domBase}export const extra = ${JSON.stringify(oversizedNoise)};\n`);
+    const overDom = await checkSize(consumerBundleEntries(root));
+    expect(overDom.ok).toBe(false);
+    expect(overDom.results.map((item) => item.ok)).toEqual([false, true]);
+
+    await writeEntry(root, 'dom', domBase);
+    await writeEntry(root, 'react', `${reactBase}export const extra = ${JSON.stringify(oversizedNoise)};\n`);
+    const overReact = await checkSize(consumerBundleEntries(root));
+    expect(overReact.ok).toBe(false);
+    expect(overReact.results.map((item) => item.ok)).toEqual([true, false]);
+
+    await writeEntry(root, 'react', reactBase);
+    expect((await checkSize(consumerBundleEntries(root))).ok).toBe(true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

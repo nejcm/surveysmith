@@ -10,8 +10,9 @@ import {
   otherInputId,
   prefilledKeyMatches,
   surveyPrefix,
+  type RenderableQuestion,
 } from '@surveysmith/core/adapter';
-import type { RenderInput, RenderableQuestion } from './shared.js';
+import type { RenderInput } from './shared.js';
 
 const h = createElement;
 

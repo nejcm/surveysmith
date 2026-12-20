@@ -10,12 +10,13 @@ import {
   answerAt,
   arrayContains,
   authoredOptionIndex,
+  markAttr,
   optionInputId,
   orderedOptions,
   otherOptionId,
   prefilledKeyMatches,
+  resolveLocalizedText,
 } from '@surveysmith/core/adapter';
-import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionMulti;

@@ -14,10 +14,10 @@ import type { FormEvent, ReactNode } from 'react';
 import { createElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { RenderContext, Renderer, SurveyHandlers } from './render/context.js';
 import { SurveyView } from './render/SurveyView.js';
-import { buildQuestionMaps } from './render/shared.js';
 import {
   SUBMIT_ERROR_MESSAGE,
   beginTransition,
+  buildQuestionMaps,
   createMotionController,
   exitBackAction,
   focusIntent,

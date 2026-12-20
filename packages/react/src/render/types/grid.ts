@@ -11,10 +11,11 @@ import {
   gridInputId,
   gridRowAnswer,
   isRecord,
+  markAttr,
   prefilledKeyMatches,
+  resolveLocalizedText,
   surveyPrefix,
 } from '@surveysmith/core/adapter';
-import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function GridRenderer({ question: rawQuestion, headingTag, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionGrid;

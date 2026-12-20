@@ -5,17 +5,21 @@ import { ErrorSummary, RequiredTitle, QuestionMeta } from './chrome.js';
 import type { RenderContext } from './context.js';
 import { assertRenderable, rendererFor } from './registry.js';
 import { questionAttrs, questionChrome } from './errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, surveyPrefix, textInputId } from '@surveysmith/core/adapter';
 import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
   buildQuestionMaps,
-  type QuestionMaps,
   markAttr,
   progressText,
   resolveLocalizedText,
+  surveyPrefix,
+  textInputId,
   type HeadingTag,
-  type RenderInput,
+  type QuestionMaps,
   type RenderableQuestion,
-} from './shared.js';
+} from '@surveysmith/core/adapter';
+import type { RenderInput } from './shared.js';
 
 const h = createElement;
 

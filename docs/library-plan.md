@@ -134,7 +134,7 @@ survey.yaml ──cli validate──▶ survey.json (normalized) + definition ha
 | `cli` | `validate`, `lint`, `export`, `prompt`; the YAML/JSON loader | `core`, `yaml`, a JSON Schema validator |
 | `examples/sample-survey` | Reference deployment: Cloudflare Worker + D1, a sample survey config, a sample analysis script | Workspace packages |
 
-The size budget measures the main entry of `core` and the main entry of `dom` with `core` excluded. The `validate` and `agent` subpaths are not counted in the 10 KB `core` main-entry browser budget because the respondent's browser does not need definition checks or the prompt generator. `@surveysmith/core/adapter` is a documented, semver-covered public API for first- and third-party adapter authors; it is excluded from the 10 KB `core` main-entry budget and tracked under its own size budget alongside adapter-bundled-with-core measurements.
+The size budget measures the main entry of `core` and the main entry of `dom` with `core` excluded. The `validate` and `agent` subpaths are not counted in the 10 KB `core` main-entry browser budget because the respondent's browser does not need definition checks or the prompt generator. `@surveysmith/core/adapter` is a documented, semver-covered public API for first- and third-party adapter authors; it is excluded from the 10 KB `core` main-entry budget and tracked under its own size budget alongside adapter-bundled-with-core budgets.
 
 ### Rules that keep the core simple
 

@@ -1,9 +1,8 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import type { Question } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, resolveLocalizedText } from '@surveysmith/core/adapter';
 import type { QuestionRendererProps } from '../context.js';
-import { resolveLocalizedText } from '../shared.js';
 
 type QuestionInfo = Extract<Question, { type: 'info' }>;
 

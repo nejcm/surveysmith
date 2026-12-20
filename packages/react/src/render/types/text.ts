@@ -4,8 +4,7 @@ import type { Question } from '@surveysmith/core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, prefilledKeyMatches, textInputId } from '@surveysmith/core/adapter';
-import { markAttr } from '../shared.js';
+import { SV_ATTR, SV_CLASS, answerAt, markAttr, prefilledKeyMatches, textInputId } from '@surveysmith/core/adapter';
 
 type QuestionText = Extract<Question, { type: 'text' }>;
 

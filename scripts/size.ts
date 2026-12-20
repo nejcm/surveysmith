@@ -9,18 +9,11 @@ export type SizeEntry = {
   coreSourceRoot?: string;
 };
 
-type ConsumerBundleEntry = Omit<SizeEntry, 'budgetBytes'>;
-
 export type SizeResult = {
   name: string;
   bytes: number;
   budgetBytes: number;
   ok: boolean;
-};
-
-type ConsumerBundleResult = {
-  name: string;
-  bytes: number;
 };
 
 const coreBudget = 10 * 1024;
@@ -32,6 +25,9 @@ const domBudget = 20 * 1024;
 const reactBudget = 20 * 1024;
 const serverBudget = 6 * 1024;
 const cliBudget = 32 * 1024;
+// Consumer bundles bound what browser users download across the adapter and core subpath.
+const domCoreBudget = 24 * 1024;
+const reactCoreBudget = 25 * 1024;
 
 export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry[] {
   return [
@@ -82,16 +78,18 @@ export function coreAgentEntry(rootDir = join(import.meta.dir, '..')): SizeEntry
   };
 }
 
-export function consumerBundleEntries(rootDir = join(import.meta.dir, '..')): ConsumerBundleEntry[] {
+export function consumerBundleEntries(rootDir = join(import.meta.dir, '..')): SizeEntry[] {
   return [
     {
       name: 'dom+core',
       entry: join(rootDir, 'packages/dom/src/index.ts'),
+      budgetBytes: domCoreBudget,
       coreSourceRoot: rootDir,
     },
     {
       name: 'react+core',
       entry: join(rootDir, 'packages/react/src/index.ts'),
+      budgetBytes: reactCoreBudget,
       external: ['react', 'react/*'],
       coreSourceRoot: rootDir,
     },
@@ -116,7 +114,7 @@ export function coreSourceAliasPlugin(rootDir: string): Bun.BunPlugin {
   };
 }
 
-async function measureBytes(entry: ConsumerBundleEntry): Promise<number> {
+async function measureBytes(entry: SizeEntry): Promise<number> {
   // write is supported at runtime but missing from the Bun 1.4.5 types.
   const options = {
     entrypoints: [entry.entry],
@@ -156,16 +154,8 @@ export async function checkSize(entries: SizeEntry[]): Promise<{ ok: boolean; re
   return { ok: results.every((result) => result.ok), results };
 }
 
-export async function measureConsumerBundles(entries: ConsumerBundleEntry[]): Promise<ConsumerBundleResult[]> {
-  const results: ConsumerBundleResult[] = [];
-  for (const entry of entries) {
-    results.push({ name: entry.name, bytes: await measureBytes(entry) });
-  }
-  return results;
-}
-
 if (import.meta.main) {
-  const { ok, results } = await checkSize(defaultEntries());
+  const { ok, results } = await checkSize([...defaultEntries(), ...consumerBundleEntries()]);
   for (const result of results) {
     const size = (result.bytes / 1024).toFixed(2);
     const budget = (result.budgetBytes / 1024).toFixed(0);
@@ -173,10 +163,6 @@ if (import.meta.main) {
     console.log(
       `${result.ok ? 'ok' : 'over'}: ${result.name} ${size} KB gzipped (budget ${budget} KB, headroom ${headroom} KB)`,
     );
-  }
-  for (const bundle of await measureConsumerBundles(consumerBundleEntries())) {
-    const size = (bundle.bytes / 1024).toFixed(2);
-    console.log(`info: ${bundle.name} ${size} KB gzipped (bundled with core, informational)`);
   }
   if (!ok) process.exit(1);
 }

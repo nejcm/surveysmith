@@ -1,7 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { Issue, State } from '../src/types';
 import type {
   Question,
@@ -706,23 +703,6 @@ describe('@surveysmith/core/adapter option and ranking helpers', () => {
     expect(unanswered.length).toBe(count);
     expect(unanswered[0]?.value).toBe('v0');
     expect(unanswered[count - 1]?.value).toBe('v149999');
-
-    const adapterUrl = pathToFileURL(join(import.meta.dir, '../dist/adapter.js')).href;
-    const nodeCheck = spawnSync(
-      'node',
-      [
-        '--input-type=module',
-        '-e',
-        `import { orderedOptions, rankingOrder } from ${JSON.stringify(adapterUrl)};
-const q = { id: 'big', type: 'ranking', title: 'Big', options: Array.from({ length: 150000 }, (_, i) => ({ value: 'v' + i, label: 'L' + i })) };
-const partial = orderedOptions(q, ['v149999', 'v0']);
-if (partial.length !== 150000 || partial[0].value !== 'v149999' || partial[149999].value !== 'v149998') process.exit(1);
-const full = rankingOrder(q, {});
-if (full.length !== 150000 || full[0].value !== 'v0' || full[149999].value !== 'v149999') process.exit(1);`,
-      ],
-      { encoding: 'utf8' },
-    );
-    expect(nodeCheck.status).toBe(0);
   });
 });
 

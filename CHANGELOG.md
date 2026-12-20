@@ -15,4 +15,5 @@
 ### React
 
 - Order `multi`-mode `grid` row selections in `getState().answers` by `question.columns` order as `@surveysmith/dom` already does; submitted payloads are unchanged.
+- Build `multi` answers in `getState().answers` in display order (Other last) as `@surveysmith/dom` does; submitted payloads are unchanged.
 - Initial `@surveysmith/react` adapter: `useSurvey`, `<Survey>`, renderers for all 15 question types, SSR/hydration, StrictMode safety, prefill/hidden-field handling, exit-hook support and the optional `onSurvey` callback exposing the core survey instance.

@@ -4,8 +4,15 @@ import type { QuestionRanking } from '@surveysmith/core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, authoredOptionIndex, rankingMoveId, rankingOrder } from '@surveysmith/core/adapter';
-import { markAttr, resolveLocalizedText } from '../shared.js';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  authoredOptionIndex,
+  markAttr,
+  rankingMoveId,
+  rankingOrder,
+  resolveLocalizedText,
+} from '@surveysmith/core/adapter';
 
 export function RankingRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionRanking;

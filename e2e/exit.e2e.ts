@@ -36,6 +36,7 @@ type PageGlobals = {
     getState(): {
       page: { sections: string[]; questions: string[] };
       answers: Record<string, unknown>;
+      errors?: Record<string, unknown>;
       status: string;
     };
   };
@@ -543,5 +544,52 @@ test.describe('exit hook', () => {
     });
     await expect(page.locator('.sv-root')).not.toHaveClass(/sv-fade/);
     expect(await listenerCount()).toBe(0);
+  });
+
+  test('blocked bad input on Next runs no onExit, focuses the error summary and recovers on valid input', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await loadExit(page, 'def=fixtures%2Fvalid%2Ftypes-8a.yaml&mode=never&timeout=250');
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Details');
+
+    await page.locator('#sv-types-8a-country-input').selectOption('si');
+    await page.locator('[data-sv-id="subscribed"] input[type="radio"][value="true"]').check();
+    await page.locator('#sv-types-8a-visited-input').fill('2024-02-29');
+    await page.locator('#sv-types-8a-satisfaction-none').uncheck();
+
+    const ageInput = page.locator('#sv-types-8a-age-input');
+    await ageInput.focus();
+    await page.keyboard.type('1e');
+    expect(await ageInput.evaluate((element) => (element as HTMLInputElement).validity.badInput)).toBe(true);
+
+    await pressActionKey(page, 'next');
+    await expect(page.locator('[data-sv-error-summary]')).toBeFocused();
+    await expect(page.locator('[data-sv-page-heading]')).toHaveText('Details');
+    await expect(page.locator('a.sv-error-summary-link')).toHaveCount(1);
+    await expect(page.locator('a.sv-error-summary-link')).toContainText('Age: Enter a valid answer.');
+    await expect(page.locator('[data-sv-page]')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('[data-sv-page]')).not.toHaveAttribute('aria-hidden', 'true');
+
+    const logAfterBlocked = await exitLog(page);
+    expect(logAfterBlocked.filter((entry) => entry.type === 'onExit')).toHaveLength(0);
+    expect(logAfterBlocked.filter((entry) => entry.type === 'step-changed')).toHaveLength(0);
+    expect(logAfterBlocked.filter((entry) => entry.type === 'answer-committed')).toHaveLength(0);
+    expect(await page.evaluate(() => (globalThis as unknown as PageGlobals).exitPendingTimeouts?.())).toBe(0);
+    expect(await page.evaluate(() => (globalThis as unknown as PageGlobals).survey?.getState().errors)).toEqual({
+      age: [{ code: 'submission/wrong-shape', severity: 'error', path: '/answers/age', message: 'wrong-shape' }],
+    });
+
+    await ageInput.focus();
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+    await page.keyboard.press('Backspace');
+    await ageInput.fill('30');
+    await pressActionKey(page, 'next');
+
+    await expect.poll(async () => (await exitLog(page)).filter((entry) => entry.type === 'onExit').length).toBe(1);
+    await expect(page.locator('[data-sv-id="visits"]')).toBeVisible();
+    await expect(page.locator('[data-sv-page-heading]')).toBeFocused();
+    expect(pageErrors).toEqual([]);
   });
 });

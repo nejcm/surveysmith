@@ -40,6 +40,7 @@
 | Test                  | `bun run test`                  |
 | Size                  | `bun run size`                  |
 | Dependency check      | `bun run deps:check`            |
+| Unused code check     | `bun run knip`                  |
 | End to end            | `bun run e2e`                   |
 | Verify                | `bun run check`                 |
 | Verify a survey file  | `bun run verify:survey <file>`  |

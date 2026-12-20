@@ -1,8 +1,12 @@
 import type { ComponentType } from 'react';
 import type { Question, QuestionType, SurveyDefinition } from '@surveysmith/core';
-import { RENDERABLE_TYPES, RENDERABLE_TYPE_NAMES } from '@surveysmith/core/adapter';
+import {
+  RENDERABLE_TYPES,
+  RENDERABLE_TYPE_NAMES,
+  type RenderableQuestion,
+  type RenderableType,
+} from '@surveysmith/core/adapter';
 import type { QuestionRendererProps, Renderer } from './context.js';
-import type { RenderableQuestion, RenderableType } from './shared.js';
 import { AgreeRenderer } from './types/agree.js';
 import { BooleanRenderer } from './types/boolean.js';
 import { DateRenderer } from './types/date.js';

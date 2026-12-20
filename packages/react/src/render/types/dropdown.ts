@@ -4,8 +4,15 @@ import type { QuestionDropdown } from '@surveysmith/core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, prefilledKeyMatches, textInputId } from '@surveysmith/core/adapter';
-import { markAttr, resolveLocalizedText } from '../shared.js';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  markAttr,
+  prefilledKeyMatches,
+  resolveLocalizedText,
+  textInputId,
+} from '@surveysmith/core/adapter';
 
 export function DropdownRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionDropdown;

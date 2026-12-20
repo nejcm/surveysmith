@@ -1,7 +1,7 @@
 import type { ComponentType, FormEvent, MouseEvent } from 'react';
 import type { Issue, Question, QuestionType } from '@surveysmith/core';
-import type { SV_ATTR } from '@surveysmith/core/adapter';
-import type { HeadingTag, RenderInput, RenderableQuestion } from './shared.js';
+import type { HeadingTag, RenderableQuestion, SV_ATTR } from '@surveysmith/core/adapter';
+import type { RenderInput } from './shared.js';
 
 export type RendererContext = {
   question: Omit<Question, 'type'> & { type: string };
