@@ -8,13 +8,34 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      e2e: ${{ steps.select.outputs.e2e }}
+      example: ${{ steps.select.outputs.example }}
+      browsers: ${{ steps.select.outputs.browsers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: select
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+        run: bun scripts/ci-changes.ts "$BASE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,10 +52,20 @@ jobs:
         run: |
           node packages/server/test/node-smoke.mjs
           node packages/cli/dist/cli.js validate examples/sample-survey/survey.yaml --json
+      - name: e2e shards cover every Playwright project
+        run: bun scripts/e2e-shard-coverage.ts
 
   e2e:
+    name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,14 +77,68 @@ jobs:
         with:
           node-version-file: .node-version
       - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium webkit
-      - run: bun run e2e
+      - run: bunx playwright install --with-deps --only-shell ${{ matrix.browser }}
+      - run: bun run site
+      - run: bunx playwright test --project '${{ matrix.browser }}-*' --shard ${{ matrix.shard }}/4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  e2e-example:
+    needs: changes
+    if: needs.changes.outputs.example == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: bun run e2e:example
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-example
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ci-ok:
+    if: ${{ always() && !cancelled() }}
+    needs: [changes, check, e2e, e2e-example]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+          E2E_SELECTED: ${{ needs.changes.outputs.e2e }}
+          EXAMPLE: ${{ needs.e2e-example.result }}
+          EXAMPLE_SELECTED: ${{ needs.changes.outputs.example }}
+        run: |
+          status=0
+          verdict() {
+            echo "$1: $2 (selected: $3)"
+            if [ "$2" = success ] || { [ "$2" = skipped ] && [ "$3" = false ]; }; then return; fi
+            echo "::error::$1 is $2 (selected: $3)"
+            status=1
+          }
+          verdict changes "$CHANGES" true
+          verdict check "$CHECK" true
+          verdict e2e "$E2E" "$E2E_SELECTED"
+          verdict e2e-example "$EXAMPLE" "$EXAMPLE_SELECTED"
+          exit "$status"
