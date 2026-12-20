@@ -1,12 +1,24 @@
+<p align="center">
+  <img src="assets/surveysmith.png" alt="surveysmith logo" width="128" height="128">
+</p>
+
 # surveysmith
 
-Define accessible surveys in YAML 1.2 or JSON. The same headless state machine drives DOM and React forms, follows conditional branches, and rechecks submissions on the server. You choose where to store responses. No hosted service required.
+Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless state machine drives DOM and React forms, follows conditional branches and rechecks every submission on the server. You choose where responses are stored; no hosted service or builder UI.
 
 [Documentation](https://nejcm.github.io/surveysmith/) (pending Pages enablement) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
 
+## Agent-first
+
+A survey is a config file, and the tooling is built for an agent to write, validate and wire it:
+
+- Point your coding agent at [llms.txt](llms.txt) or the [survey-setup skill](.claude/skills/survey-setup/SKILL.md) (for Claude Code, copy it into `.claude/skills/`). They link the schema, authoring loop and examples.
+- `surveysmith validate` and `surveysmith lint` print stable codes, paths and hints, so the agent can fix and repeat until validation exits clean.
+- `surveysmith prompt survey.yaml --url <url>` prints a prompt for respondents' own agents: answer from local evidence only, ask about opinion questions, and return a `#prefill=` link the human reviews and submits.
+
 ## Install
 
-ES modules, Node 22+ or Bun 1.4.5. These packages are awaiting their [first npm release](docs/release.md). After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring. For TypeScript with React 19, add `npm install -D @types/react@19 @types/react-dom@19`.
+ES modules, Node 22+ or Bun 1.4.5. These packages are awaiting their [first npm release](docs/release.md). After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring, `@surveysmith/server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
 
 ### From a checkout
 
@@ -51,6 +63,18 @@ For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate s
 
 **Custom questions** can share a page with built-ins. Define a type with `defineQuestionType` in core. Pass `types: [tag]` and `renderers: { tag: renderTag }` to `mount`, or use `<Survey definition={definition} types={[tag]} renderers={{ tag: Tag }} onSubmit={save} />`. Register the same validator on the server. Use a programmatic definition because the v1 schema and CLI accept only built-ins. See the [working example](site/custom.md), [source](site/custom.tsx) and [headless API](docs/spec.md#core-state-and-events).
 
+## Documentation
+
+- [Authoring surveys](docs/authoring.md) — house rules, authoring loop, error codes and fixes
+- [Configuration](site/config.md) — 15 question types, branches and pagination
+- [CLI](docs/cli.md) — validate, lint, export and prompt
+- [React](docs/react.md) — component, hook, SSR and hydration
+- [Server](docs/server.md) — Fetch submit handler, guards and Workers deployment
+- [Styling](site/styling.md) — CSS variables, cascade layers and stable selectors
+- [Custom types](site/custom.md) — `defineQuestionType` and renderers
+- [Specification](docs/spec.md) — conditions, prefill, validation and CSV
+- [Agent index](llms.txt) · [Design plan](docs/library-plan.md) · [MIT license](LICENSE)
+
 ## Styling and browsers
 
 Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). The optional stylesheet uses cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the import for your own theme. See [styling](site/styling.md).
@@ -69,5 +93,3 @@ Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies 
 | `@surveysmith/react`      | React 19 component and hook               | 13.71 |
 | `@surveysmith/server`     | Fetch handler and guards                  |  3.70 |
 | `@surveysmith/cli`        | Validate, lint, export and prompt         | 12.01 |
-
-[Design plan](docs/library-plan.md) · [MIT license](LICENSE)
