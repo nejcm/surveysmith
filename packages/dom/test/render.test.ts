@@ -2,15 +2,17 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Question, State, SurveyDefinition } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS, focusIntent } from '../src/index';
 import {
   RENDERABLE_TYPES,
+  SV_ATTR,
+  SV_CLASS,
   assertRenderable,
   errorMessage,
+  focusIntent,
   progressText,
   renderSurvey,
   resolveLocalizedText,
-} from '../src/render';
+} from '../src/index';
 import { matchChildren } from '../src/vdom';
 import type { VNode } from '../src/vdom';
 import {

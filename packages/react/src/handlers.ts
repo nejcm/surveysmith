@@ -2,8 +2,16 @@ import type { Issue, Question, QuestionRanking, Survey, SurveyDefinition } from 
 import type { MouseEvent } from 'react';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
-import { SV_ATTR, mergeGridRowAnswer, moveRankingItem, rankingMoveId } from '@surveysmith/core/adapter';
-import { answerAt, authoredOptionIndex, orderedOptions, rankingOrder } from './render/prefill.js';
+import {
+  SV_ATTR,
+  answerAt,
+  authoredOptionIndex,
+  mergeGridRowAnswer,
+  moveRankingItem,
+  orderedOptions,
+  rankingMoveId,
+  rankingOrder,
+} from '@surveysmith/core/adapter';
 
 function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {
   if (question.type !== 'number') return;

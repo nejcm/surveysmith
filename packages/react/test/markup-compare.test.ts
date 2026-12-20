@@ -5,8 +5,7 @@ import type { Answers, Issue, Question, State, SurveyDefinition } from '@surveys
 import { createSurvey } from '@surveysmith/core';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { SV_ATTR as DOM_ATTR, SV_CLASS as DOM_CLASS } from '../../dom/src/index';
-import { renderSurvey } from '../../dom/src/render';
+import { SV_ATTR as DOM_ATTR, SV_CLASS as DOM_CLASS, renderSurvey } from '../../dom/src/index';
 import type { VNode, VNodeChild } from '../../dom/src/vdom';
 import { SV_ATTR, SV_CLASS, Survey } from '../src/index';
 import { SurveyView } from '../src/render/SurveyView';

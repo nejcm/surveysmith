@@ -4,8 +4,7 @@ import type { QuestionAgree } from '@surveysmith/core';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, agreeInputId } from '@surveysmith/core/adapter';
-import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { SV_ATTR, SV_CLASS, agreeInputId, answerAt, prefilledKeyMatches } from '@surveysmith/core/adapter';
 import { AGREE_LABELS, markAttr, resolveLocalizedText } from '../shared.js';
 
 export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {

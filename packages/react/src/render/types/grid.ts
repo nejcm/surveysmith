@@ -4,8 +4,16 @@ import type { QuestionGrid } from '@surveysmith/core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { gridRowInvalid, questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, gridInputId, surveyPrefix } from '@surveysmith/core/adapter';
-import { arrayContains, gridRowAnswer, isRecord, prefilledKeyMatches } from '../prefill.js';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  arrayContains,
+  gridInputId,
+  gridRowAnswer,
+  isRecord,
+  prefilledKeyMatches,
+  surveyPrefix,
+} from '@surveysmith/core/adapter';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function GridRenderer({ question: rawQuestion, headingTag, ctx }: QuestionRendererProps): ReactNode {

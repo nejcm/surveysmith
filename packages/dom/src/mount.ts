@@ -12,7 +12,8 @@ import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/c
 import { parsePrefill } from '@surveysmith/core/agent';
 import type { Renderer, TreeInput } from './render/types.js';
 import type { VNode } from './vdom.js';
-import { assertRenderable, renderTree } from './render.js';
+import { assertRenderable } from './render/helpers.js';
+import { renderTree } from './render/view.js';
 import { createDomNode, patchDomNode } from './vdom-patch.js';
 import { createCustomControl } from './custom-control.js';
 import {

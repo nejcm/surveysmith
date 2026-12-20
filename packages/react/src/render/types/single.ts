@@ -4,8 +4,16 @@ import type { QuestionSingle } from '@surveysmith/core';
 import { ChoiceQuestion, OtherField, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { baseErrorKeys, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, optionInputId, otherOptionId } from '@surveysmith/core/adapter';
-import { answerAt, authoredOptionIndex, orderedOptions, prefilledKeyMatches } from '../prefill.js';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  authoredOptionIndex,
+  optionInputId,
+  orderedOptions,
+  otherOptionId,
+  prefilledKeyMatches,
+} from '@surveysmith/core/adapter';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 
 export function SingleRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {

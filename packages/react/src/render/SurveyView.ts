@@ -5,8 +5,7 @@ import { ErrorSummary, RequiredTitle, QuestionMeta } from './chrome.js';
 import type { RenderContext } from './context.js';
 import { assertRenderable, rendererFor } from './registry.js';
 import { questionAttrs, questionChrome } from './errors.js';
-import { SV_ATTR, SV_CLASS, surveyPrefix, textInputId } from '@surveysmith/core/adapter';
-import { answerAt } from './prefill.js';
+import { SV_ATTR, SV_CLASS, answerAt, surveyPrefix, textInputId } from '@surveysmith/core/adapter';
 import {
   buildQuestionMaps,
   type QuestionMaps,

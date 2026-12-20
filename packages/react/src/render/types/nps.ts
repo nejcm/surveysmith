@@ -4,8 +4,7 @@ import type { QuestionNps } from '@surveysmith/core';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, optionInputId } from '@surveysmith/core/adapter';
-import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { SV_ATTR, SV_CLASS, answerAt, optionInputId, prefilledKeyMatches } from '@surveysmith/core/adapter';
 import { markAttr } from '../shared.js';
 
 export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {

@@ -4,8 +4,7 @@ import type { QuestionNumber } from '@surveysmith/core';
 import { QuestionMeta, RequiredTitle, SyncedInput } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, textInputId } from '@surveysmith/core/adapter';
-import { answerAt, prefilledKeyMatches } from '../prefill.js';
+import { SV_ATTR, SV_CLASS, answerAt, prefilledKeyMatches, textInputId } from '@surveysmith/core/adapter';
 import { markAttr } from '../shared.js';
 
 export function NumberRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {

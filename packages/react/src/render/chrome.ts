@@ -3,8 +3,14 @@ import type { InputHTMLAttributes, MouseEvent, ReactNode } from 'react';
 import type { Question } from '@surveysmith/core';
 import type { RenderContext } from './context.js';
 import { errorGroups, questionAttrs, type QuestionChrome } from './errors.js';
-import { SV_ATTR, SV_CLASS, otherInputId, surveyPrefix } from '@surveysmith/core/adapter';
-import { answerAt, prefilledKeyMatches } from './prefill.js';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  otherInputId,
+  prefilledKeyMatches,
+  surveyPrefix,
+} from '@surveysmith/core/adapter';
 import type { RenderInput, RenderableQuestion } from './shared.js';
 
 const h = createElement;
