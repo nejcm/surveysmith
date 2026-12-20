@@ -4,7 +4,14 @@ import { SV_ATTR } from './contract.js';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
 import { rankingMoveId } from '@surveysmith/core/adapter';
-import { answerAt, arrayContains, isRecord, rankingOptionIndex, rankingOrder } from './render/prefill.js';
+import {
+  answerAt,
+  arrayContains,
+  isRecord,
+  orderedOptions,
+  rankingOptionIndex,
+  rankingOrder,
+} from './render/prefill.js';
 import { resolveLocalizedText } from './render/shared.js';
 
 function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {
@@ -113,11 +120,12 @@ export function createControlHandlers({
     }
     if (question.type === 'multi') {
       const current = answerAt(survey.getState().answers, questionId);
-      const values = arrayContains(current, element.value)
-        ? Array.isArray(current)
-          ? current.filter((value) => value !== element.value)
-          : []
-        : [...(Array.isArray(current) ? current : []), element.value];
+      const selected = new Set<unknown>(Array.isArray(current) ? current : []);
+      if (selected.has(element.value)) selected.delete(element.value);
+      else selected.add(element.value);
+      const order = orderedOptions(question, (id) => survey.getOptionOrder(id)).map((option) => option.value);
+      if (question.other === true) order.push('other');
+      const values = order.filter((value) => selected.has(value));
       applyAnswer(() => survey.setAnswer(questionId, values));
       return;
     }
