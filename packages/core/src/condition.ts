@@ -10,6 +10,7 @@ import {
 import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from './references.js';
 import { ownProp } from './record.js';
 import { gridRowAnswerState, otherTextValue, questionAnswerState } from './answer-state.js';
+import { builtinType } from './builtin-types.js';
 
 export type EvaluationContext = {
   def: SurveyDefinition;
@@ -96,12 +97,7 @@ function targetAnsweredAndValue(target: Target, context: EvaluationContext): Ans
   }
   if (target.kind === 'other') {
     const baseState = questionAnswerState(target.question, context.answers, context);
-    if (!baseState.answered) return unanswered();
-    const selectsOther =
-      target.question.type === 'single'
-        ? baseState.value === 'other'
-        : target.question.type === 'multi' && Array.isArray(baseState.value) && baseState.value.includes('other');
-    if (!selectsOther) return unanswered();
+    if (!baseState.answered || !builtinType(target.question.type)?.other?.(baseState.value)) return unanswered();
     const text = otherTextValue(context.answers, target.question.id);
     return text === undefined ? unanswered() : answered(text);
   }
@@ -138,19 +134,13 @@ function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: De
   if (!visible) return false;
   const targetState = targetAnsweredAndValue(target, context);
   if (!targetState.answered) return false;
-  return applyOperator(target, operator, literal, targetState.value);
+  return applyOperator(operator, literal, targetState.value);
 }
 
-function applyOperator(target: Target, operator: Operator, literal: unknown, value: unknown): boolean {
+function applyOperator(operator: Operator, literal: unknown, value: unknown): boolean {
   if (operator === 'contains') {
-    if (target.kind !== 'question') return false;
-    if (target.question.type === 'multi') {
-      return Array.isArray(value) && value.some((item) => item === literal);
-    }
-    if (target.question.type === 'text' || target.question.type === 'longtext') {
-      return typeof value === 'string' && typeof literal === 'string' && value.includes(literal);
-    }
-    return false;
+    if (Array.isArray(value)) return value.some((item) => item === literal);
+    return typeof value === 'string' && typeof literal === 'string' && value.includes(literal);
   }
 
   if (ORDERING_OPERATORS.has(operator)) {
@@ -169,22 +159,17 @@ function applyOperator(target: Target, operator: Operator, literal: unknown, val
     }
   }
 
-  const isArrayTarget =
-    (target.kind === 'question' && (target.question.type === 'multi' || target.question.type === 'ranking')) ||
-    (target.kind === 'grid-row' && target.grid.mode === 'multi');
-
-  if (isArrayTarget) {
-    const values = value as unknown[];
+  if (Array.isArray(value)) {
     switch (operator) {
       case 'eq':
-        return values.some((item) => item === literal);
+        return value.some((item) => item === literal);
       case 'ne':
-        return !values.some((item) => item === literal);
+        return !value.some((item) => item === literal);
       case 'in':
       case 'notIn': {
         if (!Array.isArray(literal)) return false;
         const literalSet = new Set(literal);
-        const includes = values.some((item) => literalSet.has(item));
+        const includes = value.some((item) => literalSet.has(item));
         return operator === 'in' ? includes : !includes;
       }
       default:

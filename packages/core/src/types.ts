@@ -123,7 +123,7 @@ export type QuestionType = {
   csvColumns?(question: Question, def: SurveyDefinition): CsvColumn[];
 };
 
-export const BUILTIN_TYPE_NAMES: ReadonlySet<string> = new Set([
+const builtinTypeNames = [
   'single',
   'multi',
   'grid',
@@ -134,9 +134,14 @@ export const BUILTIN_TYPE_NAMES: ReadonlySet<string> = new Set([
   'dropdown',
   'number',
   'boolean',
-  'nps',
-  'rating',
   'date',
   'slider',
+  'nps',
+  'rating',
   'ranking',
-]);
+] as const satisfies readonly Question['type'][];
+
+type MissingBuiltinTypeName = Exclude<Question['type'], (typeof builtinTypeNames)[number]>;
+
+export const BUILTIN_TYPE_NAMES: MissingBuiltinTypeName extends never ? typeof builtinTypeNames : never =
+  Object.freeze(builtinTypeNames);

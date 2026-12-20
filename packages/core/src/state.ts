@@ -16,6 +16,7 @@ import type {
   ToSubmissionOptions,
 } from './types.js';
 import { declaredHidden, deleteKey, isPlainObject, ownProp, setOwn } from './record.js';
+import { builtinType, isDisplay } from './builtin-types.js';
 import {
   defaultIsEmpty,
   findCustomType,
@@ -94,10 +95,8 @@ function sameAnswer(left: unknown, right: unknown): boolean {
 
 function isClearValue(question: Question, value: unknown, types: readonly QuestionType[] | undefined): boolean {
   if (value === undefined || value === null) return true;
-  const type = question.type;
-  if (type === 'single' || type === 'text' || type === 'longtext') return value === '';
-  if (type === 'multi') return Array.isArray(value) && value.length === 0;
-  if (type === 'grid') return isPlainObject(value) && Object.keys(value).length === 0;
+  const isClear = builtinType(question.type)?.isClear;
+  if (isClear) return isClear(value);
   const custom = findCustomType(question, types);
   return custom ? (custom.isEmpty ? custom.isEmpty(value) : defaultIsEmpty(value)) : defaultIsEmpty(value);
 }
@@ -116,56 +115,13 @@ function applyBaseAnswer(
     deleteKey(target, otherKey);
     return;
   }
-  if (question.type === 'single') {
-    setOwn(target, id, value);
-    if (value !== 'other' || !isOtherEnabled(question)) deleteKey(target, otherKey);
-    return;
-  }
-  if (question.type === 'multi') {
-    if (!Array.isArray(value)) {
-      setOwn(target, id, value);
-      deleteKey(target, otherKey);
-      return;
-    }
-    const exclusiveValues = new Set(
-      question.options.filter((option) => option.exclusive === true).map((option) => option.value),
-    );
-    const currentRaw = ownProp(currentAnswers, id);
-    const currentValues = Array.isArray(currentRaw) ? currentRaw : [];
-    const chosen = value.find((item) => typeof item === 'string' && exclusiveValues.has(item));
-    const fresh = value.find(
-      (item) => typeof item === 'string' && exclusiveValues.has(item) && !currentValues.includes(item),
-    );
-    if (
-      fresh !== undefined ||
-      (chosen !== undefined && value.every((item) => typeof item === 'string' && exclusiveValues.has(item)))
-    ) {
-      setOwn(target, id, [fresh ?? chosen]);
-      deleteKey(target, otherKey);
-      return;
-    }
-    const result: unknown[] = [];
-    for (const item of value) {
-      if (typeof item === 'string' && exclusiveValues.has(item)) continue;
-      if (!result.includes(item)) result.push(item);
-    }
-    if (result.length === 0) {
-      deleteKey(target, id);
-      deleteKey(target, otherKey);
-      return;
-    }
-    setOwn(target, id, result);
-    if (!(isOtherEnabled(question) && result.includes('other'))) deleteKey(target, otherKey);
+  const builtin = builtinType(question.type);
+  if (builtin?.set) {
+    builtin.set(question, id, value, currentAnswers, target);
     return;
   }
   setOwn(target, id, value);
-}
-
-function selectsOther(question: Question, answers: Answers): boolean {
-  const raw = ownProp(answers, question.id);
-  if (question.type === 'single') return raw === 'other';
-  if (question.type === 'multi') return Array.isArray(raw) && raw.includes('other');
-  return false;
+  if (builtin?.other && !(builtin.other(value) && isOtherEnabled(question))) deleteKey(target, otherKey);
 }
 
 export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {}): Survey {
@@ -213,7 +169,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     let answered = 0;
     for (const entry of index.questionsById.values()) {
       const question = entry.question;
-      if (question.type === 'info' || !path.visible.has(question.id)) continue;
+      if (isDisplay(question) || !path.visible.has(question.id)) continue;
       total += 1;
       if (questionAnswerState(question, answers, context).answered) answered += 1;
     }
@@ -268,7 +224,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
   function commitLeavingPage(questions: string[]): void {
     for (const questionId of questions) {
       const entry = index.questionsById.get(questionId);
-      if (!entry || entry.question.type === 'info') continue;
+      if (!entry || isDisplay(entry.question)) continue;
       const keys = [questionId];
       if (isOtherEnabled(entry.question)) keys.push(`${questionId}.other`);
       for (const key of keys) {
@@ -293,7 +249,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     for (const questionId of page.questions) {
       if (!path.visible.has(questionId)) continue;
       const entry = index.questionsById.get(questionId);
-      if (!entry || entry.question.type === 'info') continue;
+      if (!entry || isDisplay(entry.question)) continue;
       const blockedIssues = ownProp(blocked, questionId);
       if (Array.isArray(blockedIssues) && blockedIssues.length > 0) {
         setOwn(pageErrors, questionId, [...blockedIssues]);
@@ -375,7 +331,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     const direct = index.questionsById.get(id);
     if (direct) {
       const question = direct.question;
-      if (question.type === 'info' || !path.visible.has(question.id)) return;
+      if (isDisplay(question) || !path.visible.has(question.id)) return;
       const updated = copyMap(answers);
       applyBaseAnswer(question, id, value, answers, updated, suppliedTypes);
       commitAnswers(updated);
@@ -387,8 +343,9 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     const entry = index.questionsById.get(baseId);
     if (!entry) return;
     const question = entry.question;
-    if ((question.type !== 'single' && question.type !== 'multi') || !isOtherEnabled(question)) return;
-    if (!path.visible.has(question.id) || !selectsOther(question, answers)) return;
+    const selectsOther = builtinType(question.type)?.other;
+    if (!selectsOther || !isOtherEnabled(question)) return;
+    if (!path.visible.has(question.id) || !selectsOther(ownProp(answers, question.id))) return;
     const updated = copyMap(answers);
     if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
       deleteKey(updated, id);
@@ -422,7 +379,14 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     const entry = index.questionsById.get(questionId);
     if (!entry) return [];
     const question = entry.question;
-    if (!/^(single|multi|dropdown|ranking)$/.test(question.type) || !('options' in question)) return [];
+    if (
+      !builtinType(question.type) ||
+      !Object.hasOwn(question, 'options') ||
+      !('options' in question) ||
+      !Array.isArray(question.options)
+    ) {
+      return [];
+    }
     const shuffled = shuffledOrders.get(questionId);
     if (shuffled) return [...shuffled];
     const values = question.options.map((option) => option.value);

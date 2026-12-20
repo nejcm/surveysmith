@@ -1,4 +1,5 @@
 import type { HiddenField, Question, QuestionGrid, Section, SurveyDefinition } from './types.generated.js';
+import { builtinType, isOtherEnabled } from './builtin-types.js';
 
 type QuestionEntry = {
   question: Question;
@@ -90,7 +91,7 @@ export function resolveReference(index: DefinitionIndex, q: string): ResolveRefe
 
   if (suffix === 'other') {
     const question = entry.question;
-    if ((question.type === 'single' || question.type === 'multi') && question.other === true) {
+    if (builtinType(question.type)?.other && isOtherEnabled(question)) {
       return { ok: true, target: { kind: 'other', entry, question } };
     }
     return { ok: false, code: 'logic/unknown-other' };
