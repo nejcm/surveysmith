@@ -12,6 +12,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      e2e: ${{ steps.select.outputs.e2e }}
+      example: ${{ steps.select.outputs.example }}
+      browsers: ${{ steps.select.outputs.browsers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: select
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+        run: bun scripts/ci-changes.ts "$BASE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -32,16 +53,18 @@ jobs:
           node packages/server/test/node-smoke.mjs
           node packages/cli/dist/cli.js validate examples/sample-survey/survey.yaml --json
       - name: e2e shards cover every Playwright project
-        run: bun scripts/e2e-shard-coverage.ts chromium webkit
+        run: bun scripts/e2e-shard-coverage.ts
 
   e2e:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,6 +91,8 @@ jobs:
           retention-days: 7
 
   e2e-example:
+    needs: changes
+    if: needs.changes.outputs.example == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -93,9 +118,27 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [check, e2e, e2e-example]
+    needs: [changes, check, e2e, e2e-example]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+          E2E_SELECTED: ${{ needs.changes.outputs.e2e }}
+          EXAMPLE: ${{ needs.e2e-example.result }}
+          EXAMPLE_SELECTED: ${{ needs.changes.outputs.example }}
+        run: |
+          status=0
+          verdict() {
+            echo "$1: $2 (selected: $3)"
+            if [ "$2" = success ] || { [ "$2" = skipped ] && [ "$3" = false ]; }; then return; fi
+            echo "::error::$1 is $2 (selected: $3)"
+            status=1
+          }
+          verdict changes "$CHANGES" true
+          verdict check "$CHECK" true
+          verdict e2e "$E2E" "$E2E_SELECTED"
+          verdict e2e-example "$EXAMPLE" "$EXAMPLE_SELECTED"
+          exit "$status"

@@ -1,8 +1,4 @@
-const engines = process.argv.slice(2);
-if (engines.length === 0) {
-  console.error('usage: bun scripts/e2e-shard-coverage.ts <engine>...');
-  process.exit(2);
-}
+import { ciBrowsers } from './ci-changes';
 
 function listedTests(projectArgs: string[]): number {
   const result = Bun.spawnSync(['bunx', 'playwright', 'test', '--list', ...projectArgs], { stderr: 'pipe' });
@@ -18,9 +14,11 @@ function listedTests(projectArgs: string[]): number {
 }
 
 const all = listedTests([]);
-const covered = listedTests(engines.flatMap((engine) => ['--project', `${engine}-*`]));
-if (covered !== all) {
-  console.error(`CI e2e shards (${engines.join(', ')}) cover ${covered} of ${all} Playwright tests`);
+const perBrowser = ciBrowsers.map((browser) => [browser, listedTests(['--project', `${browser}-*`])] as const);
+const covered = perBrowser.reduce((sum, [, count]) => sum + count, 0);
+const summary = perBrowser.map(([browser, count]) => `${browser} ${count}`).join(', ');
+if (covered !== all || perBrowser.some(([, count]) => count === 0)) {
+  console.error(`CI e2e shards (${summary}) cover ${covered} of ${all} Playwright tests`);
   process.exit(1);
 }
-console.log(`CI e2e shards (${engines.join(', ')}) cover all ${all} Playwright tests`);
+console.log(`CI e2e shards (${summary}) cover all ${all} Playwright tests`);
