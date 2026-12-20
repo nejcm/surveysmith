@@ -241,6 +241,12 @@ React's `QUESTION_RENDERERS` maps built-in type names to components. `rendererFo
 
 `@surveysmith/core/adapter` is a documented, semver-covered public subpath for first- and third-party adapter authors (`@surveysmith/dom`, `@surveysmith/react` and custom adapters). It has zero runtime dependencies, is excluded from the 10 KB `@surveysmith/core` main-entry browser budget, and carries its own size budget.
 
+The subpath exports only what `@surveysmith/dom` or `@surveysmith/react` import, plus the types in those signatures, so every export has a first-party consumer and `scripts/core-split.test.ts` pins the list. Building blocks used only inside the subpath (`primaryControlId`, `errorTargetId`, `isOtherEnabled`, `selectsOther`, `isRecord`) stay internal; `errorGroups` returns the resolved `targetId`. Three small helpers look generic but are kept on purpose because they define behavior both adapters must share:
+
+- `answerAt` reads an answer by own property only, the rule core uses for answers and prefill, so an inherited `Object.prototype` member never reads as an answer.
+- `arrayContains` tests `multi`, `grid` and Other selections by own index only, so sparse arrays and inherited indices never count as checked.
+- `markAttr` serializes boolean ARIA and `data-sv-*` attributes as `"true"` or absent, never `"false"`, which is part of the markup contract.
+
 Control id builders:
 
 - `surveyPrefix(def: SurveyDefinition): string` returns `sv-<def.id>`.
@@ -263,9 +269,9 @@ Exit transitions and pure interaction decisions:
 View, error, prefill and option helpers:
 
 - `AGREE_LABELS`, `RENDERABLE_TYPE_NAMES`, `RENDERABLE_TYPES`, `resolveLocalizedText(value, locale?)`, `progressText(progress)`, `markAttr(mark)`, `buildQuestionMaps(def)` (`QuestionMaps`) and the types `HeadingTag`, `RenderableType`, `RenderableQuestion`. Both `@surveysmith/dom` and `@surveysmith/react` re-export `RENDERABLE_TYPES`, `resolveLocalizedText`, `errorMessage` and `progressText`.
-- `errorMessage(issue)`, `questionErrors(input, question)`, `questionMessage(issue)`, `baseErrorKeys(questionId, issues)`, `gridRowInvalid(questionId, rowValue, issues)`, `primaryControlId(def, question, answers, optionOrder?)`, `errorTargetId(input, question, issue)` (`ErrorTargetInput`) and `errorGroups(input, questionMap)` (`ErrorGroup`, `ErrorGroupsInput`).
-- `answerAt(answers, key)`, `arrayContains(value, item)`, `isRecord(value)`, `prefilledKeyMatches(input, question, key)` and `questionPrefilled(input, question)` (`PrefillInput`).
-- `isOtherEnabled(question)`, `selectsOther(question, value)`, `gridRowAnswer(answers, questionId, rowValue)`, `authoredOptionIndex(question, value)`, `orderedOptions(question, order?)` and `rankingOrder(question, answers)`.
+- `errorMessage(issue)`, `questionErrors(input, question)`, `questionMessage(issue)`, `baseErrorKeys(questionId, issues)`, `gridRowInvalid(questionId, rowValue, issues)` and `errorGroups(input, questionMap)` (`ErrorGroup`, `ErrorGroupsInput`).
+- `answerAt(answers, key)`, `arrayContains(value, item)`, `prefilledKeyMatches(input, question, key)` and `questionPrefilled(input, question)` (`PrefillInput`).
+- `gridRowAnswer(answers, questionId, rowValue)`, `authoredOptionIndex(question, value)`, `orderedOptions(question, order?)` and `rankingOrder(question, answers)`.
 
 Markup contract, focus and hidden-field helpers:
 

@@ -96,14 +96,14 @@ Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Ch
 
 ## Packages
 
-Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 23.09 KiB, `react+core` is 24.11 KiB).
+Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 23.09 KiB, `react+core` is 24.04 KiB).
 
 | Entry                       | Purpose                                   |   KiB |
 | --------------------------- | ----------------------------------------- | ----: |
 | `@surveysmith/core`         | State, navigation, validation and hashing |  9.85 |
-| `@surveysmith/core/adapter` | Adapter-author helpers                    |  4.61 |
-| `@surveysmith/core/agent`   | Respondent prompts and prefill links      | 10.40 |
+| `@surveysmith/core/adapter` | Adapter-author helpers                    |  4.57 |
+| `@surveysmith/core/agent`   | Respondent prompts and prefill links      | 10.41 |
 | `@surveysmith/dom`          | Browser renderer                          | 10.09 |
-| `@surveysmith/react`        | React 19 component and hook               | 11.56 |
+| `@surveysmith/react`        | React 19 component and hook               | 11.47 |
 | `@surveysmith/server`       | Fetch handler and guards                  |  3.70 |
 | `@surveysmith/cli`          | Validate, lint, export and prompt         | 12.16 |

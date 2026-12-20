@@ -35,4 +35,5 @@ Preconditions:
 - The docs test runs `bun run site` and checks links in `AGENTS.md`, `README.md`, `docs/*.md`, the example README and this skill. Moving a heading breaks every `#fragment` that points at it.
 - `llms.txt` has a 4,000 character limit enforced by a test.
 - `types.generated.ts` is generated; fix a `gen:check` failure with `bun run gen:types`, never by hand.
+- `bun run knip` (unused files, exports and dependencies) is not part of `check`; CI runs it right after `check` in the same job. Run it before reporting done whenever you add, move, rename or stop using a file, export or dependency. Exit `0` with no findings.
 - Packaging checks (`bun run pack:check`, `bun run pack:smoke`, `bun run release:check`) are not part of `check`. Run them for package manifest, export or release changes; see [docs/release.md](../../../../docs/release.md#local-checks).

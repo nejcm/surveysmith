@@ -16,13 +16,11 @@ export {
   baseErrorKeys,
   errorGroups,
   errorMessage,
-  errorTargetId,
   gridRowInvalid,
-  primaryControlId,
   questionErrors,
   questionMessage,
 } from './adapter/errors.js';
-export type { ErrorGroup, ErrorGroupsInput, ErrorTargetInput } from './adapter/errors.js';
+export type { ErrorGroup, ErrorGroupsInput } from './adapter/errors.js';
 
 export { DEFAULT_EXIT_TIMEOUT_MS, beginTransition, createMotionController, exitBackAction } from './adapter/exit.js';
 export type {
@@ -53,17 +51,10 @@ export {
 } from './adapter/view.js';
 export type { HeadingTag, QuestionMaps, RenderableQuestion, RenderableType } from './adapter/view.js';
 
-export {
-  answerAt,
-  arrayContains,
-  isOtherEnabled,
-  isRecord,
-  prefilledKeyMatches,
-  questionPrefilled,
-} from './adapter/prefill.js';
+export { answerAt, arrayContains, prefilledKeyMatches, questionPrefilled } from './adapter/prefill.js';
 export type { PrefillInput } from './adapter/prefill.js';
 
-export { authoredOptionIndex, gridRowAnswer, orderedOptions, rankingOrder, selectsOther } from './adapter/options.js';
+export { authoredOptionIndex, gridRowAnswer, orderedOptions, rankingOrder } from './adapter/options.js';
 
 export { SV_ATTR, SV_CLASS } from './adapter/contract.js';
 

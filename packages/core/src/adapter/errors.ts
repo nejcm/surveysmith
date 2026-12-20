@@ -99,7 +99,7 @@ export function primaryControlId(
   }
 }
 
-export type ErrorTargetInput = {
+type ErrorTargetInput = {
   def: SurveyDefinition;
   state: Pick<State, 'answers'>;
   optionOrder?: (questionId: string) => string[];

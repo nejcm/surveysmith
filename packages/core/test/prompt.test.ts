@@ -11,6 +11,8 @@ import {
   buildRespondentPrompt,
   normalizePromptUrl,
 } from '../src/agent';
+import { conditionDepthExceeds } from '../src/operators';
+import { MAX_CONDITION_DEPTH } from '../src/validate';
 
 const rootDir = join(import.meta.dir, '../../..');
 const sampleDef = Bun.YAML.parse(
@@ -61,6 +63,31 @@ function allOccurrences(haystack: string, needle: string): number[] {
     positions.push(index);
     offset = index + needle.length;
   }
+}
+
+function nestedNot(levels: number): Condition {
+  let condition: Condition = { q: 'q1', eq: 'a' };
+  for (let level = 1; level < levels; level += 1) condition = { not: condition };
+  return condition;
+}
+
+function describeVisibleIf(condition: Condition): string {
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'depth',
+    title: 'Depth',
+    sections: [
+      {
+        id: 'main',
+        questions: [
+          { id: 'q1', type: 'single', title: 'Q1', options: [{ value: 'a', label: 'A' }] },
+          { id: 'q2', type: 'text', title: 'Q2', visibleIf: condition },
+        ],
+      },
+    ],
+  };
+  return extractData(buildRespondentPrompt(def, { url: SNAPSHOT_URL })).data.sections[0]?.questions[1]
+    ?.visibleIf as string;
 }
 
 describe('buildRespondentPrompt', () => {
@@ -324,6 +351,16 @@ describe('buildRespondentPrompt', () => {
     expect(visibleIf).toContain('shown if');
     expect(visibleIf).not.toContain('condition nested too deeply');
     expect(visibleIf.split('answer to "Q1"')).toHaveLength(3);
+  });
+
+  test('describes conditions up to the shared validation depth limit', () => {
+    const atLimit = nestedNot(MAX_CONDITION_DEPTH);
+    const overLimit = nestedNot(MAX_CONDITION_DEPTH + 1);
+    expect(conditionDepthExceeds(atLimit)).toBe(false);
+    expect(describeVisibleIf(atLimit)).toContain('answer to "Q1"');
+    expect(describeVisibleIf(atLimit)).not.toContain('condition nested too deeply');
+    expect(conditionDepthExceeds(overLimit)).toBe(true);
+    expect(describeVisibleIf(overLimit)).toContain('condition nested too deeply');
   });
 
   test('validates and normalizes the page URL', () => {

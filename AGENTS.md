@@ -51,5 +51,6 @@
 - Trace the relevant code path and callers before editing shared behavior.
 - Add or update tests for behavior changes and keep docs accurate.
 - Do not weaken checks to make a change pass; explain intentional exceptions beside the config and here.
+- `bun run knip` is not part of `bun run check`; CI runs it after `check`, so run it after adding, moving or removing files, exports or dependencies.
 - Knip ignores the binaries invoked by path in `scripts/pack-check.ts` and the root-relative script paths spawned by `e2e/example.e2e.ts`.
 - After any change, verify it with the `verify-surveysmith` skill ([.claude/skills/verify-surveysmith/SKILL.md](.claude/skills/verify-surveysmith/SKILL.md)).

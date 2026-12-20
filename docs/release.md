@@ -9,6 +9,7 @@ Packages are ESM-only, scoped, MIT-licensed, public (`publishConfig.access: publ
 ```sh
 bun run release:check   # lockstep version and scoped names
 bun run check           # gen, format, lint, typecheck, tests, size, deps
+bun run knip            # unused files, exports and dependencies; CI runs it after check
 bun run pack:check      # build, npm pack, manifest assertions, publint, attw
 bun run pack:smoke      # pack, install in empty Bun and Node projects, import every entry, run the installed CLI
 ```

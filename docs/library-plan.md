@@ -134,7 +134,7 @@ survey.yaml ──cli validate──▶ survey.json (normalized) + definition ha
 | `cli` | `validate`, `lint`, `export`, `prompt`; the YAML/JSON loader | `core`, `yaml`, a JSON Schema validator |
 | `examples/sample-survey` | Reference deployment: Cloudflare Worker + D1, a sample survey config, a sample analysis script | Workspace packages |
 
-The size budget measures the main entry of `core` and the main entry of `dom` with `core` excluded. The `validate` and `agent` subpaths are not counted in the 10 KB `core` main-entry browser budget because the respondent's browser does not need definition checks or the prompt generator. `@surveysmith/core/adapter` is a documented, semver-covered public API for first- and third-party adapter authors; it is excluded from the 10 KB `core` main-entry budget and tracked under its own size budget alongside adapter-bundled-with-core budgets.
+The size budget measures the main entry of `core` and the main entry of `dom` with `core` excluded. The `validate` and `agent` subpaths are not counted in the 10 KB `core` main-entry browser budget because the respondent's browser does not need definition checks or the prompt generator. `@surveysmith/core/adapter` is a documented, semver-covered public API for first- and third-party adapter authors; it is excluded from the 10 KB `core` main-entry budget and tracked under its own size budget alongside adapter-bundled-with-core budgets. It exports only what `dom` or `react` import, plus the types in those signatures (42 runtime exports, pinned by `scripts/core-split.test.ts`). The generic-looking `answerAt`, `arrayContains` and `markAttr` stay public on purpose because they fix the own-property answer reads and the `"true"`-or-absent attribute serialization both adapters must share ([spec](spec.md#adapter-subpath-surveysmithcoreadapter)).
 
 ### Rules that keep the core simple
 
@@ -290,26 +290,32 @@ sections:
 
 ```ts
 // core
-createSurvey(def, { answers?, hidden?, locale?, types?, seed? }): Survey
-//   Survey: getState(), subscribe(fn), on(event, fn) -> unsubscribe, setAnswer(id, value), next(), back(), toSubmission(hash, { client? })
+createSurvey(def, { answers?, hidden?, locale?, types?, seed?, prefilled?, startToken? }): Survey   // prefill? is an alias of prefilled
+//   Survey: getState(), subscribe(fn), on(event, fn) -> unsubscribe, setAnswer(id, value), next(options?: NextOptions), back(),
+//           toSubmission(hash, { client?, startToken? }), getOptionOrder(questionId): string[]
 //   events: "step-changed" { from, to, direction }, "answer-committed" { id, value }
-//   State:  status, page { sections, questions }, answers, errors, progress, canGoBack, isLastPage
-evaluate(condition, { def, answers, hidden?, visible, types? }): boolean
+//   State:  status, page { sections, questions }, answers, hidden, errors, progress, canGoBack, isLastPage
+evaluate(condition, { def, answers, hidden?, visible, types?, index? }): boolean
 resolvePath(def, answers, hidden?, types?): { sections: string[], visible: Set<string>, end: "complete" | "screen-out" }
 cutPages(def, path): Page[]
-validateSubmission(def, submission): { ok: true, clean } | { ok: false, issues: Issue[] }
+validateSubmission(def, submission, { maxClientBytes?, types? }?): { ok: true, clean } | { ok: false, issues: Issue[], truncated? }
 hashDefinition(def): Promise<string>
 defineQuestionType({ type, validate, isEmpty?, csvColumns? })
 builtinTypes
-// types: SurveyDefinition, Section, Question, Condition, Answers, Submission, Issue
+// types: SurveyDefinition, Section, Question, Condition, Answers, Submission, Issue, State, SurveyOptions, ToSubmissionOptions,
+//        NextOptions = { blocked?: Record<string, Issue[]> }
 
 // core/validate
 validateDefinition(def): Issue[]        // Issue = { code, severity, path, message, hint? }
+MAX_CONDITION_DEPTH                     // 32, shared with the CLI and the respondent prompt
+VALIDATION_CODES, VALIDATION_WARNING_CODES
 
 // core/agent
-buildPrefillUrl(def, answers, baseUrl): string
-parsePrefill(def, urlFragment): { answers, rejected: Issue[] }
-buildRespondentPrompt(def, { url }): string
+buildPrefillUrl(def, answers, baseUrl, { onWarning? }?): string
+parsePrefill(def, urlFragment, types?): { answers, rejected: Issue[], rejectedCount, truncated? }
+buildRespondentPrompt(def, { url, locale? }): string
+normalizePromptUrl(url): string
+PREFILL_ISSUE_LIMIT, PREFILL_WARNING_LENGTH, PROMPT_MAX_LENGTH, PROMPT_TEXT_LIMIT, PROMPT_URL_MAX_LENGTH
 
 // core/adapter (semver-covered public adapter-author API)
 surveyPrefix(def): string
@@ -329,15 +335,15 @@ moveRankingItem(question, currentValues, value, direction, locale?): RankingMove
 mergeGridRowAnswer(question, current, rowValue, columnValue, checked?): Record<string, unknown>
 SUBMIT_ERROR_MESSAGE
 AGREE_LABELS, RENDERABLE_TYPE_NAMES, RENDERABLE_TYPES, resolveLocalizedText, progressText, markAttr, buildQuestionMaps
-errorMessage, questionErrors, questionMessage, baseErrorKeys, gridRowInvalid, primaryControlId, errorTargetId, errorGroups
-answerAt, arrayContains, isRecord, prefilledKeyMatches, questionPrefilled
-isOtherEnabled, selectsOther, gridRowAnswer, authoredOptionIndex, orderedOptions, rankingOrder
+errorMessage, questionErrors, questionMessage, baseErrorKeys, gridRowInvalid, errorGroups
+answerAt, arrayContains, prefilledKeyMatches, questionPrefilled
+gridRowAnswer, authoredOptionIndex, orderedOptions, rankingOrder
 SV_ATTR, SV_CLASS, focusIntent, readHiddenFields, sanitizeHidden
 
 // dom
-mount(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, beforeSubmit?, onExit?, exitTimeoutMs? })
+mount(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, hidden?, onExit?, exitTimeoutMs? })
 //   onExit(el, { from, to, direction }) => Promise<void>; the next screen waits for it, up to exitTimeoutMs
-//   returns { survey, destroy() }
+//   returns { survey, destroy(), setMotion(enabled) }
 //   Renderer = (ctx) => { el, update(ctx), focus() }
 
 // react
@@ -496,7 +502,7 @@ Everything else is built against this. It has the highest cost of being wrong.
   1. `createSubmitHandler`: parse with a body size cap, check the definition hash, call `validateSubmission`, run guards, call the user's `onSubmit` with the clean submission, map results to status codes (200, 400 with issues, 409 hash mismatch, 413, 429).
   2. `honeypot`: an extra field that must be empty.
   3. `minTime`: an HMAC-signed timestamp issued when the page is served; reject if missing, forged, too recent, or older than 24 hours.
-  4. `turnstile`: verify the token with Cloudflare's siteverify endpoint. The DOM adapter never loads the widget itself; `beforeSubmit` is the hook.
+  4. `turnstile`: verify the token with Cloudflare's siteverify endpoint. The DOM adapter never loads the widget itself; the page renders it and copies the token into `meta.client` from `onSubmit`.
   5. `rateLimit`: `{ limit(key): Promise<{ success: boolean }> }`, plus an in-memory limiter for tests.
 - **Depends on:** phase 2.
 - **Parallel:** alongside phases 3, 5, 7. Tasks 2 to 5 are independent after task 1.

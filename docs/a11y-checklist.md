@@ -2,6 +2,8 @@
 
 The owner runs this developer check before signing off on `1.0.0`. Use a desktop screen reader with a keyboard and both real phones with touch gestures. Record the commit, date, device, OS, browser and screen reader versions with the results. Compare meaning and focus order, allowing for differences in spoken wording.
 
+Playwright already checks the mechanical part of each row in Chromium and WebKit for both adapters: names, roles, states, values, focus and the error and exit flows. Those checks live in `e2e/a11y-checklist.e2e.ts`, `e2e/types-8a.e2e.ts`, `e2e/types-8b.e2e.ts`, `e2e/sample.e2e.ts`, `e2e/aria.e2e.ts` and `e2e/exit.e2e.ts`. They do not replace this checklist. Only a person can judge what a screen reader says and how touch gestures behave on a real phone.
+
 Run `bun run build` and `bun e2e/server.ts`. Open the paths below at `http://127.0.0.1:4173`. The server listens on loopback only. For phones, use a private connection to that port, such as USB port forwarding.
 
 Run each fixture twice, replacing `FILE` with `choice-questions.yaml`, `text-and-scale.yaml`, `types-8a.yaml` and `types-8b.yaml` in turn.

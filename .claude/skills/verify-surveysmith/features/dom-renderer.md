@@ -24,7 +24,7 @@ Preconditions:
 - `bun run check` exits `0` (it builds `dist/`, which the server serves).
 - `doctor.sh` shows ports 4173 and 4174 free or held by this checkout.
 
-- **Affected specs.** Run `.claude/skills/verify-surveysmith/record.sh dom-specs -- bunx playwright test <spec files> --project chromium-desktop --project webkit-desktop`. Exit `0` and `N passed`, 15 to 60 seconds. Specs: `sample.e2e.ts` (paths, errors, prefill), `renderers.e2e.ts`, `types-8a.e2e.ts`, `types-8b.e2e.ts`, `fixtures.e2e.ts` (types and fixtures), `aria.e2e.ts`, `accessibility.e2e.ts` (ARIA and axe), `exit.e2e.ts` (exit).
+- **Affected specs.** Run `.claude/skills/verify-surveysmith/record.sh dom-specs -- bunx playwright test <spec files> --project chromium-desktop --project webkit-desktop`. Exit `0` and `N passed`, 15 to 60 seconds. Specs: `sample.e2e.ts` (paths, errors, prefill), `renderers.e2e.ts`, `types-8a.e2e.ts`, `types-8b.e2e.ts`, `fixtures.e2e.ts` (types and fixtures), `aria.e2e.ts`, `accessibility.e2e.ts` (ARIA and axe), `a11y-checklist.e2e.ts` (the mechanical part of the manual checklist, desktop projects only), `exit.e2e.ts` (exit).
 - **Layout.** For layout or styling changes add `--project chromium-320 --project chromium-375 --project chromium-zoom-200 --project webkit-320 --project webkit-375`. Exit `0`.
 - **Proof.** The log names the spec files and projects and ends in `N passed` with no `failed` or `flaky`.
 

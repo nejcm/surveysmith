@@ -10,9 +10,7 @@ import {
   arrayContains,
   gridInputId,
   gridRowAnswer,
-  isRecord,
   markAttr,
-  prefilledKeyMatches,
   resolveLocalizedText,
   surveyPrefix,
 } from '@surveysmith/core/adapter';
@@ -22,20 +20,13 @@ export function GridRenderer({ question: rawQuestion, headingTag, ctx }: Questio
   const { input } = ctx;
   const chrome = questionChrome(input, question);
   const titleId = `${surveyPrefix(input.def)}-${question.id}-title`;
-  const prefilledBase = prefilledKeyMatches(input, question, question.id);
-  const prefilledGrid = prefilledBase && input.prefilled !== undefined ? input.prefilled[question.id] : undefined;
-  const prefilledRows = isRecord(prefilledGrid) ? prefilledGrid : null;
   const rowNodes: ReactNode[] = question.rows.map((row, rowIndex) => {
     const rowLabel = resolveLocalizedText(row.label, input.locale);
     const rowAnswer = gridRowAnswer(input.state.answers, question.id, row.value);
-    const prefilledRow =
-      prefilledRows !== null && Object.hasOwn(prefilledRows, row.value) ? prefilledRows[row.value] : undefined;
     const rowInvalid = gridRowInvalid(question.id, row.value, chrome.errors);
     const columnNodes: ReactNode[] = question.columns.map((column, columnIndex) => {
       const inputId = gridInputId(input.def, question.id, row.value, columnIndex);
       const checked = question.mode === 'single' ? rowAnswer === column.value : arrayContains(rowAnswer, column.value);
-      const prefilledMark =
-        question.mode === 'single' ? prefilledRow === column.value : arrayContains(prefilledRow, column.value);
       return createElement(
         'label',
         {
@@ -51,7 +42,7 @@ export function GridRenderer({ question: rawQuestion, headingTag, ctx }: Questio
           value: column.value,
           required: question.mode === 'single' && chrome.required,
           'aria-invalid': markAttr(rowInvalid),
-          [SV_ATTR.prefilled]: markAttr(prefilledBase && prefilledMark),
+          [SV_ATTR.prefilled]: markAttr(chrome.prefilled && checked),
           'aria-describedby': chrome.describedBy,
           checked,
           onChange: (event: { currentTarget: HTMLInputElement }) => ctx.handlers.controlChange(question, event),

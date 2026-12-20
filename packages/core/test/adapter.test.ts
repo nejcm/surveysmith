@@ -23,13 +23,10 @@ import {
   buildQuestionMaps,
   errorGroups,
   errorMessage,
-  errorTargetId,
   focusIntent,
   gridInputId,
   gridRowAnswer,
   gridRowInvalid,
-  isOtherEnabled,
-  isRecord,
   markAttr,
   mergeGridRowAnswer,
   moveRankingItem,
@@ -38,7 +35,6 @@ import {
   otherInputId,
   otherOptionId,
   prefilledKeyMatches,
-  primaryControlId,
   progressText,
   questionErrors,
   questionMessage,
@@ -48,13 +44,14 @@ import {
   readHiddenFields,
   resolveLocalizedText,
   sanitizeHidden,
-  selectsOther,
   sliderNoneId,
   surveyPrefix,
   textInputId,
   type FocusIntent,
 } from '../src/adapter';
-import { sameGridAnswer, sameJson, sameStringArray } from '../src/adapter/prefill';
+import { errorTargetId, primaryControlId } from '../src/adapter/errors';
+import { selectsOther } from '../src/adapter/options';
+import { isOtherEnabled, isRecord, sameGridAnswer, sameJson, sameStringArray } from '../src/adapter/prefill';
 
 const def: SurveyDefinition = {
   schemaVersion: 1,

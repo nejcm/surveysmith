@@ -69,14 +69,11 @@ test('the real core build shares chunks between index and agent', async () => {
       'createMotionController',
       'errorGroups',
       'errorMessage',
-      'errorTargetId',
       'exitBackAction',
       'focusIntent',
       'gridInputId',
       'gridRowAnswer',
       'gridRowInvalid',
-      'isOtherEnabled',
-      'isRecord',
       'markAttr',
       'mergeGridRowAnswer',
       'moveRankingItem',
@@ -85,7 +82,6 @@ test('the real core build shares chunks between index and agent', async () => {
       'otherInputId',
       'otherOptionId',
       'prefilledKeyMatches',
-      'primaryControlId',
       'progressText',
       'questionErrors',
       'questionMessage',
@@ -95,7 +91,6 @@ test('the real core build shares chunks between index and agent', async () => {
       'readHiddenFields',
       'resolveLocalizedText',
       'sanitizeHidden',
-      'selectsOther',
       'sliderNoneId',
       'surveyPrefix',
       'textInputId',
@@ -110,7 +105,7 @@ test('the real core build shares chunks between index and agent', async () => {
     expect(main.success).toBe(true);
     const mainCode = await main.outputs[0]!.text();
     expect(mainCode).not.toContain('packages/core/src/adapter');
-    const preExistingCoreNames = new Set(['gridRowAnswer', 'isOtherEnabled', 'selectsOther']);
+    const preExistingCoreNames = new Set(['gridRowAnswer']);
     expect(names.filter((name) => !preExistingCoreNames.has(name) && mainCode.includes(name))).toEqual([]);
   } finally {
     await rm(outdir, { recursive: true, force: true });

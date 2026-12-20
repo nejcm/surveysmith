@@ -1,7 +1,7 @@
 import type { Condition, LocalizedText, Question, Section, SurveyDefinition } from '../types.generated.js';
 import type { Answers } from '../types.js';
 import { canonicalJson } from '../hash.js';
-import { OPERATORS } from '../operators.js';
+import { MAX_CONDITION_DEPTH, OPERATORS } from '../operators.js';
 import { indexDefinition, resolveReference, type DefinitionIndex, type Target } from '../references.js';
 import { buildPrefillUrl } from './prefill.js';
 
@@ -95,7 +95,7 @@ function describeCondition(
   depth = 1,
   seen: WeakSet<object> = new WeakSet(),
 ): string {
-  if (depth > 32) return 'condition nested too deeply';
+  if (depth > MAX_CONDITION_DEPTH) return 'condition nested too deeply';
   if (typeof condition !== 'object' || condition === null) return 'invalid condition';
   if (seen.has(condition)) return 'condition nested too deeply';
   seen.add(condition);

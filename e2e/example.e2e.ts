@@ -73,6 +73,10 @@ function d1Query<T>(sql: string): T[] {
   return parsed[0]?.results ?? [];
 }
 
+function minute(): number {
+  return Math.floor(Date.now() / 60_000);
+}
+
 async function readBootstrap(request: APIRequestContext): Promise<{ definitionHash: string; startToken: string }> {
   const html = await (await request.get('/')).text();
   const match = /<script type="application\/json" id="survey-bootstrap">([\s\S]*?)<\/script>/.exec(html);
@@ -516,18 +520,35 @@ test('enforces honeypot, min-time, fail-closed turnstile and rate limit', async 
 
   let limited: APIResponse | undefined;
   const headers = { 'CF-Connecting-IP': '203.0.113.77' };
-  for (let attempt = 0; attempt < 35; attempt += 1) {
+  // wrangler.jsonc allows 30 per wall-clock minute; a request sent and answered in different minutes may count in either.
+  const rateLimit = 30;
+  let currentMinute = minute();
+  let minCount = 0;
+  let maxCount = 0;
+  for (let attempt = 0; attempt <= 2 * rateLimit; attempt += 1) {
+    const sentIn = minute();
+    if (sentIn !== currentMinute) [currentMinute, minCount, maxCount] = [sentIn, 0, 0];
     const response = await request.post('/submit', {
       headers,
       data: { ...valid, meta: { ...valid.meta, startToken: bootstrap.startToken, client: {} } },
     });
+    const receivedIn = minute();
+    const sameMinute = receivedIn === currentMinute;
     if (response.status() === 429) {
+      expect(maxCount, 'only the 31st request in one minute should hit the rate limit').toBeGreaterThanOrEqual(
+        rateLimit,
+      );
       limited = response;
       break;
     }
-    expect(response.status(), 'requests before the 31st should pass the rate limit and fail turnstile').toBe(400);
+    expect(sameMinute ? minCount : 0, 'the 31st request in one minute should hit the rate limit').toBeLessThan(
+      rateLimit,
+    );
+    expect(response.status(), 'requests under the rate limit should pass it and fail turnstile').toBe(400);
     const body = (await response.json()) as { issues: Array<{ code: string }> };
     expect(body.issues).toContainEqual(expect.objectContaining({ code: 'submission/turnstile-failed' }));
+    if (sameMinute) [minCount, maxCount] = [minCount + 1, maxCount + 1];
+    else [currentMinute, minCount, maxCount] = [receivedIn, 0, 1];
   }
   expect(limited).toBeDefined();
   expect(limited!.headers()['retry-after']).toBe('60');

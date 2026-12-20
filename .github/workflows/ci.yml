@@ -48,6 +48,7 @@ jobs:
           node-version-file: .node-version
       - run: bun install --frozen-lockfile
       - run: bun run check
+      - run: bun run knip
       - name: Node 22 smoke test
         run: |
           node packages/server/test/node-smoke.mjs
