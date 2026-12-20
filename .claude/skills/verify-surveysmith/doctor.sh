@@ -10,7 +10,7 @@ if ! have=$(bun --version 2>/dev/null); then
 elif [ "$have" = "$want" ]; then
   echo "ok   bun $have"
 else
-  echo "warn bun $have, repo pins $want"
+  echo "warn bun $have, repo pins $want, sizes only valid on the pinned version"
 fi
 
 echo "info HEAD $(git -C "$root" rev-parse --short HEAD) on $(git -C "$root" branch --show-current)"
