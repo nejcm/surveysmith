@@ -161,6 +161,15 @@ Programmatic callers extend the core in-process: pass `types?: QuestionType[]` t
 - `validate` returns `null` or `[]` for a valid answer, or a non-empty list of failure messages; core emits one `submission/invalid-value` issue per message at `/answers/<id>`. Built-in entries in `builtinTypes` return the corresponding `submission/*` issue code strings from `validate`; custom types return their own failure messages. Default `isEmpty(value)` is true for `undefined`, `null`, `""` and empty arrays; a custom answer is answered iff `!isEmpty(value)` and `validate` returns no messages. `required` uses that answered rule. Conditions on a custom-type target evaluate every non-`answered` operator to `false` at runtime; `validateDefinition` never sees custom types (programmatic-only, rejected by the schema). `parsePrefill(def, fragment, types)` accepts registered custom answers. Without a matching validator, the key is rejected as `submission/unknown-id`.
 - `CsvColumn = { header: string; value(answer: unknown, submission: Submission): string | number | boolean | null | undefined }`. For a custom-type question, `csvColumns(question, def)` columns are emitted in definition question order with the returned `header` verbatim and each cell from `value(answers[question.id], submission)`; without `csvColumns`, emit one column named `<id>` whose cell is the compact JSON serialization of the stored value (empty when unanswered). No v1 entry point calls `csvColumns` (the CLI export rejects non-enum types); it is accepted and stored for a future programmatic exporter.
 
+Built-in types dispatch through an internal descriptor table in `packages/core/src/builtin-types.ts`, one entry per type; it is not exported, and the custom-type contract above is unchanged. `parsePrefill` keeps its own coercion table in `packages/core/src/agent/prefill.ts`, separate from submission normalization.
+
+### Adding a built-in type
+
+1. Add the type to `schema/v1.json`, then run `bun run gen:types`.
+2. The regenerated `Question` union makes `bun run typecheck` fail until the name is in the tuple in `packages/core/src/types.ts`, the type has a `BUILTIN` entry in `builtin-types.ts`, a prefill coercer in `agent/prefill.ts`, an equality-literal case in `operators.ts` and a case in `estimateQuestionSeconds` in `packages/cli/src/validate/lint-file.ts`.
+3. Add a row to `packages/core/test/type-contract.test.ts`; its omission check fails until the row exists.
+4. Not enforced by the compiler: `agent/prompt.ts` constraints and format line, `validate/entities.ts` rules, DOM and React renderers, CLI `export` and `lint` rule cases, and docs.
+
 ## Answer shape per type
 
 The answers map is keyed by question id, plus `<id>.other` for single/multi with `other: true`. Unanswered means the key is absent or holds the type's empty value; `toSubmission` omits unanswered keys and empty grid rows.
