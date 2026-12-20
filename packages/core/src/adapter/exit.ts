@@ -1,4 +1,4 @@
-import type { SurveyStatus } from '@surveysmith/core';
+import type { SurveyStatus } from '../types.js';
 
 export const DEFAULT_EXIT_TIMEOUT_MS = 1500;
 
@@ -19,9 +19,15 @@ export type ExitTimer = {
   clearTimeout(handle: unknown): void;
 };
 
+type GlobalTimers = {
+  setTimeout(callback: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+  queueMicrotask(callback: () => void): void;
+};
+
 const defaultTimer: ExitTimer = {
-  setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
-  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
+  setTimeout: (callback, ms) => (globalThis as unknown as GlobalTimers).setTimeout(callback, ms),
+  clearTimeout: (handle) => (globalThis as unknown as GlobalTimers).clearTimeout(handle),
 };
 
 export function normalizeExitTimeout(exitTimeoutMs: number | undefined): number {
@@ -99,7 +105,7 @@ export function startExitRun(options: ExitRunOptions): ExitRun {
   try {
     result = options.onExit();
   } catch {
-    queueMicrotask(() => settle('rejected'));
+    (globalThis as unknown as GlobalTimers).queueMicrotask(() => settle('rejected'));
     return run;
   }
   Promise.resolve(result).then(

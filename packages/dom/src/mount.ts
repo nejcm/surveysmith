@@ -30,13 +30,14 @@ import {
   type ExitUi,
 } from './exit-ui.js';
 import {
+  SUBMIT_ERROR_MESSAGE,
   beginTransition,
   createMotionController,
   exitBackAction,
   type ExitContext,
   type RevealMode,
   type TransitionHandle,
-} from './exit.js';
+} from '@surveysmith/core/adapter';
 import {
   onInput,
   onChange,
@@ -330,7 +331,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
       const validation = validateSubmission(def, submission, { types: options.types });
       if (!validation.ok) {
         submitting = false;
-        submitError = 'Your answers could not be submitted. Please try again.';
+        submitError = SUBMIT_ERROR_MESSAGE;
         paint();
         focusIntentTarget('error-summary');
         return;
@@ -344,7 +345,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     } catch {
       if (destroyed) return;
       submitting = false;
-      submitError = 'Your answers could not be submitted. Please try again.';
+      submitError = SUBMIT_ERROR_MESSAGE;
       paint();
       focusIntentTarget('error-summary');
     }

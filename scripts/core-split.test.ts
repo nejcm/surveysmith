@@ -52,8 +52,15 @@ test('the real core build shares chunks between index and agent', async () => {
     expect(() => assertSharedCoreSplit(agentCode, indexCode)).not.toThrow();
     const names = Object.keys(adapter).toSorted();
     expect(names).toEqual([
+      'DEFAULT_EXIT_TIMEOUT_MS',
+      'SUBMIT_ERROR_MESSAGE',
       'agreeInputId',
+      'beginTransition',
+      'createMotionController',
+      'exitBackAction',
       'gridInputId',
+      'mergeGridRowAnswer',
+      'moveRankingItem',
       'optionInputId',
       'otherInputId',
       'otherOptionId',

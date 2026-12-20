@@ -1,9 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreIssues": {
-    // Remove in Phase 4c when the identical exit modules share the implementation tested by DOM.
-    "packages/react/src/exit.ts": ["exports", "types"],
-  },
   "workspaces": {
     ".": {
       "entry": ["e2e/react-fixture.ts", "site/custom.tsx", "site/demo.ts"],

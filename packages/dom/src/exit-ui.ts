@@ -1,5 +1,5 @@
 import { SV_ATTR, SV_CLASS } from './contract.js';
-import type { ExitContext, TransitionHandle } from './exit.js';
+import type { ExitContext, TransitionHandle } from '@surveysmith/core/adapter';
 
 type ActiveExit = {
   context: ExitContext;

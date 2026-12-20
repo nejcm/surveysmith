@@ -3,16 +3,8 @@ import type { MouseEvent } from 'react';
 import { SV_ATTR } from './contract.js';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
-import { rankingMoveId } from '@surveysmith/core/adapter';
-import {
-  answerAt,
-  arrayContains,
-  isRecord,
-  orderedOptions,
-  rankingOptionIndex,
-  rankingOrder,
-} from './render/prefill.js';
-import { resolveLocalizedText } from './render/shared.js';
+import { mergeGridRowAnswer, moveRankingItem, rankingMoveId } from '@surveysmith/core/adapter';
+import { answerAt, orderedOptions, rankingOptionIndex, rankingOrder } from './render/prefill.js';
 
 function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {
   if (question.type !== 'number') return;
@@ -142,29 +134,7 @@ export function createControlHandlers({
       const rowHost = element.closest(`[${SV_ATTR.row}]`);
       const rowValue = rowHost?.getAttribute(SV_ATTR.row);
       if (!rowHost || !rowValue) return;
-      const current = survey.getState().answers[questionId];
-      const next: Record<string, unknown> = {};
-      if (isRecord(current)) {
-        for (const key of Object.keys(current)) {
-          if (question.rows.some((row) => row.value === key)) next[key] = current[key];
-        }
-      }
-      if (question.mode === 'single') {
-        next[rowValue] = element.value;
-      } else {
-        const currentRow = next[rowValue];
-        const values = arrayContains(currentRow, element.value)
-          ? Array.isArray(currentRow)
-            ? currentRow.filter((value) => value !== element.value)
-            : []
-          : [...(Array.isArray(currentRow) ? currentRow : []), element.value];
-        if (values.length > 0) next[rowValue] = values;
-        else delete next[rowValue];
-      }
-      for (const key of Object.keys(next)) {
-        const value = next[key];
-        if (Array.isArray(value) && value.length === 0) delete next[key];
-      }
+      const next = mergeGridRowAnswer(question, survey.getState().answers[questionId], rowValue, element.value);
       applyAnswer(() => survey.setAnswer(questionId, next));
     }
   }
@@ -176,28 +146,12 @@ export function createControlHandlers({
   function rankMove(question: Question, value: string, direction: 'up' | 'down'): void {
     if (question.type !== 'ranking') return;
     const ranking = question as QuestionRanking;
-    const answers = survey.getState().answers;
-    const order = rankingOrder(ranking, answers);
-    const values = order.map((option) => option.value);
-    const index = values.indexOf(value);
-    if (index === -1) return;
-    const nextIndex = direction === 'up' ? index - 1 : index + 1;
-    if (nextIndex < 0 || nextIndex >= values.length) return;
-    const swapped = values[index]!;
-    values[index] = values[nextIndex]!;
-    values[nextIndex] = swapped;
-    const option = ranking.options.find((candidate) => candidate.value === value);
-    const label = option ? resolveLocalizedText(option.label, locale) : value;
-    setRankingStatus({ [ranking.id]: `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}` });
-    applyAnswer(() => survey.setAnswer(ranking.id, values), true);
-    requestFocusId(
-      rankingMoveId(
-        definition,
-        ranking.id,
-        option ? ranking.options.indexOf(option) : rankingOptionIndex(ranking, value),
-        direction,
-      ),
-    );
+    const values = rankingOrder(ranking, survey.getState().answers).map((option) => option.value);
+    const moved = moveRankingItem(ranking, values, value, direction, locale);
+    if (moved === null) return;
+    setRankingStatus({ [ranking.id]: moved.status });
+    applyAnswer(() => survey.setAnswer(ranking.id, moved.values), true);
+    requestFocusId(rankingMoveId(definition, ranking.id, rankingOptionIndex(ranking, value), direction));
   }
 
   function summaryClick(targetId: string, event: MouseEvent<HTMLAnchorElement>): void {

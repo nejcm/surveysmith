@@ -1,7 +1,7 @@
 export { mount } from './mount.js';
 export type { ExitHandler, MountOptions, MountedSurvey, Renderer, RendererContext } from './mount.js';
-export { DEFAULT_EXIT_TIMEOUT_MS } from './exit.js';
-export type { ExitContext, ExitDirection, ExitOutcome } from './exit.js';
+export { DEFAULT_EXIT_TIMEOUT_MS } from '@surveysmith/core/adapter';
+export type { ExitContext, ExitDirection, ExitOutcome } from '@surveysmith/core/adapter';
 export { SV_ATTR, SV_CLASS } from './contract.js';
 export {
   RENDERABLE_TYPES,

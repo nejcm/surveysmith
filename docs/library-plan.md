@@ -127,7 +127,7 @@ survey.yaml ──cli validate──▶ survey.json (normalized) + definition ha
 | `core` | Types, condition evaluator, path resolver, answer validation, state machine with `step-changed` and `answer-committed` events, submission validation, hashing | None |
 | `core/validate` (subpath) | Semantic checks on a definition: ids, references, jumps, reachability | None |
 | `core/agent` (subpath) | `buildPrefillUrl`, `parsePrefill`, `buildRespondentPrompt` | None |
-| `core/adapter` (subpath) | Documented, semver-covered public helpers for first- and third-party adapter authors (initial surface: deterministic control id builders `surveyPrefix`, `optionInputId`, `otherOptionId`, `otherInputId`, `sliderNoneId`, `textInputId`, `agreeInputId`, `gridInputId`, `rankingMoveId`) | None |
+| `core/adapter` (subpath) | Documented, semver-covered public helpers for first- and third-party adapter authors: control id builders, exit-transition state machine (`beginTransition`, `createMotionController`, `exitBackAction`, `DEFAULT_EXIT_TIMEOUT_MS`), pure interaction decisions (`moveRankingItem`, `mergeGridRowAnswer`), and `SUBMIT_ERROR_MESSAGE` | None |
 | `dom` | Renderers for all types, navigation, focus and error handling, exit-transition hook, optional `styles.css` | `core` |
 | `react` | `useSurvey` hook, `<Survey>` component, renderers, same `styles.css` | `core`, peer `react` |
 | `server` | Fetch-standard submit handler, guards: honeypot, minimum time, Turnstile, rate limit | `core` |
@@ -321,6 +321,13 @@ textInputId(def, questionId): string
 agreeInputId(def, questionId, value): string
 gridInputId(def, questionId, rowValue, columnIndex): string
 rankingMoveId(def, questionId, index, direction): string
+DEFAULT_EXIT_TIMEOUT_MS
+createMotionController(isReducedMotion): MotionController
+exitBackAction(context, status): ExitBackAction
+beginTransition(options): TransitionHandle | null
+moveRankingItem(question, currentValues, value, direction, locale?): RankingMoveResult | null
+mergeGridRowAnswer(question, current, rowValue, columnValue, checked?): Record<string, unknown>
+SUBMIT_ERROR_MESSAGE
 
 // dom
 mount(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, beforeSubmit?, onExit?, exitTimeoutMs? })

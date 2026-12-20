@@ -11,7 +11,7 @@ function smokeSource(runtime: 'bun' | 'node', version: string): string {
   return `import * as core from '@surveysmith/core';
 import * as validate from '@surveysmith/core/validate';
 import * as agent from '@surveysmith/core/agent';
-import { surveyPrefix } from '@surveysmith/core/adapter';
+import { beginTransition, mergeGridRowAnswer, moveRankingItem, surveyPrefix } from '@surveysmith/core/adapter';
 import * as dom from '@surveysmith/dom';
 import * as server from '@surveysmith/server';
 import * as react from '@surveysmith/react';
@@ -24,6 +24,9 @@ const exportsToCheck = [
   ['core/agent.buildPrefillUrl', agent.buildPrefillUrl],
   ['core/agent.parsePrefill', agent.parsePrefill],
   ['core/adapter.surveyPrefix', surveyPrefix],
+  ['core/adapter.beginTransition', beginTransition],
+  ['core/adapter.moveRankingItem', moveRankingItem],
+  ['core/adapter.mergeGridRowAnswer', mergeGridRowAnswer],
   ['dom.mount', dom.mount],
   ['server.createSubmitHandler', server.createSubmitHandler],
   ['react.useSurvey', react.useSurvey],

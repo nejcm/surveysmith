@@ -1,17 +1,16 @@
 import { describe, expect, test } from 'bun:test';
-import type { SurveyDefinition } from '@surveysmith/core';
-import { createSurvey } from '@surveysmith/core';
+import type { SurveyDefinition } from '../src/index';
+import { createSurvey } from '../src/index';
 import {
   DEFAULT_EXIT_TIMEOUT_MS,
   beginTransition,
   createMotionController,
   exitBackAction,
-  normalizeExitTimeout,
-  startExitRun,
   type ExitContext,
   type ExitTimer,
   type TransitionHandle,
-} from '../src/exit';
+} from '../src/adapter';
+import { normalizeExitTimeout, startExitRun } from '../src/adapter/exit';
 
 type Deferred<T> = {
   promise: Promise<T>;

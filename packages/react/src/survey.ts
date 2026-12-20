@@ -17,12 +17,13 @@ import { SurveyView } from './render/SurveyView.js';
 import { buildQuestionMaps } from './render/shared.js';
 import { readHiddenFields } from './query.js';
 import {
+  SUBMIT_ERROR_MESSAGE,
   beginTransition,
   createMotionController,
   exitBackAction,
   type ExitContext,
   type TransitionHandle,
-} from './exit.js';
+} from '@surveysmith/core/adapter';
 import { focusIntent, type FocusIntent } from './focus.js';
 import { definitionKey, normalizePrefillFragment } from './definition-key.js';
 import {
@@ -364,7 +365,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       if (!validation.ok) {
         cell.submitting.set(false);
         setSubmitting(false);
-        setSubmitError('Your answers could not be submitted. Please try again.');
+        setSubmitError(SUBMIT_ERROR_MESSAGE);
         requestFocus('error-summary');
         return;
       }
@@ -378,7 +379,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       if (cell.destroyed.value) return;
       cell.submitting.set(false);
       setSubmitting(false);
-      setSubmitError('Your answers could not be submitted. Please try again.');
+      setSubmitError(SUBMIT_ERROR_MESSAGE);
       requestFocus('error-summary');
     }
   }

@@ -4,6 +4,7 @@ import {
   hashDefinition,
   type Issue,
   type Question,
+  type QuestionGrid,
   type QuestionMulti,
   type SurveyDefinition,
 } from '@surveysmith/core';
@@ -32,12 +33,15 @@ function withFakeDomGlobals<T>(run: (ctors: { Input: new (value: string) => HTML
     value: string;
     checked = false;
     host: unknown = null;
+    rowHost: unknown = null;
     constructor(value: string) {
       super();
       this.value = value;
     }
     closest(selector: string): unknown {
-      return selector === `[${SV_ATTR.type}]` ? this.host : null;
+      if (selector === `[${SV_ATTR.type}]`) return this.host;
+      if (selector === `[${SV_ATTR.row}]`) return this.rowHost;
+      return null;
     }
   }
   globals.Element = FakeElement;
@@ -218,5 +222,120 @@ describe('multi-select answer order parity', () => {
 
     const { history } = runParityClicks(definition, question, 'fixed', ['last', 'other', 'first', 'other']);
     expect(history).toEqual([['last'], ['other', 'last'], ['first', 'other', 'last'], ['first', 'last']]);
+  });
+
+  test('multi-grid clicks in reverse column order match DOM column order in getState().answers', async () => {
+    const question: QuestionGrid = {
+      id: 'matrix',
+      type: 'grid',
+      title: 'Matrix',
+      mode: 'multi',
+      rows: [
+        { value: 'r1', label: 'Row 1' },
+        { value: 'r2', label: 'Row 2' },
+      ],
+      columns: [
+        { value: 'c1', label: 'Col 1' },
+        { value: 'c2', label: 'Col 2' },
+        { value: 'c3', label: 'Col 3' },
+      ],
+    };
+    const definition: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'multi-grid-parity',
+      title: 'Multi grid parity',
+      sections: [{ id: 's1', questions: [question] }],
+    };
+
+    const { domSurvey, reactSurvey, history } = withFakeDomGlobals(({ Input }) => {
+      const domInstance = createSurvey(definition);
+      const reactInstance = createSurvey(definition);
+      const questionById = new Map<string, Question>([[question.id, question]]);
+      const questionHost = {
+        getAttribute(name: string): string | null {
+          if (name === SV_ATTR.id) return question.id;
+          if (name === SV_ATTR.type) return question.type;
+          return null;
+        },
+      };
+      const rowHosts = new Map(
+        question.rows.map((row) => [
+          row.value,
+          { getAttribute: (name: string) => (name === SV_ATTR.row ? row.value : null) },
+        ]),
+      );
+      const domInputs = new Map<string, HTMLInputElement>();
+      for (const row of question.rows) {
+        for (const col of question.columns) {
+          const input = new Input(col.value);
+          (input as unknown as { host: unknown; rowHost: unknown }).host = questionHost;
+          (input as unknown as { host: unknown; rowHost: unknown }).rowHost = rowHosts.get(row.value);
+          domInputs.set(`${row.value}:${col.value}`, input);
+        }
+      }
+      const allDomInputs = [...domInputs.values()];
+      const root = {
+        contains: (node: unknown) => allDomInputs.includes(node as HTMLInputElement),
+      } as unknown as HTMLElement;
+
+      const handleDomChange = onChange(
+        root,
+        questionById,
+        domInstance,
+        (id, value) => domInstance.setAnswer(id, value),
+        () => {},
+        () => {},
+      );
+      const reactHandlers = createControlHandlers({
+        survey: reactInstance,
+        definition,
+        locale: undefined,
+        cell: {
+          root: { value: null },
+          localErrors: { value: null as Record<string, Issue[]> | null },
+        },
+        applyAnswer: (action) => action(),
+        clearDisplayedErrors: () => {},
+        setRankingStatus: () => {},
+        requestFocusId: () => {},
+      });
+
+      const clicks: Array<[string, string]> = [
+        ['r1', 'c3'],
+        ['r1', 'c1'],
+        ['r2', 'c2'],
+        ['r1', 'c1'],
+        ['r1', 'c2'],
+        ['r2', 'c2'],
+      ];
+      const states: unknown[] = [];
+      for (const [rowValue, colValue] of clicks) {
+        const domTarget = domInputs.get(`${rowValue}:${colValue}`)!;
+        domTarget.checked = !domTarget.checked;
+        handleDomChange({ target: domTarget } as unknown as Event);
+
+        const reactTarget = new Input(colValue);
+        (reactTarget as unknown as { rowHost: unknown }).rowHost = rowHosts.get(rowValue);
+        reactHandlers.controlChange(question, { currentTarget: reactTarget });
+
+        const domAnswers = domInstance.getState().answers;
+        const reactAnswers = reactInstance.getState().answers;
+        expect(reactAnswers).toEqual(domAnswers);
+        states.push(reactAnswers[question.id]);
+      }
+      return { domSurvey: domInstance, reactSurvey: reactInstance, history: states };
+    });
+
+    expect(history).toEqual([
+      { r1: ['c3'] },
+      { r1: ['c1', 'c3'] },
+      { r1: ['c1', 'c3'], r2: ['c2'] },
+      { r1: ['c3'], r2: ['c2'] },
+      { r1: ['c2', 'c3'], r2: ['c2'] },
+      { r1: ['c2', 'c3'] },
+    ]);
+
+    const hash = await hashDefinition(definition);
+    expect(reactSurvey.toSubmission(hash)).toEqual(domSurvey.toSubmission(hash));
   });
 });

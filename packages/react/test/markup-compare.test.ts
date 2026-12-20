@@ -463,7 +463,7 @@ describe('react and dom markup parity', () => {
     expect(SV_CLASS).toEqual(DOM_CLASS);
   });
 
-  for (const file of ['contract.ts', 'focus.ts', 'query.ts', 'exit.ts', 'styles.css']) {
+  for (const file of ['contract.ts', 'focus.ts', 'query.ts', 'styles.css']) {
     test(`${file} matches the dom adapter byte for byte`, () => {
       expect(readFileSync(join(import.meta.dir, '../src', file))).toEqual(
         readFileSync(join(import.meta.dir, '../../dom/src', file)),

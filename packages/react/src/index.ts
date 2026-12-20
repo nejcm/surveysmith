@@ -17,5 +17,5 @@ export type { RenderInput } from './render/shared.js';
 export { focusIntent } from './focus.js';
 export type { FocusIntent } from './focus.js';
 export { readHiddenFields, sanitizeHidden } from './query.js';
-export { DEFAULT_EXIT_TIMEOUT_MS } from './exit.js';
-export type { ExitContext, ExitDirection, ExitOutcome } from './exit.js';
+export { DEFAULT_EXIT_TIMEOUT_MS } from '@surveysmith/core/adapter';
+export type { ExitContext, ExitDirection, ExitOutcome } from '@surveysmith/core/adapter';

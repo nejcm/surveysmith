@@ -1,7 +1,8 @@
 import type { Issue, Question, State, Survey } from '@surveysmith/core';
+import { mergeGridRowAnswer, moveRankingItem } from '@surveysmith/core/adapter';
 import { SV_ATTR, SV_CLASS } from './contract.js';
 import { focusCustomControl, type Controls } from './custom-control.js';
-import { answerAt, resolveLocalizedText } from './render.js';
+import { answerAt } from './render.js';
 
 type ApplyAnswer = (id: string, value: unknown, keepRankingStatus?: boolean) => void;
 
@@ -165,28 +166,13 @@ export function onChange(
       const rowHost = element.closest(`[${SV_ATTR.row}]`);
       const rowValue = rowHost?.getAttribute(SV_ATTR.row);
       if (!rowHost || !rowValue) return;
-      const current = survey.getState().answers[questionId];
-      const next: Record<string, unknown> = {};
-      if (typeof current === 'object' && current !== null && !Array.isArray(current)) {
-        for (const key of Object.keys(current)) {
-          if (question.rows.some((row) => row.value === key)) {
-            next[key] = (current as Record<string, unknown>)[key];
-          }
-        }
-      }
-      if (question.mode === 'single') {
-        next[rowValue] = element.value;
-      } else {
-        const values = [...rowHost.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked')].map(
-          (input) => input.value,
-        );
-        if (values.length > 0) next[rowValue] = values;
-        else delete next[rowValue];
-      }
-      for (const key of Object.keys(next)) {
-        const value = next[key];
-        if (Array.isArray(value) && value.length === 0) delete next[key];
-      }
+      const next = mergeGridRowAnswer(
+        question,
+        survey.getState().answers[questionId],
+        rowValue,
+        element.value,
+        element.checked,
+      );
       applyAnswer(questionId, next);
     }
   };
@@ -256,20 +242,13 @@ export function createRankingMove(
       const childValue = child.getAttribute(SV_ATTR.value);
       if (childValue !== null) values.push(childValue);
     }
-    const index = values.indexOf(value);
-    if (index === -1) return;
-    const nextIndex = direction === 'up' ? index - 1 : index + 1;
-    if (nextIndex < 0 || nextIndex >= values.length) return;
-    const swapped = values[index]!;
-    values[index] = values[nextIndex]!;
-    values[nextIndex] = swapped;
-    const option = question.options.find((candidate) => candidate.value === value);
-    const label = option ? resolveLocalizedText(option.label, options.locale) : value;
+    const moved = moveRankingItem(question, values, value, direction, options.locale);
+    if (moved === null) return;
     clearRankingStatus();
-    rankingStatus[questionId] = `Item "${label}" moved to position ${nextIndex + 1} of ${values.length}`;
-    applyAnswer(questionId, values, true);
-    const moved = findRankingButton(host, value, direction);
-    if (moved) moved.focus();
+    rankingStatus[questionId] = moved.status;
+    applyAnswer(questionId, moved.values, true);
+    const movedButton = findRankingButton(host, value, direction);
+    if (movedButton) movedButton.focus();
   };
 }
 
