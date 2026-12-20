@@ -6,7 +6,7 @@
 
 Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless state machine drives DOM and React forms, follows conditional branches and rechecks every submission on the server. You choose where responses are stored; no hosted service or builder UI.
 
-[Documentation](https://nejcm.github.io/surveysmith/) (pending Pages enablement) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
+[Documentation](https://nejcm.github.io/surveysmith/) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
 
 ## Features
 

@@ -39,9 +39,9 @@ The publish loop skips a package version that is already on npm, so a partially 
 
 ## Setup and human gates (OPEN)
 
-None of these have been performed by the repository; they require the owner's accounts and 2FA:
+`nejcm/surveysmith` exists (currently private), Actions and Pages are enabled, and the docs site is live. The remaining publish gates require the owner's accounts and 2FA:
 
-- **GitHub repository:** create `nejcm/surveysmith`, push the repository, and enable Actions. `publish.yml` is only usable after this exists.
+- **GitHub repository:** already created, pushed and using Actions; make it public before npm provenance publishing (`publish.yml` requires a public repository).
 - **npm organization and 2FA:** create the `surveysmith` npm organization with 2FA enabled.
 - **Bootstrap first publish (required before trusted publishing):** npm package settings and trusted-publisher configuration only exist after a package has been published at least once. Before the workflow can publish any of the five packages, the owner must publish **all five** packages once from a local checkout with their own npm 2FA, after `bun install --frozen-lockfile && bun run build` (packages have no `prepublishOnly` hook, so a missing `dist/` would publish an empty package), using `npm publish --access public` from each `packages/<pkg>` directory (do not pass `--provenance` locally: provenance requires a supported CI OIDC environment and `--provenance` fails outside CI). Either:
   1. For `0.0.x` placeholders, adjust every internal `^0.1.0` peer, dev and runtime range as well as package versions. Otherwise consumers require an unpublished core. Restore the ranges for `0.1.0`. Publish all five placeholders first, then configure trusted publishing for each package, then publish `0.1.0` through the `publish.yml` workflow; or
@@ -50,10 +50,10 @@ None of these have been performed by the repository; they require the owner's ac
 - **Publish `0.1.0`:** if it was not published locally during bootstrap, manually dispatch the `publish` workflow from `main`. Publishing is an irreversible, outward-facing action; it must be triggered manually. `npm publish --provenance` also requires the GitHub repository to be public.
 - **Survey repo pin:** after the publish succeeds, pin the exact `0.1.0` version of the packages in the separate research survey repo (plan §9 Q7). Do not use a range there.
 
-Other open gates from earlier phases remain separate: the deployed sample survey, real Turnstile/Worker secrets, the 5-person trial run, the owner's [manual screen-reader pass](a11y-checklist.md), and private vulnerability reporting.
+Owner decisions (2026-12-20): the first npm publish is deferred; public deployment of the sample survey, real Turnstile/Worker secrets and the 5-person trial are deferred (the sample survey is included in the repository docs and the docs site demo is live); the [manual screen-reader/device pass](a11y-checklist.md) is waived in favor of the automated accessibility checks recorded there. Still open: making the repository public before provenance publishing and private vulnerability reporting.
 
 ## Documentation site
 
 Run `bun run site` to rebuild the packages and assemble `build/site/`. Serve that directory on localhost. The site uses relative paths and contains the v1 schema and local demos. No submit service is needed.
 
-After pushing to GitHub, choose **Settings → Pages → Build and deployment → GitHub Actions**. A push to main or a manual run of `pages.yml` on main builds and deploys just that directory. Verify `curl -sI https://nejcm.github.io/surveysmith/schema/v1.json` returns HTTP 200 and `application/json`. The first deployment and live check remain open.
+Pages uses **Settings → Pages → Build and deployment → GitHub Actions**. A push to main or a manual run of `pages.yml` on main builds and deploys just that directory. Verified on 2026-12-20 at commit 1589970: `curl -sI https://nejcm.github.io/surveysmith/schema/v1.json` returns HTTP 200 with `application/json`, and the site root returns HTTP 200.
