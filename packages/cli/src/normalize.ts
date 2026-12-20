@@ -19,6 +19,7 @@ function sortValue(value: unknown, stripRootSchema = false): unknown {
   return value;
 }
 
+// Pretty-printed JSON with trailing newline for CLI output; differs from core's compact canonicalJson hash input.
 export function stableJson(value: unknown): string {
   return `${JSON.stringify(sortValue(value, true), null, 2)}\n`;
 }

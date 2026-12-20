@@ -1,6 +1,14 @@
-import { MAX_CONDITION_DEPTH, type Issue } from '../types.js';
+import { MAX_CONDITION_DEPTH } from '@surveysmith/core/validate';
+import type { Issue } from '../types.js';
 import { addAjvIssues } from './ajv-errors.js';
-import { conditionValidator, nextValidator, questionValidator, validators } from './schema.js';
+import {
+  conditionValidator,
+  nextValidator,
+  questionLocalizedLayout,
+  questionValidator,
+  validators,
+  type LocalizedFieldLayout,
+} from './schema.js';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -11,6 +19,32 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function validateLocalized(value: unknown, path: string, issues: Issue[]): void {
   const set = validators();
   addAjvIssues(isPlainObject(value) ? set.localizedObject : set.localizedString, value, path, issues);
+}
+
+function validateLocalizedLayout(
+  value: unknown,
+  layout: LocalizedFieldLayout | null,
+  path: string,
+  issues: Issue[],
+): void {
+  if (!layout) return;
+  if (layout.kind === 'localized') {
+    validateLocalized(value, path, issues);
+    return;
+  }
+  if (layout.kind === 'array') {
+    if (!Array.isArray(value)) return;
+    value.forEach((item, index) => {
+      validateLocalizedLayout(item, layout.item, `${path}/${index}`, issues);
+    });
+    return;
+  }
+  if (!isPlainObject(value)) return;
+  for (const [key, child] of layout.properties) {
+    if (Object.hasOwn(value, key)) {
+      validateLocalizedLayout(value[key], child, `${path}/${key}`, issues);
+    }
+  }
 }
 
 function validateCondition(value: unknown, path: string, depth: number, issues: Issue[]): void {
@@ -54,32 +88,7 @@ function validateQuestion(value: unknown, path: string, issues: Issue[]): void {
   if (!validate) return;
   addAjvIssues(validate, value, path, issues);
 
-  if (Object.hasOwn(value, 'title')) validateLocalized(value.title, `${path}/title`, issues);
-  if (Object.hasOwn(value, 'description')) validateLocalized(value.description, `${path}/description`, issues);
-  if (['single', 'multi', 'dropdown', 'ranking'].includes(value.type) && Array.isArray(value.options)) {
-    value.options.forEach((option, index) => {
-      if (isPlainObject(option) && Object.hasOwn(option, 'label')) {
-        validateLocalized(option.label, `${path}/options/${index}/label`, issues);
-      }
-    });
-  }
-  if (value.type === 'grid' && Array.isArray(value.rows)) {
-    value.rows.forEach((row, index) => {
-      if (isPlainObject(row) && Object.hasOwn(row, 'label')) {
-        validateLocalized(row.label, `${path}/rows/${index}/label`, issues);
-      }
-    });
-  }
-  if (value.type === 'grid' && Array.isArray(value.columns)) {
-    value.columns.forEach((column, index) => {
-      if (isPlainObject(column) && Object.hasOwn(column, 'label')) {
-        validateLocalized(column.label, `${path}/columns/${index}/label`, issues);
-      }
-    });
-  }
-  if (value.type === 'agree' && isPlainObject(value.naOption) && Object.hasOwn(value.naOption, 'label')) {
-    validateLocalized(value.naOption.label, `${path}/naOption/label`, issues);
-  }
+  validateLocalizedLayout(value, questionLocalizedLayout(value.type), path, issues);
   if (Object.hasOwn(value, 'visibleIf')) {
     validateCondition(value.visibleIf, `${path}/visibleIf`, 1, issues);
   }
@@ -91,28 +100,13 @@ export function validateStructure(value: unknown): Issue[] {
   addAjvIssues(set.root, value, '', issues);
   if (!isPlainObject(value)) return issues;
 
-  if (Object.hasOwn(value, 'title')) validateLocalized(value.title, '/title', issues);
-  if (Object.hasOwn(value, 'description')) validateLocalized(value.description, '/description', issues);
-
-  if (isPlainObject(value.endings)) {
-    for (const key of ['complete', 'screen-out']) {
-      const screen = value.endings[key];
-      if (!isPlainObject(screen)) continue;
-      if (Object.hasOwn(screen, 'title')) validateLocalized(screen.title, `/endings/${key}/title`, issues);
-      if (Object.hasOwn(screen, 'description')) {
-        validateLocalized(screen.description, `/endings/${key}/description`, issues);
-      }
-    }
-  }
+  validateLocalizedLayout(value, set.rootLocalized, '', issues);
 
   if (Array.isArray(value.sections)) {
     value.sections.forEach((section, sectionIndex) => {
       const sectionPath = `/sections/${sectionIndex}`;
       if (!isPlainObject(section)) return;
-      if (Object.hasOwn(section, 'title')) validateLocalized(section.title, `${sectionPath}/title`, issues);
-      if (Object.hasOwn(section, 'description')) {
-        validateLocalized(section.description, `${sectionPath}/description`, issues);
-      }
+      validateLocalizedLayout(section, set.sectionLocalized, sectionPath, issues);
       if (Object.hasOwn(section, 'visibleIf')) {
         validateCondition(section.visibleIf, `${sectionPath}/visibleIf`, 1, issues);
       }

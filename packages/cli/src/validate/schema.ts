@@ -12,12 +12,23 @@ type RootSchema = {
 
 type BranchMap = Map<string, string>;
 
+export type LocalizedFieldLayout =
+  | { kind: 'localized' }
+  | { kind: 'array'; item: LocalizedFieldLayout }
+  | { kind: 'object'; properties: readonly (readonly [string, LocalizedFieldLayout])[] };
+
+const LOCALIZED_REF = '#/definitions/localizedText';
+const SKIP_LOCALIZED_REFS: ReadonlySet<string> = new Set(['#/definitions/question', '#/definitions/section']);
+
 type ValidatorSet = {
   ajv: Ajv;
   baseSchema: RootSchema;
   root: ValidateFunction;
   questionTypeEnum: unknown[];
   questionBranches: BranchMap;
+  rootLocalized: LocalizedFieldLayout | null;
+  sectionLocalized: LocalizedFieldLayout | null;
+  questionLocalized: Map<string, LocalizedFieldLayout | null>;
   questionValidators: Map<string, ValidateFunction>;
   conditionValidators: Map<string, ValidateFunction>;
   nextValidators: Map<string, ValidateFunction>;
@@ -68,6 +79,40 @@ function deriveQuestionLayout(questionDefinition: SchemaObject): {
     }
   }
   return { questionTypeEnum, questionBranches };
+}
+
+function deriveLocalizedLayout(
+  node: unknown,
+  definitions: SchemaDefinitions,
+  visiting = new Set<string>(),
+): LocalizedFieldLayout | null {
+  if (!node || typeof node !== 'object') return null;
+  const schema = node as SchemaObject;
+  const ref = schema.$ref;
+  if (typeof ref === 'string') {
+    if (ref === LOCALIZED_REF) return { kind: 'localized' };
+    if (SKIP_LOCALIZED_REFS.has(ref) || !ref.startsWith('#/definitions/')) return null;
+    const refName = ref.slice('#/definitions/'.length);
+    if (visiting.has(refName)) return null;
+    visiting.add(refName);
+    const resolved = deriveLocalizedLayout(definitions[refName], definitions, visiting);
+    visiting.delete(refName);
+    return resolved;
+  }
+  if (schema.type === 'array' && schema.items !== undefined) {
+    const item = deriveLocalizedLayout(schema.items, definitions, visiting);
+    return item ? { kind: 'array', item } : null;
+  }
+  const properties = schema.properties;
+  if (properties && typeof properties === 'object') {
+    const entries: [string, LocalizedFieldLayout][] = [];
+    for (const [key, value] of Object.entries(properties as SchemaObject)) {
+      const child = deriveLocalizedLayout(value, definitions, visiting);
+      if (child) entries.push([key, child]);
+    }
+    return entries.length > 0 ? { kind: 'object', properties: entries } : null;
+  }
+  return null;
 }
 
 function compileBranch(
@@ -129,12 +174,22 @@ function createValidators(): ValidatorSet {
   const localizedString = ajv.compile(cloneSchema(localizedStringSchema));
   const localizedObject = ajv.compile(cloneSchema(localizedObjectSchema));
 
+  const rootLocalized = deriveLocalizedLayout(baseSchema, baseSchema.definitions);
+  const sectionLocalized = deriveLocalizedLayout(baseSchema.definitions.section, baseSchema.definitions);
+  const questionLocalized = new Map<string, LocalizedFieldLayout | null>();
+  for (const [typeName, refName] of questionBranches) {
+    questionLocalized.set(typeName, deriveLocalizedLayout(baseSchema.definitions[refName], baseSchema.definitions));
+  }
+
   return {
     ajv,
     baseSchema,
     root: compiledRoot,
     questionTypeEnum,
     questionBranches,
+    rootLocalized,
+    sectionLocalized,
+    questionLocalized,
     questionValidators: new Map(),
     conditionValidators: new Map(),
     nextValidators: new Map(),
@@ -146,6 +201,10 @@ function createValidators(): ValidatorSet {
 export function validators(): ValidatorSet {
   if (!cachedValidators) cachedValidators = createValidators();
   return cachedValidators;
+}
+
+export function questionLocalizedLayout(typeName: string): LocalizedFieldLayout | null {
+  return validators().questionLocalized.get(typeName) ?? null;
 }
 
 export function questionValidator(typeName: string): ValidateFunction | null {

@@ -6,6 +6,7 @@ import { validateEntities } from './validate/entities.js';
 import { validateConditionRoot } from './validate/conditions.js';
 import { validateReachability, validateSectionNext } from './validate/reachability.js';
 
+export { MAX_CONDITION_DEPTH } from './operators.js';
 export { VALIDATION_CODES, VALIDATION_WARNING_CODES } from './validate/codes.js';
 
 export function validateDefinition(def: SurveyDefinition): Issue[] {

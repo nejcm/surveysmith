@@ -9,6 +9,7 @@ import {
   LIST_OPERATORS,
   literalIssueCode,
   literalValueSet,
+  MAX_CONDITION_DEPTH,
 } from '../operators.js';
 import { CODE, type AddIssue } from './codes.js';
 
@@ -181,8 +182,8 @@ export function validateConditionRoot(
     add(
       CODE.logicTooDeep,
       rootPath,
-      'Condition nesting exceeds the maximum depth of 32.',
-      'Flatten the condition; maximum nesting is 32',
+      `Condition nesting exceeds the maximum depth of ${MAX_CONDITION_DEPTH}.`,
+      `Flatten the condition; maximum nesting is ${MAX_CONDITION_DEPTH}`,
     );
     return;
   }

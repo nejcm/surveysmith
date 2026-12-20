@@ -22,5 +22,3 @@ export type RunResult = {
 export type RunOptions = {
   cwd?: string;
 };
-
-export const MAX_CONDITION_DEPTH = 32;

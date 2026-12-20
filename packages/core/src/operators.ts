@@ -27,7 +27,9 @@ export const OPERATORS: readonly Operator[] = [
 export const ORDERING_OPERATORS: ReadonlySet<Operator> = new Set<Operator>(['gt', 'gte', 'lt', 'lte']);
 export const LIST_OPERATORS: ReadonlySet<Operator> = new Set<Operator>(['in', 'notIn']);
 
-export function conditionDepthExceeds(condition: Condition, maxDepth = 32): boolean {
+export const MAX_CONDITION_DEPTH = 32;
+
+export function conditionDepthExceeds(condition: Condition, maxDepth = MAX_CONDITION_DEPTH): boolean {
   if (typeof condition !== 'object' || condition === null) return false;
   const memo = new WeakMap<object, Map<number, boolean>>();
   const visiting = new Set<object>();

@@ -1,5 +1,6 @@
 import type { SurveyDefinition } from '@surveysmith/core';
 
+// Kept local to avoid expanding the @surveysmith/core or @surveysmith/core/adapter public API and bundle budgets with canonicalJson.
 function serialize(value: unknown, ancestors: Set<object>): string {
   if (value === undefined || value === null) return 'null';
   const kind = typeof value;

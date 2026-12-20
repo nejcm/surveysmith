@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SurveyDefinition } from '../src/types.generated';
 import type { Issue } from '../src/types';
-import { validateDefinition } from '../src/validate';
+import { MAX_CONDITION_DEPTH, validateDefinition } from '../src/validate';
 
 const rootDir = join(import.meta.dir, '../../..');
 const fixtureExtensions = ['.yaml', '.yml', '.json'];
@@ -35,6 +35,29 @@ function validationCatalogueCodes(): string[] {
 
 function summarize(issues: Issue[]): { code: string; path: string; severity: string }[] {
   return issues.map((issue) => ({ code: issue.code, path: issue.path, severity: issue.severity }));
+}
+
+function nestCondition(depth: number): Record<string, unknown> {
+  let node: Record<string, unknown> = { q: 'q1', answered: true };
+  for (let i = 1; i < depth; i += 1) node = { not: node };
+  return node;
+}
+
+function makeDepthDef(depth: number): SurveyDefinition {
+  return {
+    schemaVersion: 1,
+    id: 'depth_test',
+    title: 'Depth test',
+    sections: [
+      {
+        id: 's1',
+        questions: [
+          { id: 'q1', type: 'boolean', title: 'Q1', required: true },
+          { id: 'q2', type: 'text', title: 'Q2', visibleIf: nestCondition(depth) },
+        ],
+      },
+    ],
+  } as unknown as SurveyDefinition;
 }
 
 describe('validateDefinition', () => {
@@ -74,5 +97,15 @@ describe('validateDefinition', () => {
       producedCodes.add(expectation.code);
     }
     expect([...producedCodes].toSorted()).toEqual(validationCatalogueCodes());
+  });
+
+  test('exports MAX_CONDITION_DEPTH = 32 and enforces it at depth 32 vs 33', () => {
+    expect(MAX_CONDITION_DEPTH).toBe(32);
+    expect(validateDefinition(makeDepthDef(MAX_CONDITION_DEPTH))).toEqual([]);
+    const tooDeep = validateDefinition(makeDepthDef(MAX_CONDITION_DEPTH + 1));
+    expect(tooDeep).toHaveLength(1);
+    expect(tooDeep[0]?.code).toBe('logic/too-deep');
+    expect(tooDeep[0]?.message).toContain(String(MAX_CONDITION_DEPTH));
+    expect(tooDeep[0]?.hint).toContain(String(MAX_CONDITION_DEPTH));
   });
 });
