@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 
       const attwArgs = [attw, item.tarballPath, '--profile', 'esm-only', '--no-emoji', '--no-color'];
       if (item.package === 'dom' || item.package === 'react') {
-        attwArgs.push('--exclude-entrypoints', './styles.css');
+        attwArgs.push('--exclude-entrypoints', './styles.css', './themes/aurora.css');
       }
       const attwResult = await runCommand(attwArgs, { cwd: root });
       console.log(

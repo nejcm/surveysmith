@@ -11,6 +11,8 @@ A small, copyable reference deployment for `examples/sample-survey`:
 
 The weekend farmers market survey asks how often visitors came before today. “Never” skips Shopping at the market via `visibleIf`, “Rarely” jumps to Before you go via `next`, and “Weekly” or “Monthly” takes the full path. With `?src=referral`, any answer ends the survey after Getting here with `meta.outcome: "screen-out"`.
 
+The page and survey follow your system theme until you use the button above the form. The browser saves your choice in `localStorage` under `surveysmith-theme`. If storage is blocked, the choice lasts only for the current page.
+
 ## Local run
 
 Requires Bun 1.5.0 and Node 22.19+ (for Wrangler). From the repo root:

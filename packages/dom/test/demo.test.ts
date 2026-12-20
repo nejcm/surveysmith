@@ -23,6 +23,8 @@ test.each(['examples/sample-survey/survey.json', 'packages/dom/demo/survey.json'
 test('demo page loads the built DOM bundle, stylesheet and core import map', () => {
   const html = readFileSync(join(demoDir, 'index.html'), 'utf8');
   expect(html).toContain('<link rel="stylesheet" href="../dist/styles.css" />');
+  expect(html).toContain("new URLSearchParams(location.search).get('theme') === 'aurora'");
+  expect(html.indexOf('../dist/themes/aurora.css')).toBeGreaterThan(html.indexOf('../dist/styles.css'));
   expect(html).toContain('"@surveysmith/core": "../../core/dist/index.js"');
   expect(html).toContain('"@surveysmith/core/adapter": "../../core/dist/adapter.js"');
   expect(html).toContain('"@surveysmith/core/agent": "../../core/dist/agent.js"');

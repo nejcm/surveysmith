@@ -108,16 +108,79 @@ function renderPage(definitionHashValue: string, startToken: string, env: Env): 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(pageTitle())}</title>
+<script>
+  try {
+    const theme = localStorage.getItem('surveysmith-theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
 <style>
-  body { margin: 0; background: #f8fafc; }
+  :root { color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: light-dark(#f4f4f5, #09090b);
+    color: light-dark(#18181b, #fafafa);
+    font-family: system-ui, sans-serif;
+  }
   main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  #theme-toggle:not([hidden]) {
+    display: block;
+    margin: 0 0 1rem auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 1rem;
+    border: 1px solid #85858f;
+    border-radius: 0.375rem;
+    background: light-dark(#ffffff, #18181b);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  #theme-toggle:hover { border-color: currentColor; }
+  #theme-toggle:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
   .turnstile-wrap { margin-top: 1rem; }
+
+  /* color-scheme changes native controls, but the base palette follows prefers-color-scheme. */
+  [data-theme] .sv-root { color-scheme: inherit; }
+  [data-theme="light"] .sv-root {
+    --sv-color-bg: #ffffff;
+    --sv-color-text: #18181b;
+    --sv-color-muted: #52525b;
+    --sv-color-line: #e4e4e7;
+    --sv-color-surface: #fafafa;
+    --sv-color-accent: #18181b;
+    --sv-color-accent-hover: #3f3f46;
+    --sv-color-accent-text: #ffffff;
+    --sv-color-focus: #354fc4;
+    --sv-color-error: #b42336;
+    --sv-color-error-bg: #fff1f2;
+    --sv-color-prefill: #3147a4;
+    --sv-color-prefill-bg: #eef2ff;
+  }
+  [data-theme="dark"] .sv-root {
+    --sv-color-bg: #18181b;
+    --sv-color-text: #fafafa;
+    --sv-color-muted: #c4c4cc;
+    --sv-color-line: #3f3f46;
+    --sv-color-surface: #242427;
+    --sv-color-accent: #fafafa;
+    --sv-color-accent-hover: #d4d4d8;
+    --sv-color-accent-text: #18181b;
+    --sv-color-focus: #a5b4fc;
+    --sv-color-error: #fda4af;
+    --sv-color-error-bg: #381e26;
+    --sv-color-prefill: #c7d2fe;
+    --sv-color-prefill-bg: #262d49;
+  }
 </style>
 </head>
 <body>
 <main>
+<button type="button" id="theme-toggle" hidden></button>
 <div id="survey"></div>
 <div hidden aria-hidden="true">
   <label for="honeypot">Leave this field empty</label>

@@ -1,0 +1,308 @@
+@layer sv.theme {
+  .sv-root {
+    --sv-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --sv-font-size: 1rem;
+    --sv-line-height: 1.5;
+    --sv-color-bg: #fcfbff;
+    --sv-color-text: #282039;
+    --sv-color-muted: #615870;
+    --sv-color-border: #827792;
+    --sv-color-line: #e3deef;
+    --sv-color-surface: #ffffff;
+    --sv-color-accent: #352946;
+    --sv-color-accent-hover: #503b70;
+    --sv-color-accent-text: #ffffff;
+    --sv-color-focus: #6042ae;
+    --sv-color-error: #a52d44;
+    --sv-color-error-bg: #ffefed;
+    --sv-color-prefill: #55408f;
+    --sv-color-prefill-bg: #efeaff;
+    --sv-space-1: 0.25rem;
+    --sv-space-2: 0.5rem;
+    --sv-space-3: 0.75rem;
+    --sv-space-4: 1rem;
+    --sv-space-5: 1.5rem;
+    --sv-radius: 1rem;
+    --sv-border-width: 1px;
+    --sv-control-size: 1.5rem;
+    --sv-touch-target: 2.75rem;
+
+    background-image:
+      linear-gradient(transparent, var(--sv-color-bg)),
+      linear-gradient(115deg, light-dark(#ece7ff, #302748), light-dark(#ffeadb, #402c35));
+    background-size: 100% 21rem;
+    background-repeat: no-repeat;
+    box-shadow:
+      inset 0 0 0 1px light-dark(#ffffff, #ffffff24),
+      inset 0 0 0 5px light-dark(#ffffffb3, #211b30cc),
+      inset 0 0 0 6px light-dark(#7965a329, #c5b1ff33),
+      0 2px 4px light-dark(#39255c0f, #110c211f),
+      0 8px 16px -8px light-dark(#50357c29, #0f092f38),
+      0 24px 56px -20px light-dark(#63459740, #15102952);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .sv-root {
+      --sv-color-bg: #1d1929;
+      --sv-color-text: #f8f5ff;
+      --sv-color-muted: #cdc4dd;
+      --sv-color-line: #49405e;
+      --sv-color-surface: #2b253b;
+      --sv-color-accent: #dacaff;
+      --sv-color-accent-hover: #ebdfff;
+      --sv-color-accent-text: #281d3d;
+      --sv-color-focus: #c4acff;
+      --sv-color-error: #ffb4bf;
+      --sv-color-error-bg: #432534;
+      --sv-color-prefill: #ded1ff;
+      --sv-color-prefill-bg: #392f54;
+    }
+  }
+
+  .sv-progress,
+  .sv-status {
+    inline-size: fit-content;
+    padding: var(--sv-space-1) var(--sv-space-3);
+    background: var(--sv-color-surface);
+    color: var(--sv-color-text);
+  }
+
+  .sv-progress::before {
+    content: '';
+    display: inline-block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    margin-inline-end: var(--sv-space-2);
+    border-radius: 50%;
+    background: light-dark(#c95a20, #ffaf76);
+  }
+
+  .sv-progress,
+  .sv-status,
+  .sv-slider-value,
+  .sv-prefilled-note {
+    border: var(--sv-border-width) solid var(--sv-color-line);
+    border-radius: 1.25rem;
+  }
+
+  .sv-notice {
+    border-block: var(--sv-border-width) solid var(--sv-color-line);
+    border-inline-end: var(--sv-border-width) solid var(--sv-color-line);
+  }
+
+  .sv-button {
+    border-radius: 999px;
+  }
+
+  .sv-button-back,
+  .sv-button-next,
+  .sv-button-submit {
+    min-block-size: max(var(--sv-touch-target), 2.875rem);
+  }
+
+  .sv-ending {
+    padding: var(--sv-space-4);
+  }
+
+  .sv-info,
+  .sv-ending {
+    border: var(--sv-border-width) solid var(--sv-color-line);
+    border-radius: calc(1.25 * var(--sv-radius));
+    background: linear-gradient(110deg, light-dark(#f1eeff, #302946), light-dark(#fff1e8, #382932));
+  }
+
+  @media not (forced-colors: active) {
+    .sv-actions,
+    .sv-grid-row,
+    .sv-ranking-item {
+      border-color: color-mix(in srgb, var(--sv-color-line) 70%, transparent);
+    }
+
+    .sv-info,
+    .sv-ending,
+    .sv-error-summary,
+    .sv-notice {
+      box-shadow:
+        inset 0 0 0 1px light-dark(#ffffffbd, #ffffff0f),
+        0 1px 2px light-dark(#3522550d, #130c2824),
+        0 8px 18px -10px light-dark(#52357d33, #0e092833);
+    }
+
+    .sv-button,
+    .sv-option,
+    .sv-text-input,
+    .sv-textarea {
+      transition-property: background-color, border-color, box-shadow;
+    }
+
+    .sv-button-back,
+    .sv-ranking-move {
+      background: var(--sv-color-surface);
+      border-color: color-mix(in srgb, var(--sv-color-line) 80%, var(--sv-color-border));
+    }
+
+    .sv-progress,
+    .sv-status,
+    .sv-prefilled-note,
+    .sv-slider-value,
+    .sv-option,
+    .sv-button {
+      box-shadow:
+        inset 0 1px 0 light-dark(#ffffffd9, #ffffff12),
+        0 1px 2px light-dark(#3720590d, #0e08232e),
+        0 4px 10px -5px light-dark(#58378c2e, #0e082338);
+    }
+
+    .sv-button-back:hover,
+    .sv-ranking-move:hover,
+    .sv-option:hover {
+      background: light-dark(#f7f4ff, #342c48);
+      box-shadow:
+        inset 0 1px 0 light-dark(#ffffff, #ffffff1a),
+        0 2px 4px #33214f14,
+        0 6px 14px -5px light-dark(#6541a342, #100a2b52);
+    }
+
+    .sv-button-back:hover,
+    .sv-ranking-move:hover {
+      border-color: var(--sv-color-border);
+    }
+
+    .sv-option:has(:checked) {
+      background: light-dark(#eae3ff, #40335e);
+      box-shadow:
+        inset 0 0 0 1px var(--sv-color-focus),
+        0 2px 6px light-dark(#6842ad21, #100a2b38);
+    }
+
+    .sv-text-input,
+    .sv-textarea {
+      background-color: var(--sv-color-surface);
+      box-shadow:
+        inset 0 2px 4px -2px light-dark(#38205038, #10082466),
+        inset 0 -1px 0 light-dark(#ffffff, #ffffff08);
+    }
+
+    .sv-text-input:hover,
+    .sv-textarea:hover {
+      box-shadow:
+        inset 0 1px 3px #29194b1a,
+        0 2px 6px #42216c14;
+    }
+
+    .sv-button:focus-visible,
+    .sv-option:has(:focus-visible),
+    .sv-text-input:focus-visible,
+    .sv-textarea:focus-visible {
+      box-shadow: 0 0 0 4px light-dark(#7353c21a, #b79aff26);
+    }
+
+    .sv-text-input:focus-visible,
+    .sv-textarea:focus-visible {
+      border-color: var(--sv-color-focus);
+    }
+
+    .sv-text-input[aria-invalid='true'],
+    .sv-textarea[aria-invalid='true'] {
+      border-color: var(--sv-color-error);
+      box-shadow: inset 0 0 0 1px var(--sv-color-error);
+    }
+
+    .sv-button-next,
+    .sv-button-submit {
+      box-shadow:
+        inset 0 1px 0 light-dark(#ffffff52, #ffffffa6),
+        inset 0 -1px 0 #21133533,
+        0 2px 3px light-dark(#2d1d4733, #10082333),
+        0 7px 16px -5px light-dark(#50307e66, #b490ff38);
+    }
+
+    .sv-button-next:hover,
+    .sv-button-submit:hover {
+      box-shadow:
+        inset 0 1px 0 #ffffff70,
+        0 3px 5px #24134226,
+        0 9px 20px -5px light-dark(#50307e80, #b490ff52);
+    }
+
+    .sv-button:active,
+    .sv-option:active {
+      box-shadow: inset 0 2px 5px #14092f40;
+    }
+
+    .sv-button[aria-disabled='true'],
+    .sv-button:disabled {
+      background: color-mix(in srgb, var(--sv-color-line) 35%, var(--sv-color-bg));
+      border-color: var(--sv-color-line);
+      color: var(--sv-color-muted);
+      box-shadow: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .sv-root {
+      --sv-color-bg: Canvas;
+      --sv-color-text: CanvasText;
+      --sv-color-muted: CanvasText;
+      --sv-color-border: CanvasText;
+      --sv-color-line: CanvasText;
+      --sv-color-surface: Canvas;
+      --sv-color-accent: ButtonFace;
+      --sv-color-accent-hover: ButtonFace;
+      --sv-color-accent-text: ButtonText;
+      --sv-color-focus: Highlight;
+      --sv-color-error: CanvasText;
+      --sv-color-error-bg: Canvas;
+      --sv-color-prefill: CanvasText;
+      --sv-color-prefill-bg: Canvas;
+    }
+
+    .sv-root,
+    .sv-progress,
+    .sv-status,
+    .sv-slider-value,
+    .sv-prefilled-note,
+    .sv-info,
+    .sv-ending,
+    .sv-notice,
+    .sv-error-summary,
+    .sv-option,
+    .sv-text-input,
+    .sv-textarea {
+      background: Canvas;
+      color: CanvasText;
+      border-color: CanvasText;
+      box-shadow: none;
+    }
+
+    .sv-option:has(:checked),
+    .sv-notice {
+      border-color: Highlight;
+    }
+
+    .sv-progress::before {
+      background: CanvasText;
+    }
+
+    .sv-button {
+      background: ButtonFace;
+      color: ButtonText;
+      border-color: ButtonText;
+      box-shadow: none;
+    }
+
+    .sv-button[aria-disabled='true'],
+    .sv-button:disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
+
+    .sv-error-summary-link {
+      color: LinkText;
+    }
+
+    .sv-root :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}

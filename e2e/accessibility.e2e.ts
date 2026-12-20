@@ -74,7 +74,7 @@ test.describe('accessibility checks', () => {
         text: style.getPropertyValue('--sv-color-text').trim(),
       };
     });
-    expect(theme).toEqual({ background: '#111827', text: '#f9fafb' });
+    expect(theme).toEqual({ background: '#18181b', text: '#fafafa' });
     const motion = await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     expect(motion).toBe(true);
     await page.emulateMedia({ reducedMotion: 'no-preference' });

@@ -1,5 +1,5 @@
 import { chmod, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { assertSharedCoreSplit } from './core-split';
 
 const root = join(import.meta.dir, '..');
@@ -17,14 +17,12 @@ const builds = [
     entrypoints: ['src/index.ts'],
     target: 'browser' as const,
     external: ['@surveysmith/core', '@surveysmith/core/*'],
-    copy: ['src/styles.css'],
   },
   {
     package: 'react',
     entrypoints: ['src/index.ts'],
     target: 'browser' as const,
     external: ['@surveysmith/core', '@surveysmith/core/*', 'react', 'react/*'],
-    copy: ['src/styles.css'],
   },
   {
     package: 'server',
@@ -68,10 +66,12 @@ for (const build of builds) {
       process.exit(1);
     }
   }
-  for (const source of build.copy ?? []) {
-    const name = source.slice(source.lastIndexOf('/') + 1);
-    await mkdir(join(dir, 'dist'), { recursive: true });
-    await copyFile(join(dir, source), join(dir, 'dist', name));
+  if (build.package === 'dom' || build.package === 'react') {
+    for (const file of ['styles.css', 'themes/aurora.css']) {
+      const destination = join(dir, 'dist', file);
+      await mkdir(dirname(destination), { recursive: true });
+      await copyFile(join(root, 'packages/dom/src', file), destination);
+    }
   }
   if (build.package === 'cli') {
     for (const file of ['index.js', 'index.d.ts']) await writeFile(join(dir, 'dist', file), 'export {};\n');

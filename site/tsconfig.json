@@ -9,6 +9,7 @@
     "paths": {
       "@surveysmith/*": ["../packages/*/dist/index"],
       "@surveysmith/dom/styles.css": ["../packages/dom/dist/styles.css"],
+      "@surveysmith/dom/themes/aurora.css": ["../packages/dom/dist/themes/aurora.css"],
       "@surveysmith/react/styles.css": ["../packages/react/dist/styles.css"]
     }
   },

@@ -90,7 +90,7 @@ For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate s
 
 ## Styling and browsers
 
-Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). The optional stylesheet uses cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the import for your own theme. See [styling](site/styling.md).
+Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). The optional stylesheet uses cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the import for your own theme. For [Aurora](site/styling.md#aurora-theme), load the adapter’s `themes/aurora.css` after `styles.css`.
 
 Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Chromium and WebKit, including 320 px widths. Physical iOS Safari and Android Chrome checks remain manual.
 
