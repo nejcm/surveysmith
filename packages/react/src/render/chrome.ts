@@ -4,7 +4,7 @@ import type { Question } from '@surveysmith/core';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { RenderContext } from './context.js';
 import { errorGroups, questionAttrs, type QuestionChrome } from './errors.js';
-import { otherInputId, surveyPrefix } from './ids.js';
+import { otherInputId, surveyPrefix } from '@surveysmith/core/adapter';
 import { answerAt, prefilledKeyMatches } from './prefill.js';
 import type { RenderInput, RenderableQuestion } from './shared.js';
 

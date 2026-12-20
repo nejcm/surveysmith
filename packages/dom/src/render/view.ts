@@ -1,27 +1,29 @@
 import type { Answers, Issue, Question, Section, SurveyDefinition } from '@surveysmith/core';
+import {
+  agreeInputId,
+  gridInputId,
+  optionInputId,
+  otherInputId,
+  otherOptionId,
+  rankingMoveId,
+  surveyPrefix,
+  textInputId,
+} from '@surveysmith/core/adapter';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode } from '../vdom.js';
 import type { HeadingTag, RenderInput, RenderableQuestion, TreeInput } from './types.js';
 import {
-  agreeInputId,
   answerAt,
   assertRenderable,
   authoredOptionIndex,
-  gridInputId,
   isOtherEnabled,
-  optionInputId,
   orderedOptions,
-  otherInputId,
-  otherOptionId,
   progressText,
   questionErrors,
   questionMessage,
-  rankingMoveId,
   rankingOrder,
   resolveLocalizedText,
   selectsOther,
-  surveyPrefix,
-  textInputId,
 } from './helpers.js';
 import { h, nonNullChildren } from './chrome.js';
 import { renderQuestion } from './questions.js';

@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 import { SV_ATTR } from './contract.js';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
-import { rankingMoveId } from './render/ids.js';
+import { rankingMoveId } from '@surveysmith/core/adapter';
 import { answerAt, arrayContains, isRecord, rankingOptionIndex, rankingOrder } from './render/prefill.js';
 import { resolveLocalizedText } from './render/shared.js';
 

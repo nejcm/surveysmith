@@ -35,6 +35,7 @@ test('the real core build shares chunks between index and agent', async () => {
         join(root, 'packages/core/src/index.ts'),
         join(root, 'packages/core/src/validate.ts'),
         join(root, 'packages/core/src/agent.ts'),
+        join(root, 'packages/core/src/adapter.ts'),
       ],
       outdir,
       format: 'esm',
@@ -42,12 +43,35 @@ test('the real core build shares chunks between index and agent', async () => {
       splitting: true,
     });
     expect(result.success).toBe(true);
-    const [indexCode, agentCode] = await Promise.all([
+    const [indexCode, agentCode, adapter] = await Promise.all([
       readFile(join(outdir, 'index.js'), 'utf8'),
       readFile(join(outdir, 'agent.js'), 'utf8'),
+      import(join(outdir, 'adapter.js')),
     ]);
     expect(sharedCoreChunks(agentCode, indexCode).length).toBeGreaterThan(0);
     expect(() => assertSharedCoreSplit(agentCode, indexCode)).not.toThrow();
+    const names = Object.keys(adapter).toSorted();
+    expect(names).toEqual([
+      'agreeInputId',
+      'gridInputId',
+      'optionInputId',
+      'otherInputId',
+      'otherOptionId',
+      'rankingMoveId',
+      'sliderNoneId',
+      'surveyPrefix',
+      'textInputId',
+    ]);
+
+    // A split build can hide adapter implementations in chunks imported by main.
+    const main = await Bun.build({
+      entrypoints: [join(root, 'packages/core/src/index.ts')],
+      format: 'esm',
+      target: 'browser',
+    });
+    expect(main.success).toBe(true);
+    const mainCode = await main.outputs[0]!.text();
+    expect(names.filter((name) => mainCode.includes(name))).toEqual([]);
   } finally {
     await rm(outdir, { recursive: true, force: true });
   }

@@ -5,7 +5,7 @@ import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { rankingMoveId } from '../ids.js';
+import { rankingMoveId } from '@surveysmith/core/adapter';
 import { rankingOptionIndex, rankingOrder } from '../prefill.js';
 import { markAttr, resolveLocalizedText } from '../shared.js';
 

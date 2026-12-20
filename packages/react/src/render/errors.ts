@@ -9,7 +9,7 @@ import {
   rankingMoveId,
   surveyPrefix,
   textInputId,
-} from './ids.js';
+} from '@surveysmith/core/adapter';
 import {
   answerAt,
   arrayContains,

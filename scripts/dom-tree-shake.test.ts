@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defaultEntries, measure } from './size';
+import { coreSourceAliasPlugin, defaultEntries, measure } from './size';
 
 const root = join(import.meta.dir, '..');
 // Measured with Bun pinned by package.json's packageManager because Bun 1.5 emits a smaller bundle.
@@ -17,19 +17,7 @@ test('dom bundle tree-shakes the prompt builder and stays at its baseline size',
       format: 'esm',
       target: 'browser',
       minify: true,
-      plugins: [
-        {
-          name: 'core-source-alias',
-          setup(build) {
-            build.onResolve({ filter: /^@surveysmith\/core$/ }, () => ({
-              path: join(root, 'packages/core/src/index.ts'),
-            }));
-            build.onResolve({ filter: /^@surveysmith\/core\/agent$/ }, () => ({
-              path: join(root, 'packages/core/src/agent.ts'),
-            }));
-          },
-        },
-      ],
+      plugins: [coreSourceAliasPlugin(root)],
     });
     expect(result.success).toBe(true);
     const code = await readFile(join(outdir, 'index.js'), 'utf8');

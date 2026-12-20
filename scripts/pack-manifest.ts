@@ -28,6 +28,11 @@ const expectedExports: Record<PublishablePackage, Record<string, unknown>> = {
       import: './dist/agent.js',
       default: './dist/agent.js',
     },
+    './adapter': {
+      types: './dist/adapter.d.ts',
+      import: './dist/adapter.js',
+      default: './dist/adapter.js',
+    },
   },
   dom: {
     '.': {

@@ -1,17 +1,16 @@
 import type { Question, QuestionMulti, QuestionSingle } from '@surveysmith/core';
+import { otherInputId, surveyPrefix } from '@surveysmith/core/adapter';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode, VNodeChild, VNodeProps } from '../vdom.js';
 import type { QuestionChrome, RenderInput } from './types.js';
 import {
   answerAt,
   markAttr,
-  otherInputId,
   prefilledKeyMatches,
   questionErrors,
   questionMessage,
   questionPrefilled,
   resolveLocalizedText,
-  surveyPrefix,
 } from './helpers.js';
 
 type HOptions = {

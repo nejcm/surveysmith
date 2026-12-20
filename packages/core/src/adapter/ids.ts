@@ -1,4 +1,4 @@
-import type { SurveyDefinition } from '@surveysmith/core';
+import type { SurveyDefinition } from '../types.generated.js';
 
 export function surveyPrefix(def: SurveyDefinition): string {
   return `sv-${def.id}`;

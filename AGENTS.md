@@ -50,4 +50,5 @@
 - Trace the relevant code path and callers before editing shared behavior.
 - Add or update tests for behavior changes and keep docs accurate.
 - Do not weaken checks to make a change pass; explain intentional exceptions beside the config and here.
+- Knip ignores the binaries invoked by path in `scripts/pack-check.ts` and the root-relative script paths spawned by `e2e/example.e2e.ts`. Remove the React exit export and type exception in `knip.jsonc` when Phase 4c consolidates the identical modules tested through DOM.
 - After any change, verify it with the `verify-surveysmith` skill ([.claude/skills/verify-surveysmith/SKILL.md](.claude/skills/verify-surveysmith/SKILL.md)).

@@ -5,7 +5,7 @@ import { SV_ATTR, SV_CLASS } from '../../contract.js';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
-import { agreeInputId } from '../ids.js';
+import { agreeInputId } from '@surveysmith/core/adapter';
 import { answerAt, prefilledKeyMatches } from '../prefill.js';
 import { AGREE_LABELS, markAttr, resolveLocalizedText } from '../shared.js';
 

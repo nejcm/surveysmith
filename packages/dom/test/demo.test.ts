@@ -24,6 +24,7 @@ test('demo page loads the built DOM bundle, stylesheet and core import map', () 
   const html = readFileSync(join(demoDir, 'index.html'), 'utf8');
   expect(html).toContain('<link rel="stylesheet" href="../dist/styles.css" />');
   expect(html).toContain('"@surveysmith/core": "../../core/dist/index.js"');
+  expect(html).toContain('"@surveysmith/core/adapter": "../../core/dist/adapter.js"');
   expect(html).toContain('"@surveysmith/core/agent": "../../core/dist/agent.js"');
   expect(html).toContain("import { mount } from '../dist/index.js';");
   expect(html).toContain("fetch('./survey.json')");

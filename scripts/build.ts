@@ -7,7 +7,7 @@ const root = join(import.meta.dir, '..');
 const builds = [
   {
     package: 'core',
-    entrypoints: ['src/index.ts', 'src/validate.ts', 'src/agent.ts'],
+    entrypoints: ['src/index.ts', 'src/validate.ts', 'src/agent.ts', 'src/adapter.ts'],
     target: 'browser' as const,
     external: [],
     splitting: true,

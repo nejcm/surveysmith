@@ -10,30 +10,32 @@ import type {
   QuestionSingle,
   QuestionSlider,
 } from '@surveysmith/core';
+import {
+  agreeInputId,
+  gridInputId,
+  optionInputId,
+  otherOptionId,
+  rankingMoveId,
+  sliderNoneId,
+  textInputId,
+} from '@surveysmith/core/adapter';
 import { SV_ATTR, SV_CLASS } from '../contract.js';
 import type { VNode } from '../vdom.js';
 import type { HeadingTag, RenderInput, RenderableQuestion, TreeInput } from './types.js';
 import {
   AGREE_LABELS,
-  agreeInputId,
   answerAt,
   arrayContains,
   authoredOptionIndex,
   baseErrorKeys,
-  gridInputId,
   gridRowAnswer,
   gridRowInvalid,
   isRecord,
   markAttr,
-  optionInputId,
   orderedOptions,
-  otherOptionId,
   prefilledKeyMatches,
-  rankingMoveId,
   rankingOrder,
   resolveLocalizedText,
-  sliderNoneId,
-  textInputId,
 } from './helpers.js';
 import {
   choiceQuestion,

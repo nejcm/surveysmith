@@ -11,6 +11,7 @@ function smokeSource(runtime: 'bun' | 'node', version: string): string {
   return `import * as core from '@surveysmith/core';
 import * as validate from '@surveysmith/core/validate';
 import * as agent from '@surveysmith/core/agent';
+import { surveyPrefix } from '@surveysmith/core/adapter';
 import * as dom from '@surveysmith/dom';
 import * as server from '@surveysmith/server';
 import * as react from '@surveysmith/react';
@@ -22,6 +23,7 @@ const exportsToCheck = [
   ['core/validate.validateDefinition', validate.validateDefinition],
   ['core/agent.buildPrefillUrl', agent.buildPrefillUrl],
   ['core/agent.parsePrefill', agent.parsePrefill],
+  ['core/adapter.surveyPrefix', surveyPrefix],
   ['dom.mount', dom.mount],
   ['server.createSubmitHandler', server.createSubmitHandler],
   ['react.useSurvey', react.useSurvey],
@@ -36,6 +38,7 @@ console.log(
     runtime: '${runtime}',
     expectedVersion: '${version}',
     entries: exportsToCheck.length,
+    checked: exportsToCheck.map(([name]) => name),
   }),
 );
 `;
@@ -94,7 +97,8 @@ async function smokeBun(temp: string, tarballs: PackedTarball[], version: string
 
   await writeFile(join(projectDir, 'smoke.ts'), smokeSource('bun', version));
   const smokeResult = await runCommand(['bun', 'smoke.ts'], { cwd: projectDir });
-  console.log(`ok: bun imports ${(JSON.parse(smokeResult.stdout.trim()) as { entries: number }).entries} entries`);
+  const smokeData = JSON.parse(smokeResult.stdout.trim()) as { entries: number; checked: string[] };
+  console.log(`ok: bun imports ${smokeData.entries} entries (${smokeData.checked.join(', ')})`);
 
   const binPath = join(projectDir, 'node_modules', '.bin', 'surveysmith');
   await checkInstalledCli('bun', projectDir, binPath, version);
@@ -117,7 +121,8 @@ async function smokeNode(temp: string, tarballs: PackedTarball[], version: strin
 
   await writeFile(join(projectDir, 'smoke.mjs'), smokeSource('node', version));
   const smokeResult = await runCommand(['node', 'smoke.mjs'], { cwd: projectDir });
-  console.log(`ok: node imports ${(JSON.parse(smokeResult.stdout.trim()) as { entries: number }).entries} entries`);
+  const smokeData = JSON.parse(smokeResult.stdout.trim()) as { entries: number; checked: string[] };
+  console.log(`ok: node imports ${smokeData.entries} entries (${smokeData.checked.join(', ')})`);
 
   const binPath = join(projectDir, 'node_modules', '.bin', 'surveysmith');
   await checkInstalledCli('node', projectDir, binPath, version);

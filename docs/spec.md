@@ -237,6 +237,22 @@ DOM's `renderSurvey(input: RenderInput): VNode` builds a virtual tree for a buil
 
 React's `QUESTION_RENDERERS` maps built-in type names to components. `rendererFor(type: string): QuestionRenderer | undefined` looks up an entry. A `QuestionRenderer` takes `{ question, headingTag, ctx }`, where `headingTag` is `h3` or `h4` and `ctx` contains `input: RenderInput` and the adapter's control, navigation and form handlers. This is a shared lookup table. Mutating it is not a supported way to register custom types.
 
+### Adapter subpath (`@surveysmith/core/adapter`)
+
+`@surveysmith/core/adapter` is a documented, semver-covered public subpath for first- and third-party adapter authors (`@surveysmith/dom`, `@surveysmith/react` and custom adapters). It has zero runtime dependencies, is excluded from the 10 KB `@surveysmith/core` main-entry browser budget, and carries its own size budget.
+
+Initial surface (control id builders):
+
+- `surveyPrefix(def: SurveyDefinition): string` returns `sv-<def.id>`.
+- `optionInputId(def: SurveyDefinition, questionId: string, optionIndex: number): string` returns `<prefix>-<questionId>-opt-<optionIndex>`.
+- `otherOptionId(def: SurveyDefinition, questionId: string): string` returns `<prefix>-<questionId>-other-option`.
+- `otherInputId(def: SurveyDefinition, questionId: string): string` returns `<prefix>-<questionId>-other`.
+- `sliderNoneId(def: SurveyDefinition, questionId: string): string` returns `<prefix>-<questionId>-none`.
+- `textInputId(def: SurveyDefinition, questionId: string): string` returns `<prefix>-<questionId>-input`.
+- `agreeInputId(def: SurveyDefinition, questionId: string, value: number | 'na'): string` returns `<prefix>-<questionId>-<value>`.
+- `gridInputId(def: SurveyDefinition, questionId: string, rowValue: string, columnIndex: number): string` returns `<prefix>-<questionId>-<rowValue>-col-<columnIndex>`.
+- `rankingMoveId(def: SurveyDefinition, questionId: string, index: number, direction: 'up' | 'down'): string` returns `<prefix>-<questionId>-opt-<index>-<direction>`.
+
 ## DOM adapter
 
 - **Entry point:** `@surveysmith/dom` exports `mount(target, def, options)` returning `{ survey, destroy(), setMotion(enabled) }`. Options: `onSubmit(submission)` (required), `definitionHash?`, `types?`, `renderers?`, `locale?`, `unstyled?`, `prefill?` (fragment override, defaults to `location.hash`), `hidden?` (page-supplied hidden fields), `onExit?`, `exitTimeoutMs?`. `destroy()` cancels any pending exit (including when called synchronously inside `onExit`), clears its timer, and removes the rendered DOM and listeners. `types` is forwarded to core for survey creation and validation. `mount` snapshots the renderer map and rejects built-in overrides. A custom question without both a validator and a renderer fails at mount with its id and type. See [custom question types](#custom-question-types-programmatic-only-in-v1).

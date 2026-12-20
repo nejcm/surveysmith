@@ -127,13 +127,14 @@ survey.yaml ──cli validate──▶ survey.json (normalized) + definition ha
 | `core` | Types, condition evaluator, path resolver, answer validation, state machine with `step-changed` and `answer-committed` events, submission validation, hashing | None |
 | `core/validate` (subpath) | Semantic checks on a definition: ids, references, jumps, reachability | None |
 | `core/agent` (subpath) | `buildPrefillUrl`, `parsePrefill`, `buildRespondentPrompt` | None |
+| `core/adapter` (subpath) | Documented, semver-covered public helpers for first- and third-party adapter authors (initial surface: deterministic control id builders `surveyPrefix`, `optionInputId`, `otherOptionId`, `otherInputId`, `sliderNoneId`, `textInputId`, `agreeInputId`, `gridInputId`, `rankingMoveId`) | None |
 | `dom` | Renderers for all types, navigation, focus and error handling, exit-transition hook, optional `styles.css` | `core` |
 | `react` | `useSurvey` hook, `<Survey>` component, renderers, same `styles.css` | `core`, peer `react` |
 | `server` | Fetch-standard submit handler, guards: honeypot, minimum time, Turnstile, rate limit | `core` |
 | `cli` | `validate`, `lint`, `export`, `prompt`; the YAML/JSON loader | `core`, `yaml`, a JSON Schema validator |
 | `examples/sample-survey` | Reference deployment: Cloudflare Worker + D1, a sample survey config, a sample analysis script | Workspace packages |
 
-The size budget measures the main entry of `core` and the main entry of `dom` with `core` excluded. The `validate` and `agent` subpaths are not counted because the respondent's browser does not need definition checks or the prompt generator.
+The size budget measures the main entry of `core` and the main entry of `dom` with `core` excluded. The `validate` and `agent` subpaths are not counted in the 10 KB `core` main-entry browser budget because the respondent's browser does not need definition checks or the prompt generator. `@surveysmith/core/adapter` is a documented, semver-covered public API for first- and third-party adapter authors; it is excluded from the 10 KB `core` main-entry budget and tracked under its own size budget alongside adapter-bundled-with-core measurements.
 
 ### Rules that keep the core simple
 
@@ -309,6 +310,17 @@ validateDefinition(def): Issue[]        // Issue = { code, severity, path, messa
 buildPrefillUrl(def, answers, baseUrl): string
 parsePrefill(def, urlFragment): { answers, rejected: Issue[] }
 buildRespondentPrompt(def, { url }): string
+
+// core/adapter (semver-covered public adapter-author API)
+surveyPrefix(def): string
+optionInputId(def, questionId, optionIndex): string
+otherOptionId(def, questionId): string
+otherInputId(def, questionId): string
+sliderNoneId(def, questionId): string
+textInputId(def, questionId): string
+agreeInputId(def, questionId, value): string
+gridInputId(def, questionId, rowValue, columnIndex): string
+rankingMoveId(def, questionId, index, direction): string
 
 // dom
 mount(target, def, { onSubmit, definitionHash?, renderers?, types?, locale?, unstyled?, prefill?, beforeSubmit?, onExit?, exitTimeoutMs? })
