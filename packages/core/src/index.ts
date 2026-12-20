@@ -6,6 +6,7 @@ export type {
   HiddenValues,
   Issue,
   IssueSeverity,
+  NextOptions,
   Page,
   Progress,
   QuestionType,

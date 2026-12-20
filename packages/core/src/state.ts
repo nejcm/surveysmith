@@ -3,6 +3,7 @@ import type {
   AnswerCommittedEvent,
   Answers,
   Issue,
+  NextOptions,
   QuestionType,
   State,
   StepChangedEvent,
@@ -285,7 +286,7 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     }
   }
 
-  function validatePage(): Record<string, Issue[]> {
+  function validatePage(blocked?: Record<string, Issue[]>): Record<string, Issue[]> {
     const pageErrors: Record<string, Issue[]> = {};
     if (pages.length === 0) return pageErrors;
     const page = pages[activeIndex]!;
@@ -293,6 +294,11 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
       if (!path.visible.has(questionId)) continue;
       const entry = index.questionsById.get(questionId);
       if (!entry || entry.question.type === 'info') continue;
+      const blockedIssues = ownProp(blocked, questionId);
+      if (Array.isArray(blockedIssues) && blockedIssues.length > 0) {
+        setOwn(pageErrors, questionId, [...blockedIssues]);
+        continue;
+      }
       const question = entry.question;
       const issues = [
         ...validateQuestionValue(question, answers, { root: '/answers', context }),
@@ -303,9 +309,9 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     return pageErrors;
   }
 
-  function leavePage(validate: boolean): boolean {
+  function leavePage(validate: boolean, blocked?: Record<string, Issue[]>): boolean {
     if (validate) {
-      const pageErrors = validatePage();
+      const pageErrors = validatePage(blocked);
       if (Object.keys(pageErrors).length > 0) {
         errors = pageErrors;
         state = buildState();
@@ -319,11 +325,11 @@ export function createSurvey(def: SurveyDefinition, options: SurveyOptions = {})
     return true;
   }
 
-  function next(): void {
+  function next(nextOptions?: NextOptions): void {
     if (transitioning || status !== 'in-progress' || pages.length === 0) return;
     transitioning = true;
     try {
-      if (leavePage(true)) {
+      if (leavePage(true, nextOptions?.blocked)) {
         const from = activeIndex;
         const last = activeIndex >= pages.length - 1;
         const oldTotal = pages.length;

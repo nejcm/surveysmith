@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Question, SurveyDefinition } from '../src/types.generated';
-import type { AnswerCommittedEvent, StepChangedEvent } from '../src/types';
+import type { AnswerCommittedEvent, Issue, StepChangedEvent } from '../src/types';
 import { createSurvey, defineQuestionType, validateSubmission } from '../src/index';
 
 function navigationDef(): SurveyDefinition {
@@ -1019,5 +1019,172 @@ describe('state round 2 fixes', () => {
     survey.setAnswer('q0', 'a');
     expect(calls).toBeGreaterThan(0);
     expect(calls).toBeLessThanOrEqual(100);
+  });
+});
+
+function blockedPageDef(): SurveyDefinition {
+  return {
+    schemaVersion: 1,
+    id: 'blocked-next',
+    title: 'Blocked next',
+    pagination: 'section',
+    sections: [
+      {
+        id: 'p1',
+        questions: [
+          { id: 'intro', type: 'info', title: 'Intro' },
+          { id: 'opt_num', type: 'number', title: 'Optional number' },
+          { id: 'req_num', type: 'number', title: 'Required number', required: true, min: 1, max: 10 },
+          { id: 'req_date', type: 'date', title: 'Required date', required: true },
+          {
+            id: 'hidden_num',
+            type: 'number',
+            title: 'Hidden number',
+            visibleIf: { q: 'req_num', eq: 9 },
+          },
+        ],
+      },
+      {
+        id: 'p2',
+        questions: [{ id: 'later_num', type: 'number', title: 'Later number' }],
+      },
+    ],
+  };
+}
+
+function blockedIssue(code: string, id: string): Issue {
+  return { code, severity: 'error', path: `/answers/${id}`, message: code.slice(code.indexOf('/') + 1) };
+}
+
+describe('next({ blocked }) page validation', () => {
+  test('blocked alone stays on page, notifies subscribers, emits no events and clears on setAnswer', () => {
+    const def = blockedPageDef();
+    const survey = createSurvey(def, { answers: { req_num: 5, req_date: '2024-02-29' } });
+    survey.setAnswer('req_num', 6);
+    const snapshots: Array<Record<string, Issue[]>> = [];
+    const events: string[] = [];
+    survey.subscribe((state) => snapshots.push(state.errors));
+    survey.on('answer-committed', (event) => events.push(`commit:${event.id}`));
+    survey.on('step-changed', (event) => events.push(`step:${event.from}->${event.to}`));
+
+    const issues = [blockedIssue('submission/wrong-shape', 'opt_num')];
+    survey.next({ blocked: { opt_num: issues } });
+    issues.push(blockedIssue('submission/out-of-range', 'opt_num'));
+
+    expect(events).toEqual([]);
+    expect(survey.getState().page.sections).toEqual(['p1']);
+    expect(survey.getState().status).toBe('in-progress');
+    expect(survey.getState().errors).toEqual({
+      opt_num: [blockedIssue('submission/wrong-shape', 'opt_num')],
+    });
+    expect(snapshots).toEqual([survey.getState().errors]);
+
+    survey.setAnswer('opt_num', 4);
+    expect(survey.getState().errors).toEqual({});
+    survey.next();
+    expect(survey.getState().page.sections).toEqual(['p2']);
+    expect(events).toEqual(['commit:opt_num', 'commit:req_num', 'step:0->1']);
+  });
+
+  test('blocked question takes precedence over core validation and combines with sibling page errors', () => {
+    const customOffPage = defineQuestionType({
+      type: 'offpage_custom',
+      validate: () => ['off-page failure'],
+    });
+    const base = blockedPageDef();
+    const def: SurveyDefinition = {
+      ...base,
+      sections: [
+        base.sections[0]!,
+        {
+          id: 'p2',
+          questions: [
+            { id: 'later_num', type: 'number', title: 'Later number' },
+            {
+              id: 'later_custom',
+              type: 'offpage_custom',
+              title: 'Later custom',
+              required: true,
+            } as unknown as Question,
+          ],
+        },
+      ],
+    };
+    const survey = createSurvey(def, {
+      types: [customOffPage],
+      answers: { req_num: 99, later_custom: 'bad' },
+    });
+    const events: string[] = [];
+    survey.on('step-changed', () => events.push('step'));
+
+    survey.next({
+      blocked: {
+        opt_num: [blockedIssue('submission/wrong-shape', 'opt_num')],
+        req_date: [blockedIssue('submission/invalid-date', 'req_date')],
+      },
+    });
+
+    expect(events).toEqual([]);
+    expect(survey.getState().page.sections).toEqual(['p1']);
+    expect(Object.keys(survey.getState().errors)).toEqual(['opt_num', 'req_num', 'req_date']);
+    expect(survey.getState().errors.opt_num).toEqual([blockedIssue('submission/wrong-shape', 'opt_num')]);
+    expect(survey.getState().errors.req_num?.map((item) => item.code)).toEqual(['submission/out-of-range']);
+    expect(survey.getState().errors.req_date).toEqual([blockedIssue('submission/invalid-date', 'req_date')]);
+  });
+
+  test('blocked id off-page is ignored', () => {
+    const def = blockedPageDef();
+    const survey = createSurvey(def, { answers: { req_num: 5, req_date: '2024-02-29' } });
+    const steps: StepChangedEvent[] = [];
+    survey.on('step-changed', (event) => steps.push(event));
+
+    survey.next({
+      blocked: {
+        later_num: [blockedIssue('submission/wrong-shape', 'later_num')],
+      },
+    });
+
+    expect(steps).toEqual([{ from: 0, to: 1, direction: 'next' }]);
+    expect(survey.getState().page.sections).toEqual(['p2']);
+    expect(survey.getState().errors).toEqual({});
+  });
+
+  test('blocked hidden, info, unknown, empty and non-array entries are ignored', () => {
+    const def = blockedPageDef();
+    const survey = createSurvey(def, { answers: { req_num: 5, req_date: '2024-02-29' } });
+    const steps: StepChangedEvent[] = [];
+    survey.on('step-changed', (event) => steps.push(event));
+
+    survey.next({
+      blocked: {
+        hidden_num: [blockedIssue('submission/wrong-shape', 'hidden_num')],
+        intro: [blockedIssue('submission/wrong-shape', 'intro')],
+        ghost: [blockedIssue('submission/wrong-shape', 'ghost')],
+        opt_num: [],
+        req_num: 'bad' as never,
+      },
+    });
+
+    expect(steps).toEqual([{ from: 0, to: 1, direction: 'next' }]);
+    expect(survey.getState().page.sections).toEqual(['p2']);
+    expect(survey.getState().errors).toEqual({});
+  });
+
+  test('no blocked, empty options and empty blocked map keep current behavior', () => {
+    for (const options of [undefined, {}, { blocked: {} }] as const) {
+      const def = blockedPageDef();
+      const survey = createSurvey(def);
+      survey.next(options);
+      expect(survey.getState().page.sections).toEqual(['p1']);
+      expect(Object.keys(survey.getState().errors)).toEqual(['req_num', 'req_date']);
+      expect(survey.getState().errors.req_num?.[0]?.code).toBe('submission/missing-required');
+      expect(survey.getState().errors.req_date?.[0]?.code).toBe('submission/missing-required');
+
+      survey.setAnswer('req_num', 5);
+      survey.setAnswer('req_date', '2024-02-29');
+      survey.next(options);
+      expect(survey.getState().page.sections).toEqual(['p2']);
+      expect(survey.getState().errors).toEqual({});
+    }
   });
 });

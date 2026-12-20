@@ -310,29 +310,10 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
     const current = survey.getState();
     if (cell.submitting.value || current.status !== 'in-progress') return;
     const blocked = collectBadInputs(cell.root.value, maps.questionMap);
-    if (Object.keys(blocked).length > 0) {
-      const merged: Record<string, Issue[]> = { ...blocked };
-      const base = survey.toSubmission(`sha256:${'0'.repeat(64)}`);
-      const validation = validateSubmission(
-        definition,
-        { ...base, answers: current.answers },
-        { types: resolvedTypes },
-      );
-      if (!validation.ok) {
-        const pageQuestions = new Set(current.page.questions);
-        for (const issue of validation.issues) {
-          if (!issue.path.startsWith('/answers/')) continue;
-          const key = issue.path.slice('/answers/'.length).split('/')[0] ?? '';
-          const id = key.split('.')[0] ?? '';
-          if (!pageQuestions.has(id) || Object.hasOwn(blocked, id)) continue;
-          (merged[id] ??= []).push(issue);
-        }
-      }
-      updateLocalErrors(merged);
+    const handle = beginStep(() => survey.next({ blocked }));
+    if (handle === null && Object.keys(survey.getState().errors).length > 0) {
       requestFocus('error-summary');
-      return;
     }
-    beginStep(() => survey.next());
   }
 
   function goBack(): void {

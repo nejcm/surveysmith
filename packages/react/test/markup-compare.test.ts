@@ -286,28 +286,29 @@ function surfaceErrors(def: SurveyDefinition, state: State): State {
   return { ...state, errors };
 }
 
-function badInputState(def: SurveyDefinition, state: State): State {
-  const errors: Record<string, Issue[]> = {};
+function badInputState(def: SurveyDefinition): State {
+  const survey = createSurvey(def, { seed });
+  const base = survey.getState();
+  const blocked: Record<string, Issue[]> = {};
   let found = false;
   for (const question of questionList(def)) {
-    if (!state.page.questions.includes(question.id)) continue;
+    if (!base.page.questions.includes(question.id)) continue;
     if (question.type === 'number') {
-      errors[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
+      blocked[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
       found = true;
     } else if (question.type === 'date') {
-      errors[question.id] = [issue('submission/invalid-date', `/answers/${question.id}`)];
+      blocked[question.id] = [issue('submission/invalid-date', `/answers/${question.id}`)];
       found = true;
-    } else if (question.required === true && question.type !== 'info') {
-      errors[question.id] = [issue('submission/missing-required', `/answers/${question.id}`)];
     }
   }
   if (!found) {
     const question = questionList(def).find(
-      (candidate) => state.page.questions.includes(candidate.id) && candidate.type !== 'info',
+      (candidate) => base.page.questions.includes(candidate.id) && candidate.type !== 'info',
     );
-    if (question !== undefined) errors[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
+    if (question !== undefined) blocked[question.id] = [issue('submission/wrong-shape', `/answers/${question.id}`)];
   }
-  return { ...state, errors };
+  if (Object.keys(blocked).length > 0) survey.next({ blocked });
+  return survey.getState();
 }
 
 function rankingMovedState(def: SurveyDefinition, state: State): { state: State; status: Record<string, string> } {
@@ -543,7 +544,7 @@ describe('react and dom markup parity', () => {
         { def, state: rankingMoved.state, optionOrder, rankingStatus: rankingMoved.status },
         'ranking moved',
       );
-      compareInput({ def, state: badInputState(def, base), optionOrder }, 'bad-input');
+      compareInput({ def, state: badInputState(def), optionOrder }, 'bad-input');
     });
   }
 
@@ -567,6 +568,29 @@ describe('react and dom markup parity', () => {
       },
       'mixed badInput and core errors',
     );
+  });
+
+  test('next({ blocked }) renders precedence messages without missing-required and matches dom', () => {
+    const def = loadFixture('e2e/fixtures/input-validity.json');
+    const survey = createSurvey(def, { seed });
+    survey.next({
+      blocked: {
+        opt_num: [issue('submission/wrong-shape', '/answers/opt_num')],
+        req_date: [issue('submission/invalid-date', '/answers/req_date')],
+      },
+    });
+    const input: RenderInput = {
+      def,
+      state: survey.getState(),
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+    };
+    compareInput(input, 'next({ blocked }) precedence');
+    const html = renderToString(createElement(SurveyView, { ctx: { input, handlers: dummyHandlers } }));
+    expect(html).toContain('data-sv-error-summary=""');
+    expect(html).toContain('Optional number: Enter a valid answer.');
+    expect(html).toContain('Required number: Answer this question.');
+    expect(html).toContain('Required date: Enter a real date in YYYY-MM-DD format.');
+    expect(html).not.toContain('Required date: Answer this question.');
   });
 
   test('ending screen matches dom markup', () => {

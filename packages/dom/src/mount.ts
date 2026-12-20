@@ -249,28 +249,9 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     }
     if (submitting || state.status !== 'in-progress') return;
     const blocked = collectBadInputs(root, questionById);
-    if (Object.keys(blocked).length > 0) {
-      const merged: Record<string, Issue[]> = { ...blocked };
-      const base = survey.toSubmission(`sha256:${'0'.repeat(64)}`);
-      const validation = validateSubmission(def, { ...base, answers: state.answers }, { types: options.types });
-      if (!validation.ok) {
-        const pageQuestions = new Set(state.page.questions);
-        for (const issue of validation.issues) {
-          if (!issue.path.startsWith('/answers/')) continue;
-          const key = issue.path.slice('/answers/'.length).split('/')[0] ?? '';
-          const id = key.split('.')[0] ?? '';
-          if (!pageQuestions.has(id) || Object.hasOwn(blocked, id)) continue;
-          (merged[id] ??= []).push(issue);
-        }
-      }
-      localErrors = merged;
-      paint();
-      focusIntentTarget('error-summary');
-      return;
-    }
     const previous = state;
     const handle = beginStep(
-      () => survey.next(),
+      () => survey.next({ blocked }),
       (mode) => {
         if (Object.keys(state.errors).length > 0) {
           paint();
@@ -287,9 +268,11 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         if (mode === 'fade') runFade(ui, root, options);
       },
     );
-    if (handle === null && Object.keys(state.errors).length > 0) {
+    if (handle === null) {
       paint();
-      focusIntentTarget('error-summary');
+      if (Object.keys(state.errors).length > 0) {
+        focusIntentTarget('error-summary');
+      }
     }
   }
 

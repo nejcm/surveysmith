@@ -97,12 +97,16 @@ export type ToSubmissionOptions = {
   startToken?: string;
 };
 
+export type NextOptions = {
+  blocked?: Record<string, Issue[]>;
+};
+
 export type Survey = {
   getState(): State;
   subscribe(listener: (state: State) => void): () => void;
   on<E extends keyof SurveyEventMap>(event: E, listener: (payload: SurveyEventMap[E]) => void): () => void;
   setAnswer(id: string, value: unknown): void;
-  next(): void;
+  next(options?: NextOptions): void;
   back(): void;
   toSubmission(hash: string, options?: ToSubmissionOptions): Submission;
   getOptionOrder(questionId: string): string[];

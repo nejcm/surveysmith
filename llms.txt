@@ -12,7 +12,7 @@
 - DOM example in JavaScript: `const renderTag = ({value, setAnswer}) => { const el = document.createElement('input'); el.value = value ?? ''; el.oninput = () => setAnswer(el.value); return {el, update(ctx) { el.value = ctx.value ?? '' }, focus() { el.focus() }} }`. Use `mount(target, def, { types: [tag], renderers: { tag: renderTag }, onSubmit })`.
 - React: use `<Survey definition={def} types={[tag]} renderers={{ tag: Tag }} onSubmit={onSubmit} />`. Bind `value` and `setAnswer` and spread `controlProps` on the input for labeling and focus.
 - For headless use, pass `{ types: [tag] }` to `createSurvey` or React's `useSurvey`.
-- Read `survey.getState()` then `const unsubscribe = survey.subscribe(render)` (automatic in React). Use `survey.setAnswer(id, value)`. `next()` and `back()` return void. Inspect `state.errors`, `canGoBack`, `isLastPage` and `status` after navigation.
+- Read `survey.getState()`, `const unsubscribe = survey.subscribe(render)` (automatic in React), `survey.setAnswer(id, value)`. `next()`/`back()` return void; check `state.errors` (page/blocked), `canGoBack`, `isLastPage` and `status` after navigation.
 - Once status is `complete` or `screen-out`, call `validateSubmission(def, survey.toSubmission(await hashDefinition(def)), { types: [tag] })`. Use only `result.clean` when `result.ok`. Pass the same types on the server.
 - [Authoring guide](docs/authoring.md): rules, errors, fixes and respondent prompt.
 - [Schema](schema/v1.json): JSON Schema for `schemaVersion: 1` survey definitions.
