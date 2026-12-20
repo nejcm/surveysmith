@@ -437,17 +437,17 @@ describe('Other selected without Other text', () => {
   });
 });
 
-describe('base behaviours preserved on purpose', () => {
-  test('Q1: multi with an authored other option and Other off drops the whole answer from clean answers', () => {
-    const options = [...abc, { value: 'other', label: 'Other' }];
-    const multi = definition(q({ type: 'multi', options }));
-    const single = definition(q({ type: 'single', options }));
-    const multiResult = validateSubmission(multi, submission({ q: ['a', 'other'] }));
-    const singleResult = validateSubmission(single, submission({ q: 'other' }));
-    expect(multiResult.ok && multiResult.clean.answers).toEqual({});
-    expect(singleResult.ok && singleResult.clean.answers).toEqual({ q: 'other' });
-  });
+test('Q1: multi and single keep an authored other option with Other off', () => {
+  const options = [...abc, { value: 'other', label: 'Other' }];
+  const multi = definition(q({ type: 'multi', options }));
+  const single = definition(q({ type: 'single', options }));
+  const multiResult = validateSubmission(multi, submission({ q: ['other', 'a'] }));
+  const singleResult = validateSubmission(single, submission({ q: 'other' }));
+  expect(multiResult.ok && multiResult.clean.answers).toEqual({ q: ['a', 'other'] });
+  expect(singleResult.ok && singleResult.clean.answers).toEqual({ q: 'other' });
+});
 
+describe('base behaviours preserved on purpose', () => {
   test('Q2: setAnswer clears by a different rule than emptiness', () => {
     expect(storedAfterSet(q({ type: 'text' }), '  ')).toBe('  ');
     expect(storedAfterSet(q({ type: 'grid', mode: 'single', ...gridShape }), { r1: '' })).toEqual({ r1: '' });

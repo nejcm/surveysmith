@@ -115,7 +115,7 @@ export function coreSourceAliasPlugin(rootDir: string): Bun.BunPlugin {
 }
 
 async function measureBytes(entry: SizeEntry): Promise<number> {
-  // write is supported at runtime but missing from the Bun 1.4.5 types.
+  // write is supported at runtime but missing from the Bun 1.5.0 types.
   const options = {
     entrypoints: [entry.entry],
     format: 'esm' as const,

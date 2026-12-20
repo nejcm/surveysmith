@@ -666,7 +666,7 @@ Rules:
 |---|---|---|
 | R1 | **YAML typing.** Checked locally with `yaml` 2.9.1: `- 0` becomes a number, `010` becomes 10, `1.0` becomes 1, and `- >90%` is a parse error. `Yes`, `no`, `on` stay strings. These shapes are ordinary survey options (counts, ranges, percentages, yes/no); the realistic fixture has all of them | Schema requires strings for `value` and `label`, so an unquoted number fails with a "quote it" hint. Docs say quote everything. Parse errors carry line and column |
 | R2 | **Another tool reads the YAML with a YAML 1.1 parser** (PyYAML in an analysis script) and turns `Yes` into `true` | Downstream tools read the normalized `survey.json` only. Lint warns on unquoted `yes/no/on/off/y/n` |
-| R3 | **Duplicate YAML keys silently overwrite.** Checked locally: Bun 1.4.5's built-in `Bun.YAML.parse` keeps the last value without an error; `yaml` 2.9.1 reports `DUPLICATE_KEY` | Use the `yaml` package, not Bun's parser. Fixture for it |
+| R3 | **Duplicate YAML keys silently overwrite.** Checked locally: Bun 1.5.0's built-in `Bun.YAML.parse` keeps the last value without an error; `yaml` 2.9.1 reports `DUPLICATE_KEY` | Use the `yaml` package, not Bun's parser. Fixture for it |
 | R4 | **Logic cycles and dead sections** | Forward-only rule makes cycles impossible. Reachability check. Limit: the check is structural; it does not prove two conditions can both be true |
 | R5 | **Browser and server disagree on visibility** | One implementation, the parity test, the hash check |
 | R6 | **Answer clearing surprises respondents** (concern 1) | Single pass, tested with chains. Changing to "drop at submit" later touches one function |

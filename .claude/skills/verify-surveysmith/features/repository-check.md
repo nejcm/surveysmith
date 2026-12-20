@@ -22,7 +22,7 @@
 Preconditions:
 
 - `bun install --frozen-lockfile` has run.
-- If [doctor](../SKILL.md#doctor) warns about Bun, use `bunx bun@1.4.5 install --frozen-lockfile` and `.claude/skills/verify-surveysmith/record.sh check -- bunx bun@1.4.5 run check` for size checks.
+- If [doctor](../SKILL.md#doctor) warns about Bun, use `bunx bun@1.5.0 install --frozen-lockfile` and `.claude/skills/verify-surveysmith/record.sh check -- bunx bun@1.5.0 run check` for size checks.
 
 - **Full gate.** Run `.claude/skills/verify-surveysmith/record.sh check -- bun run check`. Exit `0`, a `bun test` summary with `0 fail`, and no `FAIL` lines from size or dependency checks. About 5 seconds warm.
 - **Focused test.** Run `bun run build`, then `.claude/skills/verify-surveysmith/record.sh check-tests -- bun test <path>`. Exit `0` and `0 fail`.

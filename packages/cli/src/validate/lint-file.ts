@@ -162,6 +162,8 @@ function lintIssuesFor(definition: SurveyDefinition, booleanLikeScalars: Boolean
         case 'date':
         case 'slider':
           break;
+        default:
+          question satisfies never;
       }
     });
   });

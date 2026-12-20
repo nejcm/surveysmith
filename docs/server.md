@@ -1,6 +1,6 @@
 # Server handler and guards
 
-`@surveysmith/server` is the Fetch-standard submission endpoint for surveys built with `@surveysmith/core`. It has no runtime dependencies (`@surveysmith/core` is a peer dependency) and uses only Fetch, Streams, `TextEncoder`/`TextDecoder`, `AbortController`, and Web Crypto globals. It runs on Bun 1.4.5, Node 22+, and Cloudflare Workers.
+`@surveysmith/server` is the Fetch-standard submission endpoint for surveys built with `@surveysmith/core`. It has no runtime dependencies (`@surveysmith/core` is a peer dependency) and uses only Fetch, Streams, `TextEncoder`/`TextDecoder`, `AbortController`, and Web Crypto globals. It runs on Bun 1.5.0, Node 22+, and Cloudflare Workers.
 
 ## Quick start
 

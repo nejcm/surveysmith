@@ -1,6 +1,6 @@
 # Agent instructions
 
-`surveysmith` is a TypeScript monorepo for accessible, schema-validated surveys. It contains a headless `core` state machine, `dom` and `react` adapters, a Fetch-standard `server` submit handler, a `cli`, and `examples/sample-survey` as the first consumer. Packages are ESM-only and run on Bun 1.4.5 with Node 22+ targets.
+`surveysmith` is a TypeScript monorepo for accessible, schema-validated surveys. It contains a headless `core` state machine, `dom` and `react` adapters, a Fetch-standard `server` submit handler, a `cli`, and `examples/sample-survey` as the first consumer. Packages are ESM-only and run on Bun 1.5.0 with Node 22+ targets.
 
 ## Start here
 

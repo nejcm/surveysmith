@@ -554,8 +554,7 @@ export const BUILTIN: { readonly [T in BuiltinTypeName]: BuiltinType<Extract<Que
     clean(value, question) {
       if (!Array.isArray(value) || value.length === 0) return undefined;
       const ordered = orderMulti(question, value);
-      if (ordered.length === 0 || (ordered.includes('other') && !isOtherEnabled(question))) return undefined;
-      return ordered;
+      return ordered.length > 0 ? ordered : undefined;
     },
     operators: 'equality',
     contains: true,

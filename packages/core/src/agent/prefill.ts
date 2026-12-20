@@ -125,7 +125,7 @@ function coerceGrid(raw: unknown, question: QuestionGrid): unknown {
   return answered ? normalized : undefined;
 }
 
-// Kept apart from submission normalization on purpose: prefill rules differ (multi with an authored `other` option).
+// Prefill has its own table to exclude info and normalize validated URL values.
 const PREFILL_COERCERS: { readonly [T in Question['type']]: Coercer<Extract<Question, { type: T }>> | undefined } = {
   single: nonEmptyString,
   multi(raw, question) {
