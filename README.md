@@ -8,6 +8,19 @@ Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless s
 
 [Documentation](https://nejcm.github.io/surveysmith/) (pending Pages enablement) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
 
+## Features
+
+- **15 question types** — single and multi choice (with "Other" and exclusive options), grid, agree scale, short and long text, info blocks, dropdown, number, boolean, NPS, rating, date, slider and ranking.
+- **Branching and endings** — `visibleIf` conditions on sections and questions, forward-only `next` jumps, `complete` and `screen-out` endings, and optional pagination by section or question.
+- **Headless core** — the same state machine runs in the browser, in React and on the server; submissions are revalidated against visibility and answer rules, with answers to hidden questions rejected.
+- **DOM and React adapters** — accessible WCAG 2.2 AA markup, keyboard and screen-reader support, error summaries and focus handling, SSR and hydration for React.
+- **Server handler and guards** — Fetch-standard submit endpoint with definition-hash checks, body limits, honeypot, minimum time, Turnstile and rate-limit hooks.
+- **CLI authoring and results** — `validate`, `lint`, `prompt` and CSV `export`, with stable error codes, paths and hints.
+- **Agent workflow** — `llms.txt`, a `survey-setup` skill and respondent prompts that produce reviewable `#prefill=` links.
+- **Custom question types** — extend core with validators and register matching DOM or React renderers.
+- **Styling and flexibility** — optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields and an exit-transition hook.
+- **Small and self-contained** — zero runtime dependencies in `core`, `dom`, `server` and `react`, no hosted service and no storage lock-in.
+
 ## Agent-first
 
 A survey is a config file, and the tooling is built for an agent to write, validate and wire it:
