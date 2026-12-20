@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### DOM and React
+
+- Redesign the optional survey stylesheet as a responsive card with zinc surfaces, ink primary buttons, highlighted selections and automatic dark mode. All 25 existing tokens remain. Use the new `--sv-color-line` for subtle borders and `--sv-color-focus` for native selections and error summary links.
+
 ### Core
 
 - Dispatch built-in question types through a single internal descriptor table in `packages/core/src/builtin-types.ts` (answer state, validation, submission, conditions, operators, references and adapters), keep custom types on their separate path, give prefill its own coercion table in `agent/prefill.ts`, and document the built-in-type checklist in `docs/spec.md`. Public API and existing behavior are unchanged; `packages/core/test/type-contract.test.ts` pins the contract.
