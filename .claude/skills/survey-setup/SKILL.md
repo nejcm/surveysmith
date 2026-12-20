@@ -80,4 +80,4 @@ export function mountSurvey(target: HTMLElement) {
 - The client throws on a non-2xx response, and the server validates with the same definition and `types`.
 - On a survey already collecting responses, ids and option `value`s are unchanged; only labels changed. See step 7 of the [authoring loop](../../../docs/authoring.md#authoring-loop).
 - In a surveysmith checkout, `bun run verify:survey survey.yaml` exits `0`: it renders, answers, submits and runs axe. Add `--query name=value` for other branches.
-- Screen-reader and device checks are manual: [a11y checklist](../../../docs/a11y-checklist.md).
+- Screen-reader and device checks are manual: [a11y checklist](../../../internal/a11y-checklist.md).

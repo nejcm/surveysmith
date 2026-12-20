@@ -12,17 +12,6 @@ function run(...args: string[]) {
 
 const cli = (...args: string[]) => run('bun', 'packages/cli/dist/cli.js', ...args);
 
-const exceptions = [
-  ['docs/library-plan.md', '', 'survey.yaml ─', 'architecture diagram'],
-  ['docs/library-plan.md', '', 'Condition =', 'condition grammar'],
-  ['docs/library-plan.md', '', '{ if?:', 'branch grammar'],
-  ['docs/library-plan.md', '', '0 ─', 'dependency diagram'],
-  ['docs/library-plan.md', 'ts', '// core\ncreateSurvey(def,', 'historical API pseudocode, not valid TypeScript'],
-  ['docs/release.md', 'sh', 'bun run release:check', 'would recursively invoke the test suite and install packages'],
-  ['docs/release.md', 'sh', 'bun run pack:smoke -- --offline', 'requires a populated package manager cache'],
-  ['docs/release.md', 'sh', 'npm publish --provenance --access public', 'publishes packages to npm'],
-] as const;
-
 const exercises: Record<string, string> = {
   'README.md-2': 'ssr(Visit)',
   'site/react.md-1': 'ssr(Visit)',
@@ -118,6 +107,7 @@ test('repository markdown links resolve to files and headings', () => {
     'llms.txt',
     'examples/sample-survey/README.md',
     ...new Bun.Glob('docs/*.md').scanSync('.'),
+    ...new Bun.Glob('internal/*.md').scanSync('.'),
     ...new Bun.Glob('.claude/skills/**/*.md').scanSync('.'),
   ];
   for (const source of sources) {
@@ -154,20 +144,11 @@ test('documentation examples compile and run against the built packages', async 
       ),
     ];
 
-    const used = new Set<string>();
-    const markdown = [...new Bun.Glob('{docs,site}/**/*.md').scanSync('.')].toSorted();
+    const markdown = [...new Bun.Glob('{docs,site,internal}/**/*.md').scanSync('.')].toSorted();
     for (const path of ['README.md', 'llms.txt', '.claude/skills/survey-setup/SKILL.md', ...markdown]) {
       const examples = blocks(path);
       for (const [i, { code, language }] of examples.entries()) {
         const key = path + '-' + (i + 1);
-        const except = exceptions.find(
-          ([source, lang, start]) => source === path && language === lang && code.startsWith(start),
-        );
-        if (except) {
-          used.add(except[3]);
-          if (language === 'sh') run('bash', '-n', file('release.sh', code));
-          continue;
-        }
         switch (language) {
           case 'ts':
           case 'tsx':
@@ -188,7 +169,7 @@ test('documentation examples compile and run against the built packages', async 
           }
           case 'json': {
             const parsed = JSON.parse(code);
-            if (key === 'docs/spec.md-1' || key === 'docs/library-plan.md-5') {
+            if (key === 'docs/spec.md-1') {
               expect(parsed).toMatchObject({
                 schemaVersion: 1,
                 surveyId: expect.any(String),
@@ -197,7 +178,7 @@ test('documentation examples compile and run against the built packages', async 
               });
               break;
             }
-            if (key === 'docs/cli.md-3' || key === 'docs/library-plan.md-8') {
+            if (key === 'docs/cli.md-3') {
               const diagnostic = parsed.issues?.[0] ?? parsed;
               expect(diagnostic).toMatchObject({
                 code: 'logic/unknown-question',
@@ -248,7 +229,6 @@ test('documentation examples compile and run against the built packages', async 
         }
       }
     }
-    expect(used.size).toBe(exceptions.length);
     run('node_modules/.bin/tsc', '--noEmit', '-p', 'site');
     run('bun', file('run.mjs', modules.map((path) => 'await import("./' + basename(path) + '");').join('\n')));
   } finally {

@@ -6,5 +6,5 @@
   "printWidth": 120,
   "trailingComma": "all",
   "arrowParens": "always",
-  "ignorePatterns": ["dist", "build", "coverage", "bun.lock", "docs/library-plan.md", "docs/decisions.md"]
+  "ignorePatterns": ["dist", "build", "coverage", "bun.lock"]
 }

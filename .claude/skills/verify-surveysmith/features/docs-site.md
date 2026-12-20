@@ -12,7 +12,7 @@
 ## How to get to it (user POV)
 
 - Run `bun run site` and open `build/site/index.html`, or serve the checkout with `bun e2e/server.ts` and open `http://127.0.0.1:4173/build/site/`.
-- Deployment is described in [docs/release.md](../../../../docs/release.md#documentation-site).
+- `.github/workflows/pages.yml` builds and deploys `build/site/` to GitHub Pages on pushes to `main`.
 
 ## Driving it with bun run site and Playwright
 

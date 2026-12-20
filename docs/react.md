@@ -2,7 +2,7 @@
 
 `@surveysmith/react` renders the same accessible markup and behavior as `@surveysmith/dom` from a headless `@surveysmith/core` survey. It supports all 15 question types: `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
 
-The package has an empty `dependencies` field and peers on `@surveysmith/core` and React. Import `@surveysmith/react/styles.css` for the default styles. For Aurora, import `@surveysmith/react/themes/aurora.css` after it. The build copies both stylesheets from the DOM adapter. Neither loads automatically.
+The package has an empty `dependencies` field and peers on `@surveysmith/core` and React. Two built-in themes ship, both copied at build time from the DOM adapter and neither loaded automatically: the default in `styles.css` (zinc surfaces, ink buttons, indigo selection/focus) and Aurora in `themes/aurora.css` (lavender-to-peach wash, layered borders and shadows, pill buttons), imported after the default. Both follow the system light or dark preference.
 
 For TypeScript with React 19, install `@types/react@19` and `@types/react-dom@19` as dev dependencies. The latter supplies declarations for `react-dom/client` and `react-dom/server`.
 

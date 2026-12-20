@@ -6,7 +6,7 @@
 
 Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless state machine drives DOM and React forms, follows conditional branches and rechecks every submission on the server. You choose where responses are stored; no hosted service or builder UI.
 
-[Documentation](https://nejcm.github.io/surveysmith/) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
+[Live docs and demos](https://nejcm.github.io/surveysmith/) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
 
 ## Features
 
@@ -18,7 +18,7 @@ Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless s
 - **CLI authoring and results** — `validate`, `lint`, `prompt` and CSV `export`, with stable error codes, paths and hints.
 - **Agent workflow** — `llms.txt`, a `survey-setup` skill and respondent prompts that produce reviewable `#prefill=` links.
 - **Custom question types** — extend core with validators and register matching DOM or React renderers.
-- **Styling and flexibility** — optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields and an exit-transition hook.
+- **Styling and flexibility** — two built-in themes (the default and Aurora), optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields and an exit-transition hook.
 - **Small and self-contained** — zero runtime dependencies in `core`, `dom`, `server` and `react`, no hosted service and no storage lock-in.
 
 ## Agent-first
@@ -31,17 +31,19 @@ A survey is a config file, and the tooling is built for an agent to write, valid
 
 ## Install
 
-ES modules, Node 22+ or Bun 1.5.0. These packages are awaiting their [first npm release](docs/release.md). After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring, `@surveysmith/server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
+ES modules, Node 22+ or Bun 1.5.0. These packages are awaiting their first npm release. After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring, `@surveysmith/server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
 
 ### From a checkout
 
 Run `bun install --frozen-lockfile` and `bun run build` at the repository root. Use `bun packages/cli/dist/cli.js` in place of `surveysmith`, for example `bun packages/cli/dist/cli.js validate site/survey.json --json`.
 
-The root has no `@surveysmith/*` aliases. For a scratch file at the root, import `./packages/core/dist/index.js` or `./packages/dom/dist/index.js` and the corresponding CSS from `./packages/dom/dist/styles.css`. To use the package imports below unchanged, put the file under `site/` where Bun and TypeScript read [the local path mappings](site/tsconfig.json). Run `bun run site` to build the docs and demos in `build/site/`.
+The root has no `@surveysmith/*` aliases. For a scratch file at the root, import `./packages/core/dist/index.js` or `./packages/dom/dist/index.js` and the corresponding CSS from `./packages/dom/dist/styles.css` (or `./packages/dom/dist/themes/aurora.css` after it for Aurora). To use the package imports below unchanged, put the file under `site/` where Bun and TypeScript read [the local path mappings](site/tsconfig.json). Run `bun run site` to build the docs and demos in `build/site/`.
 
 ## Quick start
 
 Choose one adapter in a browser project with CSS imports. For DOM, put `<div id="survey"></div>` in the page. Both examples keep answers local. Replace the callback with an awaited POST to a [server handler](docs/server.md) and throw on failure so the respondent can retry.
+
+The [live docs and demos](https://nejcm.github.io/surveysmith/) run on GitHub Pages, including the [interactive quick-start form](https://nejcm.github.io/surveysmith/quick-start.html#mount-the-form). The sample Worker is not publicly deployed yet.
 
 ```ts
 import { mount } from '@surveysmith/dom';
@@ -83,14 +85,14 @@ For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate s
 - [CLI](docs/cli.md) — validate, lint, export and prompt
 - [React](docs/react.md) — component, hook, SSR and hydration
 - [Server](docs/server.md) — Fetch submit handler, guards and Workers deployment
-- [Styling](site/styling.md) — CSS variables, cascade layers and stable selectors
+- [Styling](site/styling.md) — default and Aurora themes, CSS variables, cascade layers and stable selectors
 - [Custom types](site/custom.md) — `defineQuestionType` and renderers
 - [Specification](docs/spec.md) — conditions, prefill, validation and CSV
-- [Agent index](llms.txt) · [Design plan](docs/library-plan.md) · [MIT license](LICENSE)
+- [Agent index](llms.txt) · [MIT license](LICENSE)
 
 ## Styling and browsers
 
-Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). The optional stylesheet uses cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the import for your own theme. For [Aurora](site/styling.md#aurora-theme), load the adapter’s `themes/aurora.css` after `styles.css`.
+Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). Two built-in themes ship: the default (zinc surfaces, ink buttons, indigo selection/focus, automatic dark mode) in `styles.css`, and Aurora (lavender-to-peach wash, layered borders and shadows, pill buttons, automatic dark mode) in `themes/aurora.css`, imported after the default. Both use cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the stylesheet for your own theme. See [styling](site/styling.md).
 
 Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Chromium and WebKit, including 320 px widths. Physical iOS Safari and Android Chrome checks remain manual.
 

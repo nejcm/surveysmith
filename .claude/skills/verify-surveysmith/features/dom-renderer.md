@@ -33,4 +33,4 @@ Preconditions:
 - Playwright reuses any server already listening on 4173 or 4174, even one from another worktree serving other code. Run `doctor.sh` first.
 - The server serves `dist/`; without `bun run build` the specs test old code.
 - ARIA snapshots in `e2e/__snapshots__/` are shared across projects; update them with `--update-snapshots` on `chromium-desktop` only and review the diff.
-- Screen-reader and device behavior is in [docs/a11y-checklist.md](../../../../docs/a11y-checklist.md) and needs a human.
+- Screen-reader and device behavior is in [internal/a11y-checklist.md](../../../../internal/a11y-checklist.md) and needs a human.

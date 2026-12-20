@@ -6,7 +6,7 @@ In the checkout, put scratch files in `site/` so Bun and TypeScript resolve pack
 
 ## Mount the form
 
-Save [survey.json](survey.json) beside your entry point. Add `<div id="demo"></div><output id="receipt"></output>` to your HTML. Import `@surveysmith/dom/styles.css` for the optional [theme](styling.md). Run this TypeScript after the elements exist.
+Save [survey.json](survey.json) beside your entry point. Add `<div id="demo"></div><output id="receipt"></output>` to your HTML. Import `@surveysmith/dom/styles.css` for the default [theme](styling.md), or import `@surveysmith/dom/themes/aurora.css` after it for the [Aurora theme](styling.md#aurora-theme). Run this TypeScript after the elements exist.
 
 [View source](demo.ts)
 

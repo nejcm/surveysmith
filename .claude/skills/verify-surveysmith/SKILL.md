@@ -27,7 +27,7 @@ Run the narrowest route while working, then `bun run check` before reporting don
 - Layout or styling changes add `chromium-320`, `chromium-375`, `chromium-zoom-200`, `webkit-320` and `webkit-375`, or their `*-react-*` equivalents. Only Chromium has a `-zoom-200` project.
 - Run only Chromium and WebKit projects; the config defines no others.
 - CI still runs the full suite. Do not weaken a check or skip a hook to get green; fix the cause.
-- Screen-reader and device checks are manual: [docs/a11y-checklist.md](../../../docs/a11y-checklist.md). Name them as not run unless a human ran them.
+- Screen-reader and device checks are manual: [internal/a11y-checklist.md](../../../internal/a11y-checklist.md). Name them as not run unless a human ran them.
 
 ## Launch
 

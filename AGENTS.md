@@ -4,11 +4,10 @@
 
 ## Start here
 
-- [Quick start](README.md), [configuration](site/config.md) and [custom types](site/custom.md); `bun run site` builds them into `build/site/` ([Pages deployment](docs/release.md#documentation-site)).
-- Read [docs/library-plan.md](docs/library-plan.md) before changing behavior; it is the design plan and phase map.
+- [Quick start](README.md), [configuration](site/config.md) and [custom types](site/custom.md); `bun run site` builds them into `build/site/`; `.github/workflows/pages.yml` deploys it to GitHub Pages.
+- User-facing docs live in `site/`, `docs/` and `README.md` and describe API behavior and usage. Keep contributor notes in `internal/` and out of the user docs.
 - React adapter usage: [docs/react.md](docs/react.md).
-- Manual screen-reader and device checks: [docs/a11y-checklist.md](docs/a11y-checklist.md).
-- Read [docs/decisions.md](docs/decisions.md) for the fixed decisions the plan is built on.
+- Manual screen-reader and device checks: [internal/a11y-checklist.md](internal/a11y-checklist.md).
 - Server handler, guards and deployment notes: [docs/server.md](docs/server.md).
 - Adding a built-in question type: follow the checklist in [docs/spec.md](docs/spec.md#adding-a-built-in-type).
 - Authoring or editing a survey definition: read [llms.txt](llms.txt) and [docs/authoring.md](docs/authoring.md), and use the `surveysmith validate` / `surveysmith lint` / `surveysmith prompt` loop.
