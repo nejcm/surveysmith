@@ -1,6 +1,6 @@
 # surveysmith
 
-Write one definition for your form and your server. Choose a DOM or React view, then send validated answers to your own storage.
+Write one definition for your form and your server, by hand or with a coding agent. Choose a DOM or React view, then send validated answers to your own storage.
 
 [Build your first survey](quick-start.md) or [explore the 15 question types](config.md#question-types).
 
@@ -12,3 +12,11 @@ Choose **Yes** to reveal a follow-up. Switch to **No** and submit to see which a
 <output id="receipt"></output>
 
 [Read the definition](config.md#example) · [Style the form](styling.md) · [Check submissions](server.md)
+
+## Hand it to your agent
+
+A survey is one YAML or JSON file, so a coding agent can write it from a plain description. Paste a prompt like this into your agent:
+
+> Read https://nejcm.github.io/surveysmith/llms.txt. Create a surveysmith survey that asks our event attendees about the venue, the talks and the food. Validate and lint it until both pass, then mount it with the DOM adapter and add a submit endpoint.
+
+The agent follows [llms.txt](../llms.txt): it writes the definition, fixes each issue `surveysmith validate` reports by its stable code, and keeps the printed hash with the JSON. To go live, the [server handler](server.md) runs on any Fetch-standard runtime, and the sample Cloudflare Worker with D1 storage includes step-by-step deploy instructions. See [Authoring with agents](authoring.md) for the full loop.

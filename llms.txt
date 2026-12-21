@@ -20,7 +20,7 @@
 - [CLI reference](docs/cli.md): `validate`, `lint`, `export`, `prompt`.
 - [Specification](docs/spec.md): conditions, prefill, validation and CSV.
 - [React adapter](docs/react.md): hook, component, SSR and hydration.
-- [Server handler](docs/server.md): submit endpoint, guards and Cloudflare Workers deployment notes.
+- [Server handler](docs/server.md) and [Worker deploy steps](examples/sample-survey/README.md#deploy).
 
 ## Authoring loop
 
