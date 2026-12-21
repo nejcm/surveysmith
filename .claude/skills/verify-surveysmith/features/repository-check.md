@@ -8,7 +8,7 @@
 - `check-gen` confirms `packages/core/src/types.generated.ts` matches `schema/v1.json`.
 - `check-style` runs `oxfmt --check` and both oxlint configs.
 - `check-types` typechecks packages, scripts, e2e, the example and the site.
-- `check-tests` runs `bun test`, including the docs test that builds the site, compiles fenced examples and resolves markdown links and headings.
+- `check-tests` runs `bun test`, including the docs test that builds the site, compiles fenced examples and resolves markdown links and headings, and `scripts/release.test.ts` for commit parsing, bump rules, `release-as`, changelog cutting, manifest/range rewrites and lockfile diff checks.
 - `check-size` enforces size budgets.
 - `check-deps` enforces the dependency policy.
 

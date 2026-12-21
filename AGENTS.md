@@ -11,6 +11,7 @@
 - Server handler, guards and deployment notes: [docs/server.md](docs/server.md).
 - Adding a built-in question type: follow the checklist in [docs/spec.md](docs/spec.md#adding-a-built-in-type).
 - Authoring or editing a survey definition: read [llms.txt](llms.txt) and [docs/authoring.md](docs/authoring.md), and use the `surveysmith validate` / `surveysmith lint` / `surveysmith prompt` loop.
+- Releases: [internal/releasing.md](internal/releasing.md).
 
 ## Constraints
 
@@ -22,6 +23,7 @@
 - `.research/` is local scratch; never commit it.
 - CI pins actions by SHA, except the e2e Playwright container image: its tag tracks `@playwright/test` in `bun.lock` via `scripts/ci-changes.ts` so browsers always match the test runner.
 - Approved dev dependencies: `typescript`, `@types/bun`, `oxlint`, `oxfmt`, `ajv`, `json-schema-to-typescript`, `@playwright/test`, `@axe-core/playwright`, `wrangler`, `react`, `react-dom`, `@types/react`, `knip`, `publint`, `@arethetypeswrong/cli`. Approved runtime dependencies for `cli` only: `yaml` and a JSON Schema validator. Ask before adding anything else.
+- Keep `CHANGELOG.md` `## Unreleased` current for user-facing changes. Commits and PR titles that affect packages or `schema/` must use Conventional Commits (for example `feat:`, `fix:`, `perf:`, `revert:`, with `!` or a `BREAKING CHANGE:` footer for breaks) because releases are cut from them; see [internal/releasing.md](internal/releasing.md).
 
 ## Commands
 
@@ -35,6 +37,7 @@
 | Pack check            | `bun run pack:check`            |
 | Pack smoke            | `bun run pack:smoke`            |
 | Release check         | `bun run release:check`         |
+| Release dry run       | `bun run release -- --dry-run`  |
 | Generate types        | `bun run gen:types`             |
 | Generated types check | `bun run gen:check`             |
 | Typecheck             | `bun run typecheck`             |
