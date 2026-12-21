@@ -1,4 +1,4 @@
-import { MAX_CONDITION_DEPTH } from '@surveysmith/core/validate';
+import { MAX_CONDITION_DEPTH } from '@nejcm/surveysmith-core/validate';
 import type { Issue } from '../types.js';
 import { addAjvIssues } from './ajv-errors.js';
 import {

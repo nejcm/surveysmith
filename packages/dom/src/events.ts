@@ -1,5 +1,5 @@
-import type { Issue, Question, State, Survey } from '@surveysmith/core';
-import { SV_ATTR, SV_CLASS, answerAt, mergeGridRowAnswer, moveRankingItem } from '@surveysmith/core/adapter';
+import type { Issue, Question, State, Survey } from '@nejcm/surveysmith-core';
+import { SV_ATTR, SV_CLASS, answerAt, mergeGridRowAnswer, moveRankingItem } from '@nejcm/surveysmith-core/adapter';
 import { focusCustomControl, type Controls } from './custom-control.js';
 
 type ApplyAnswer = (id: string, value: unknown, keepRankingStatus?: boolean) => void;

@@ -1,10 +1,17 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { Question } from '@surveysmith/core';
+import type { Question } from '@nejcm/surveysmith-core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, markAttr, prefilledKeyMatches, textInputId } from '@surveysmith/core/adapter';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  markAttr,
+  prefilledKeyMatches,
+  textInputId,
+} from '@nejcm/surveysmith-core/adapter';
 
 type QuestionLongtext = Extract<Question, { type: 'longtext' }>;
 

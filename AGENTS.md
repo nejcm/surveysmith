@@ -15,7 +15,7 @@
 
 ## Constraints
 
-- Keep runtime dependencies small. `core`, `dom`, `server` and `react` must keep an empty `dependencies` field; `dom`, `server` and `react` declare `@surveysmith/core` as a peer dependency, `react` also peers on `react`, and `cli` may depend on `@surveysmith/core`, `yaml` and a JSON Schema validator.
+- Keep runtime dependencies small. `core`, `dom`, `server` and `react` must keep an empty `dependencies` field; `dom`, `server` and `react` declare `@nejcm/surveysmith-core` as a peer dependency, `react` also peers on `react`, and `cli` may depend on `@nejcm/surveysmith-core`, `yaml` and a JSON Schema validator.
 - Never commit secrets, local environment files (`.dev.vars`, `.env`), generated credentials, or real user data. Never read or print `.env` or `.dev.vars`.
 - Never bypass checks (`--no-verify`, skip flags); fix the cause.
 - Always ask before anything irreversible or outward-facing: publish, release, force-push, deleting data.

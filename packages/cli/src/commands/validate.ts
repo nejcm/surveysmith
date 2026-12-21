@@ -1,4 +1,4 @@
-import { hashDefinition, type SurveyDefinition } from '@surveysmith/core';
+import { hashDefinition, type SurveyDefinition } from '@nejcm/surveysmith-core';
 import { resolve } from 'node:path';
 import { sameExistingFile, writeFileAtomic } from '../atomic.js';
 import { errorMessage, formatDiagnostic, jsonOutput, usageError } from '../format.js';

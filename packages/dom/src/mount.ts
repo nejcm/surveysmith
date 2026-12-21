@@ -7,9 +7,9 @@ import type {
   Submission,
   Survey,
   SurveyDefinition,
-} from '@surveysmith/core';
-import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
-import { parsePrefill } from '@surveysmith/core/agent';
+} from '@nejcm/surveysmith-core';
+import { createSurvey, hashDefinition, validateSubmission } from '@nejcm/surveysmith-core';
+import { parsePrefill } from '@nejcm/surveysmith-core/agent';
 import type { Renderer, TreeInput } from './render/types.js';
 import type { VNode } from './vdom.js';
 import { assertRenderable } from './render/helpers.js';
@@ -41,7 +41,7 @@ import {
   type FocusIntent,
   type RevealMode,
   type TransitionHandle,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import {
   onInput,
   onChange,

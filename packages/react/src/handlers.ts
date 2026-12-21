@@ -1,4 +1,4 @@
-import type { Issue, Question, QuestionRanking, Survey, SurveyDefinition } from '@surveysmith/core';
+import type { Issue, Question, QuestionRanking, Survey, SurveyDefinition } from '@nejcm/surveysmith-core';
 import type { MouseEvent } from 'react';
 import { findElementById } from './dom-effects.js';
 import type { ControlElement, SurveyHandlers } from './render/context.js';
@@ -11,7 +11,7 @@ import {
   orderedOptions,
   rankingMoveId,
   rankingOrder,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 
 function controlWheel(question: Question, event: { currentTarget: HTMLInputElement }): void {
   if (question.type !== 'number') return;

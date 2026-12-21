@@ -1,4 +1,4 @@
-import type { SubmissionLimitStore } from '@surveysmith/server';
+import type { SubmissionLimitStore } from '@nejcm/surveysmith-server';
 import type { D1Database } from './env';
 
 const CONSUME_SQL = `INSERT INTO submission_limits (key, window_start, count) VALUES (?1, ?2, 1)

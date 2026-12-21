@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Question, SurveyDefinition } from '@surveysmith/core';
+import type { Question, SurveyDefinition } from '@nejcm/surveysmith-core';
 
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];

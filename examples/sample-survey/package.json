@@ -1,5 +1,5 @@
 {
-  "name": "@surveysmith/sample-survey",
+  "name": "@nejcm/surveysmith-sample-survey",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,9 +13,9 @@
     "e2e:server": "bun scripts/e2e-server.ts"
   },
   "devDependencies": {
-    "@surveysmith/core": "workspace:*",
-    "@surveysmith/dom": "workspace:*",
-    "@surveysmith/server": "workspace:*",
+    "@nejcm/surveysmith-core": "workspace:*",
+    "@nejcm/surveysmith-dom": "workspace:*",
+    "@nejcm/surveysmith-server": "workspace:*",
     "wrangler": "^4.176.0"
   }
 }

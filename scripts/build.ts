@@ -16,25 +16,25 @@ const builds = [
     package: 'dom',
     entrypoints: ['src/index.ts'],
     target: 'browser' as const,
-    external: ['@surveysmith/core', '@surveysmith/core/*'],
+    external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*'],
   },
   {
     package: 'react',
     entrypoints: ['src/index.ts'],
     target: 'browser' as const,
-    external: ['@surveysmith/core', '@surveysmith/core/*', 'react', 'react/*'],
+    external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*', 'react', 'react/*'],
   },
   {
     package: 'server',
     entrypoints: ['src/index.ts'],
     target: 'node' as const,
-    external: ['@surveysmith/core', '@surveysmith/core/*'],
+    external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*'],
   },
   {
     package: 'cli',
     entrypoints: ['src/cli.ts'],
     target: 'node' as const,
-    external: ['@surveysmith/core', '@surveysmith/core/*', 'ajv', 'yaml'],
+    external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*', 'ajv', 'yaml'],
   },
 ];
 

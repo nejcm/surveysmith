@@ -156,7 +156,7 @@ export function setLockstepVersion(manifest: PackageManifest, version: string): 
     const dependencies: Record<string, unknown> = { ...value };
     let changed = false;
     for (const name of Object.keys(dependencies)) {
-      if (name.startsWith('@surveysmith/')) {
+      if (name.startsWith('@nejcm/surveysmith-')) {
         dependencies[name] = `^${version}`;
         changed = true;
       }
@@ -185,7 +185,7 @@ export function lockfileDiffViolations(diff: string, fromVersion: string, toVers
     const expected = line.startsWith('-') ? fromVersion : toVersion;
     const content = line.slice(1).trim();
     const versionMatch = /^"version": "([^"]+)",?$/u.exec(content);
-    const rangeMatch = /^"@surveysmith\/[a-z0-9-]+": "\^([^"]+)",?$/u.exec(content);
+    const rangeMatch = /^"@nejcm\/surveysmith-[a-z0-9-]+": "\^([^"]+)",?$/u.exec(content);
     if (versionMatch?.[1] === expected || rangeMatch?.[1] === expected) continue;
     violations.push(line);
   }

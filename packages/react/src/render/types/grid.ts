@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionGrid } from '@surveysmith/core';
+import type { QuestionGrid } from '@nejcm/surveysmith-core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { gridRowInvalid, questionAttrs, questionChrome } from '../errors.js';
@@ -13,7 +13,7 @@ import {
   markAttr,
   resolveLocalizedText,
   surveyPrefix,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 
 export function GridRenderer({ question: rawQuestion, headingTag, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionGrid;

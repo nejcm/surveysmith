@@ -32,7 +32,7 @@ Run the narrowest route while working, then `bun run check` before reporting don
 ## Launch
 
 - Install once with `bun install --frozen-lockfile`.
-- `bun test <path>` resolves `@surveysmith/*` imports to `packages/*/dist`, and `bunx playwright test` serves `dist/`. Neither builds. Run `bun run build` after editing a package and before either. `bun run check`, `bun run site`, `bun run e2e:example` and `bun run verify:survey` build first.
+- `bun test <path>` resolves `@nejcm/surveysmith-*` imports to `packages/*/dist`, and `bunx playwright test` serves `dist/`. Neither builds. Run `bun run build` after editing a package and before either. `bun run check`, `bun run site`, `bun run e2e:example` and `bun run verify:survey` build first.
 - Playwright starts `bun e2e/server.ts` itself on `127.0.0.1:4173` (DOM fixtures) and `127.0.0.1:4174` (React fixtures, `E2E_REACT_FIXTURE=1`). It is ready when `/packages/dom/demo/` answers. Override the ports with `E2E_PORT` and `E2E_REACT_PORT`.
 - `bun run e2e:example` starts the sample Worker with `wrangler dev` on `127.0.0.1:8788` (`E2E_EXAMPLE_PORT`) with fresh local D1 state in `examples/sample-survey/.wrangler/e2e-state` and test-only secrets. It never reuses a running server.
 - `bun run verify:survey` needs no server: it routes `http://localhost:4199` requests to checkout files inside headless Chromium.

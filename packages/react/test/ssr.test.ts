@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SurveyDefinition } from '@surveysmith/core';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
 import { createElement, memo, forwardRef } from 'react';
 import { renderToString } from 'react-dom/server';
 import {

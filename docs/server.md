@@ -1,12 +1,12 @@
 # Server handler and guards
 
-`@surveysmith/server` is the Fetch-standard submission endpoint for surveys built with `@surveysmith/core`. It has no runtime dependencies (`@surveysmith/core` is a peer dependency) and uses only Fetch, Streams, `TextEncoder`/`TextDecoder`, `AbortController`, and Web Crypto globals. It runs on Bun 1.5.0, Node 22+, and Cloudflare Workers.
+`@nejcm/surveysmith-server` is the Fetch-standard submission endpoint for surveys built with `@nejcm/surveysmith-core`. It has no runtime dependencies (`@nejcm/surveysmith-core` is a peer dependency) and uses only Fetch, Streams, `TextEncoder`/`TextDecoder`, `AbortController`, and Web Crypto globals. It runs on Bun 1.5.0, Node 22+, and Cloudflare Workers.
 
 ## Quick start
 
 ```ts
-import { createSubmitHandler, honeypot, minTime } from '@surveysmith/server';
-import type { Submission, SurveyDefinition } from '@surveysmith/core';
+import { createSubmitHandler, honeypot, minTime } from '@nejcm/surveysmith-server';
+import type { Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
 
 export function endpoint(
   definition: SurveyDefinition,
@@ -91,7 +91,7 @@ A guard is `{ name: string, check(context): GuardResult | Promise<GuardResult> }
 ### `honeypot(options?)`
 
 ```ts
-import { honeypot } from '@surveysmith/server';
+import { honeypot } from '@nejcm/surveysmith-server';
 
 honeypot({ field: 'honeypot' });
 ```
@@ -101,7 +101,7 @@ Reads `meta.client[field]`. Missing, `null`, or `""` accepts. Any other value (n
 ### `minTime(options)` and `issueStartToken(secret)`
 
 ```ts
-import { minTime, issueStartToken } from '@surveysmith/server';
+import { minTime, issueStartToken } from '@nejcm/surveysmith-server';
 
 export async function timing(secret: string) {
   return { guard: minTime({ secret, seconds: 3 }), token: await issueStartToken(secret) };
@@ -117,21 +117,21 @@ Missing, empty, malformed, forged, wrong-secret, tampered-signature or tampered-
 ### `turnstile(options)`
 
 ```ts
-import { turnstile } from '@surveysmith/server';
+import { turnstile } from '@nejcm/surveysmith-server';
 
 export function challenge(secret: string) {
   return turnstile({ secret, field: 'cf-turnstile-response', timeoutMs: 5000 });
 }
 ```
 
-Optional `remoteip(request)` returns an IP string or undefined. To replace the default global fetch, pass `fetch`. Its type `TurnstileFetch` is exported from `@surveysmith/server`. Reads token from `meta.client[field]`; it must be a non-empty string of at most 2048 characters (otherwise rejects without calling siteverify). Sends `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` with `content-type: application/json` and JSON body `{ secret, response }`, adding `remoteip` when the option returns a non-empty string. Accepts only a 2xx response whose JSON is an object with `success === true`; non-2xx response bodies are cancelled and ignored. Non-2xx, invalid/non-object JSON, `success` not `true`, network errors, thrown fetch errors, and timeouts all fail closed with `400` `submission/turnstile-failed` at `""`. The request is bounded by `AbortController` and a timeout race, so a hung fetch rejects even if it ignores the abort signal. No secret, token, Cloudflare error code, or exception text is returned in the response body or headers.
+Optional `remoteip(request)` returns an IP string or undefined. To replace the default global fetch, pass `fetch`. Its type `TurnstileFetch` is exported from `@nejcm/surveysmith-server`. Reads token from `meta.client[field]`; it must be a non-empty string of at most 2048 characters (otherwise rejects without calling siteverify). Sends `POST https://challenges.cloudflare.com/turnstile/v0/siteverify` with `content-type: application/json` and JSON body `{ secret, response }`, adding `remoteip` when the option returns a non-empty string. Accepts only a 2xx response whose JSON is an object with `success === true`; non-2xx response bodies are cancelled and ignored. Non-2xx, invalid/non-object JSON, `success` not `true`, network errors, thrown fetch errors, and timeouts all fail closed with `400` `submission/turnstile-failed` at `""`. The request is bounded by `AbortController` and a timeout race, so a hung fetch rejects even if it ignores the abort signal. No secret, token, Cloudflare error code, or exception text is returned in the response body or headers.
 
 This guard checks only `success`; it does not verify `hostname` or `action`. If one sitekey is shared across hostnames or widgets, validate those fields in a [custom guard](#custom-guards) or use a dedicated sitekey per deployment. The page must load the widget and copy its token into the submission; see [Turnstile](#turnstile).
 
 ### `rateLimit(options)`
 
 ```ts
-import { createMemoryRateLimiter, rateLimit } from '@surveysmith/server';
+import { createMemoryRateLimiter, rateLimit } from '@nejcm/surveysmith-server';
 
 rateLimit({ limiter: createMemoryRateLimiter({ limit: 30 }), retryAfterSeconds: 60 });
 ```
@@ -194,8 +194,15 @@ period = 60
 
 ```ts
 // src/worker.ts
-import { createSubmitHandler, honeypot, issueStartToken, minTime, rateLimit, turnstile } from '@surveysmith/server';
-import type { Submission, SurveyDefinition } from '@surveysmith/core';
+import {
+  createSubmitHandler,
+  honeypot,
+  issueStartToken,
+  minTime,
+  rateLimit,
+  turnstile,
+} from '@nejcm/surveysmith-server';
+import type { Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
 import definition from './survey.json';
 
 interface Env {
@@ -297,7 +304,7 @@ mount(document.getElementById('survey'), definition, {
 
 `mount` treats a resolved `onSubmit` as success and renders the ending screen, so the example must `await fetch` and throw on every non-2xx; returning the `Response` directly would silently accept 400/409/429/500. `mount` catches the rejection and shows its generic error summary with a `Try again` button; the thrown message is not displayed. Status handling: `400` is a validation or guard rejection (read `issues[0].code` from the JSON body; for `submission/min-time` keep the page and retry, refreshing the start token only if it is older than 24 hours; for `submission/turnstile-failed` call `window.turnstile?.reset()` so retry sends a fresh single-use token); `409` `submission/hash-mismatch` means the definition changed and the respondent must reload the page; `429` `submission/rate-limited` includes `Retry-After` seconds to wait before retrying (this example's burst `rateLimit` runs before `turnstile`, so the token is still unspent; a [per-respondent limit](#per-respondent-limits) runs after `turnstile` and spends it, so reset the widget on its `429`); `5xx` and failed `fetch('/submit')` calls are retryable after `window.turnstile?.reset()`. For custom messages or automatic reload on 409, inspect the status in your own submit wrapper or add a page-level UI around `mount`. The example caches the handler per `env` object in a `WeakMap` so `definitionHash` is reused across requests, `inlineJson` escapes `<` to `\u003c` so survey text containing `</script>` cannot break out of the inline module script, and `escapeHtml` keeps the site key from breaking out of its attribute. `onSubmit` stores only `outcome` and `prefilled` from `meta`, dropping the start token (replayable for 24 hours) and `meta.client` (the honeypot value and the Turnstile token).
 
-The snippet assumes the survey definition JSON and `@surveysmith/dom` bundle are served as static assets and that a D1 `responses` table exists; the full example app is [examples/sample-survey](../examples/sample-survey/README.md). Secrets come from Worker secrets, never client code; only the Turnstile site key is public. Keep siteverify and start-token secrets server-side, and never log them. The worker uses Fetch/WebCrypto globals only and needs no Node compatibility flags beyond a recent compatibility date.
+The snippet assumes the survey definition JSON and `@nejcm/surveysmith-dom` bundle are served as static assets and that a D1 `responses` table exists; the full example app is [examples/sample-survey](../examples/sample-survey/README.md). Secrets come from Worker secrets, never client code; only the Turnstile site key is public. Keep siteverify and start-token secrets server-side, and never log them. The worker uses Fetch/WebCrypto globals only and needs no Node compatibility flags beyond a recent compatibility date.
 
 ## Custom guards
 
@@ -306,7 +313,7 @@ Any object matching `Guard` can go in `guards`. A guard that throws or rejects f
 Many CAPTCHA providers, including hCaptcha and reCAPTCHA, verify tokens with a server-side siteverify call. If yours takes form-encoded `secret` and `response` fields and returns JSON `success`, the guard below fits; take the URL, any extra fields (for example a sitekey or expected hostname), and the widget's token field name from the provider's docs:
 
 ```ts
-import type { Guard } from '@surveysmith/server';
+import type { Guard } from '@nejcm/surveysmith-server';
 
 export function siteverify(name: string, url: string, secret: string, field: string): Guard {
   const rejected = {
@@ -337,7 +344,7 @@ A network error or timeout here throws and becomes a `500`. For a self-hosted pr
 `RateLimiter` is `{ limit({ key }): Promise<{ success: boolean }> }`. Share its state across every instance that serves the endpoint, and make the check-and-increment atomic so concurrent requests cannot both take the last slot. A fixed-window limiter for SQLite (the `Database` shape matches `bun:sqlite`):
 
 ```ts
-import type { RateLimiter } from '@surveysmith/server';
+import type { RateLimiter } from '@nejcm/surveysmith-server';
 
 type Database = { run(sql: string): unknown; query(sql: string): { get(...params: unknown[]): unknown } };
 
@@ -369,7 +376,7 @@ A rejected call matches no row, so it changes nothing. With Redis, send `SET <ke
 `submissionLimit(options)` accepts at most `max` submissions per respondent network for each survey, either forever or per window:
 
 ```ts
-import { createMemorySubmissionLimitStore, submissionLimit } from '@surveysmith/server';
+import { createMemorySubmissionLimitStore, submissionLimit } from '@nejcm/surveysmith-server';
 
 export const oncePerHalfHour = (secret: string) =>
   submissionLimit({ limit: '1/1800', secret, store: createMemorySubmissionLimitStore() });
@@ -407,4 +414,4 @@ Respondents behind one address (offices, schools, carrier NAT) share a limit, an
 
 `bun test packages/server` covers the gate, body cap (including chunked bodies with no/false `Content-Length`), hash mismatch, malformed JSON, prototype-pollution keys, huge arrays, guards with mocked Turnstile fetch and injectable clocks, and 500 responses without leaked error text. A Node smoke script at `packages/server/test/node-smoke.mjs` imports the built `packages/server/dist/index.js` and exercises one valid and one tampered request with `new Request(...)` under Node (`node packages/server/test/node-smoke.mjs` after `bun run build`). Local Node is v26; Node 22 is exercised in CI.
 
-Bundle budget: `scripts/size.ts` measures the server main entry with `@surveysmith/core` external against a 6 KB gzipped budget. `core`, `dom`, and `server` keep an empty `dependencies` field.
+Bundle budget: `scripts/size.ts` measures the server main entry with `@nejcm/surveysmith-core` external against a 6 KB gzipped budget. `core`, `dom`, and `server` keep an empty `dependencies` field.

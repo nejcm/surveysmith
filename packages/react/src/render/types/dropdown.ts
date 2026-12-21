@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionDropdown } from '@surveysmith/core';
+import type { QuestionDropdown } from '@nejcm/surveysmith-core';
 import { QuestionMeta, RequiredTitle } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
@@ -12,7 +12,7 @@ import {
   prefilledKeyMatches,
   resolveLocalizedText,
   textInputId,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 
 export function DropdownRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionDropdown;

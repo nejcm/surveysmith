@@ -1,5 +1,5 @@
-import type { State, Survey, SurveyDefinition, SurveyOptions } from '@surveysmith/core';
-import { createSurvey } from '@surveysmith/core';
+import type { State, Survey, SurveyDefinition, SurveyOptions } from '@nejcm/surveysmith-core';
+import { createSurvey } from '@nejcm/surveysmith-core';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { definitionKey } from './definition-key.js';
 

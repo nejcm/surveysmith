@@ -1,10 +1,17 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionDate } from '@surveysmith/core';
+import type { QuestionDate } from '@nejcm/surveysmith-core';
 import { QuestionMeta, RequiredTitle, SyncedInput } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionAttrs, questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, markAttr, prefilledKeyMatches, textInputId } from '@surveysmith/core/adapter';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  markAttr,
+  prefilledKeyMatches,
+  textInputId,
+} from '@nejcm/surveysmith-core/adapter';
 
 export function DateRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionDate;

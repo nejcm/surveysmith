@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createSurvey, type SurveyDefinition } from '@surveysmith/core';
+import { createSurvey, type SurveyDefinition } from '@nejcm/surveysmith-core';
 import { readHiddenFields, renderSurvey, sanitizeHidden } from '../src/index';
 import { attr, byClass } from './tree';
 

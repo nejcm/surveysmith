@@ -1,5 +1,5 @@
-import type { SurveyDefinition } from '@surveysmith/core';
-import { mount } from '@surveysmith/dom';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
+import { mount } from '@nejcm/surveysmith-dom';
 import definition from './survey.json';
 
 mount(document.getElementById('demo')!, definition as SurveyDefinition, {

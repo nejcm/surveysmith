@@ -8,8 +8,8 @@ import type {
   Survey as CoreSurvey,
   SurveyDefinition,
   SurveyOptions,
-} from '@surveysmith/core';
-import { createSurvey, hashDefinition, validateSubmission } from '@surveysmith/core';
+} from '@nejcm/surveysmith-core';
+import { createSurvey, hashDefinition, validateSubmission } from '@nejcm/surveysmith-core';
 import type { FormEvent, ReactNode } from 'react';
 import { createElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { RenderContext, Renderer, SurveyHandlers } from './render/context.js';
@@ -27,7 +27,7 @@ import {
   type ExitContext,
   type FocusIntent,
   type TransitionHandle,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import { definitionKey, normalizePrefillFragment } from './definition-key.js';
 import {
   prepareSetupKey,

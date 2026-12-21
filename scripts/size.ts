@@ -40,26 +40,26 @@ export function defaultEntries(rootDir = join(import.meta.dir, '..')): SizeEntry
       name: 'dom',
       entry: join(rootDir, 'packages/dom/src/index.ts'),
       budgetBytes: domBudget,
-      external: ['@surveysmith/core', '@surveysmith/core/*'],
+      external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*'],
     },
     {
       name: 'react',
       entry: join(rootDir, 'packages/react/src/index.ts'),
       budgetBytes: reactBudget,
-      external: ['@surveysmith/core', '@surveysmith/core/*', 'react', 'react/*'],
+      external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*', 'react', 'react/*'],
     },
     {
       name: 'server',
       entry: join(rootDir, 'packages/server/src/index.ts'),
       budgetBytes: serverBudget,
-      external: ['@surveysmith/core', '@surveysmith/core/*'],
+      external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*'],
     },
     {
       name: 'cli',
       entry: join(rootDir, 'packages/cli/src/cli.ts'),
       budgetBytes: cliBudget,
       target: 'node',
-      external: ['@surveysmith/core', '@surveysmith/core/*', 'ajv', 'yaml'],
+      external: ['@nejcm/surveysmith-core', '@nejcm/surveysmith-core/*', 'ajv', 'yaml'],
     },
     coreAgentEntry(rootDir),
     {
@@ -98,15 +98,15 @@ export function consumerBundleEntries(rootDir = join(import.meta.dir, '..')): Si
 
 export function coreSourceAliasPlugin(rootDir: string): Bun.BunPlugin {
   const subpaths: Record<string, string> = {
-    '@surveysmith/core': join(rootDir, 'packages/core/src/index.ts'),
-    '@surveysmith/core/validate': join(rootDir, 'packages/core/src/validate.ts'),
-    '@surveysmith/core/agent': join(rootDir, 'packages/core/src/agent.ts'),
-    '@surveysmith/core/adapter': join(rootDir, 'packages/core/src/adapter.ts'),
+    '@nejcm/surveysmith-core': join(rootDir, 'packages/core/src/index.ts'),
+    '@nejcm/surveysmith-core/validate': join(rootDir, 'packages/core/src/validate.ts'),
+    '@nejcm/surveysmith-core/agent': join(rootDir, 'packages/core/src/agent.ts'),
+    '@nejcm/surveysmith-core/adapter': join(rootDir, 'packages/core/src/adapter.ts'),
   };
   return {
     name: 'core-source-alias',
     setup(build) {
-      build.onResolve({ filter: /^@surveysmith\/core(\/.*)?$/ }, (args) => {
+      build.onResolve({ filter: /^@nejcm\/surveysmith-core(\/.*)?$/ }, (args) => {
         const resolved = subpaths[args.path];
         return resolved ? { path: resolved } : undefined;
       });

@@ -1,6 +1,6 @@
 # DOM renderer
 
-`@surveysmith/dom` mounts a survey into a page: every question type, keyboard navigation, error summaries, prefill, exit handling and ARIA structure, at narrow, desktop and 200% zoom widths in Chromium and WebKit.
+`@nejcm/surveysmith-dom` mounts a survey into a page: every question type, keyboard navigation, error summaries, prefill, exit handling and ARIA structure, at narrow, desktop and 200% zoom widths in Chromium and WebKit.
 
 ## Sub-features
 

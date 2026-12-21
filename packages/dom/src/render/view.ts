@@ -1,4 +1,4 @@
-import type { Section } from '@surveysmith/core';
+import type { Section } from '@nejcm/surveysmith-core';
 import {
   SV_ATTR,
   SV_CLASS,
@@ -10,7 +10,7 @@ import {
   surveyPrefix,
   type HeadingTag,
   type RenderableQuestion,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { VNode } from '../vdom.js';
 import type { RenderInput, TreeInput } from './types.js';
 import { assertRenderable } from './helpers.js';

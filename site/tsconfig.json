@@ -7,10 +7,10 @@
     "allowJs": true,
     "checkJs": true,
     "paths": {
-      "@surveysmith/*": ["../packages/*/dist/index"],
-      "@surveysmith/dom/styles.css": ["../packages/dom/dist/styles.css"],
-      "@surveysmith/dom/themes/aurora.css": ["../packages/dom/dist/themes/aurora.css"],
-      "@surveysmith/react/styles.css": ["../packages/react/dist/styles.css"]
+      "@nejcm/surveysmith-*": ["../packages/*/dist/index"],
+      "@nejcm/surveysmith-dom/styles.css": ["../packages/dom/dist/styles.css"],
+      "@nejcm/surveysmith-dom/themes/aurora.css": ["../packages/dom/dist/themes/aurora.css"],
+      "@nejcm/surveysmith-react/styles.css": ["../packages/react/dist/styles.css"]
     }
   },
   "include": [

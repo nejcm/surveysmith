@@ -30,8 +30,8 @@ export async function findReleaseViolations(rootDir = rootDirDefault()): Promise
       violations.push(`${pkg}: cannot read package.json: ${error instanceof Error ? error.message : String(error)}`);
       continue;
     }
-    if (manifest.name !== `@surveysmith/${pkg}`) {
-      violations.push(`${pkg}: name must be @surveysmith/${pkg}`);
+    if (manifest.name !== `@nejcm/surveysmith-${pkg}`) {
+      violations.push(`${pkg}: name must be @nejcm/surveysmith-${pkg}`);
     }
     const version = manifest.version;
     if (typeof version !== 'string' || !VERSION_PATTERN.test(version)) {
@@ -69,6 +69,6 @@ if (import.meta.main) {
   }
   const version = await lockstepVersion();
   console.log(
-    `ok: lockstep version ${version} for ${publishablePackages.map((pkg) => `@surveysmith/${pkg}`).join(', ')}`,
+    `ok: lockstep version ${version} for ${publishablePackages.map((pkg) => `@nejcm/surveysmith-${pkg}`).join(', ')}`,
   );
 }

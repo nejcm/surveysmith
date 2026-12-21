@@ -2,9 +2,9 @@
 
 A small, copyable reference deployment for `examples/sample-survey`:
 
-- Worker (`src/worker.ts`): serves the page with a signed start token (and `GET /start-token` to refresh an expired token without reloading), handles `POST /submit` with `@surveysmith/server` (`honeypot`, `minTime`, `rateLimit` on the Workers rate-limit binding, fail-closed `turnstile`, then the optional per-respondent limit), and writes to D1. The page is served with a nonce-based Content Security Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and `POST /submit` bodies are capped at the largest answer set the survey allows.
+- Worker (`src/worker.ts`): serves the page with a signed start token (and `GET /start-token` to refresh an expired token without reloading), handles `POST /submit` with `@nejcm/surveysmith-server` (`honeypot`, `minTime`, `rateLimit` on the Workers rate-limit binding, fail-closed `turnstile`, then the optional per-respondent limit), and writes to D1. The page is served with a nonce-based Content Security Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and `POST /submit` bodies are capped at the largest answer set the survey allows.
 - Settings in `wrangler.jsonc` `vars`: `TURNSTILE_ENABLED` (`"true"` by default; `"false"` omits the Turnstile guard and widget) and `SUBMISSION_LIMIT` (see [Data and anonymity](#data-and-anonymity)). An invalid value, or `TURNSTILE_ENABLED: "true"` without both Turnstile keys, makes every request return `500`.
-- Browser entry (`src/app.ts`) built to `public/assets/app.js` by `scripts/build-assets.ts`; `mount` from `@surveysmith/dom` renders the survey.
+- Browser entry (`src/app.ts`) built to `public/assets/app.js` by `scripts/build-assets.ts`; `mount` from `@nejcm/surveysmith-dom` renders the survey.
 - D1 schema in `migrations/0001_init.sql`: `responses`, an unlinked `contacts` table, and `submission_limits` (indexed on `window_start`) for the per-respondent limit.
 - `scripts/dump.ts`: dumps local D1 `responses` rows to JSON Lines for `surveysmith export`.
 - `scripts/analyze.ts`: sample analysis reading the normalized `survey.json` (never `survey.yaml`, per risk R2) plus the exported CSV.
@@ -80,7 +80,7 @@ bunx wrangler d1 execute DB --local --command "SELECT email FROM contacts"
 
 ### Per-respondent limit
 
-`SUBMISSION_LIMIT` in `wrangler.jsonc` `vars` caps accepted submissions per respondent network (an IPv4 address, or the `/64` prefix of an IPv6 address, from `CF-Connecting-IP`) for this survey. The Worker passes it to the [`submissionLimit`](../../docs/server.md#per-respondent-limits) guard from `@surveysmith/server`, with `START_TOKEN_SECRET` as the HMAC secret and the D1 store in `src/limit.ts`:
+`SUBMISSION_LIMIT` in `wrangler.jsonc` `vars` caps accepted submissions per respondent network (an IPv4 address, or the `/64` prefix of an IPv6 address, from `CF-Connecting-IP`) for this survey. The Worker passes it to the [`submissionLimit`](../../docs/server.md#per-respondent-limits) guard from `@nejcm/surveysmith-server`, with `START_TOKEN_SECRET` as the HMAC secret and the D1 store in `src/limit.ts`:
 
 | Value                 | Effect                                                       | `Retry-After` on `429` |
 | --------------------- | ------------------------------------------------------------ | ---------------------- |

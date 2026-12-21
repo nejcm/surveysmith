@@ -1,4 +1,4 @@
-import type { Issue, Submission } from '@surveysmith/core';
+import type { Issue, Submission } from '@nejcm/surveysmith-core';
 import { issue } from './issues.js';
 import type { RateLimiter } from './limiter.js';
 import { verifyStartToken } from './token.js';

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Answers, Issue, Question, State, SurveyDefinition } from '@surveysmith/core';
-import { createSurvey } from '@surveysmith/core';
+import type { Answers, Issue, Question, State, SurveyDefinition } from '@nejcm/surveysmith-core';
+import { createSurvey } from '@nejcm/surveysmith-core';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { SV_ATTR as DOM_ATTR, SV_CLASS as DOM_CLASS, renderSurvey } from '../../dom/src/index';

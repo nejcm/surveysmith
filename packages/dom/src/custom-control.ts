@@ -1,5 +1,5 @@
-import type { State } from '@surveysmith/core';
-import { SV_ATTR, answerAt } from '@surveysmith/core/adapter';
+import type { State } from '@nejcm/surveysmith-core';
+import { SV_ATTR, answerAt } from '@nejcm/surveysmith-core/adapter';
 import type { Renderer, RendererContext, TreeInput } from './render/types.js';
 
 export type Controls = WeakMap<Element, ReturnType<Renderer>>;

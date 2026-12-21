@@ -22,60 +22,60 @@
       },
     },
     "examples/sample-survey": {
-      "name": "@surveysmith/sample-survey",
+      "name": "@nejcm/surveysmith-sample-survey",
       "version": "0.0.0",
       "devDependencies": {
-        "@surveysmith/core": "workspace:*",
-        "@surveysmith/dom": "workspace:*",
-        "@surveysmith/server": "workspace:*",
+        "@nejcm/surveysmith-core": "workspace:*",
+        "@nejcm/surveysmith-dom": "workspace:*",
+        "@nejcm/surveysmith-server": "workspace:*",
         "wrangler": "^4.176.0",
       },
     },
     "packages/cli": {
-      "name": "@surveysmith/cli",
+      "name": "@nejcm/surveysmith-cli",
       "version": "0.1.0",
       "bin": {
         "surveysmith": "./dist/cli.js",
       },
       "dependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
         "ajv": "^8.20.0",
         "yaml": "^2.9.1",
       },
     },
     "packages/core": {
-      "name": "@surveysmith/core",
+      "name": "@nejcm/surveysmith-core",
       "version": "0.1.0",
     },
     "packages/dom": {
-      "name": "@surveysmith/dom",
+      "name": "@nejcm/surveysmith-dom",
       "version": "0.1.0",
       "devDependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
       },
       "peerDependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
       },
     },
     "packages/react": {
-      "name": "@surveysmith/react",
+      "name": "@nejcm/surveysmith-react",
       "version": "0.1.0",
       "devDependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
       },
       "peerDependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
         "react": "^19.0.0",
       },
     },
     "packages/server": {
-      "name": "@surveysmith/server",
+      "name": "@nejcm/surveysmith-server",
       "version": "0.1.0",
       "devDependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
       },
       "peerDependencies": {
-        "@surveysmith/core": "^0.1.0",
+        "@nejcm/surveysmith-core": "^0.1.0",
       },
     },
   },
@@ -406,17 +406,17 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
-    "@surveysmith/cli": ["@surveysmith/cli@workspace:packages/cli"],
+    "@nejcm/surveysmith-cli": ["@nejcm/surveysmith-cli@workspace:packages/cli"],
 
-    "@surveysmith/core": ["@surveysmith/core@workspace:packages/core"],
+    "@nejcm/surveysmith-core": ["@nejcm/surveysmith-core@workspace:packages/core"],
 
-    "@surveysmith/dom": ["@surveysmith/dom@workspace:packages/dom"],
+    "@nejcm/surveysmith-dom": ["@nejcm/surveysmith-dom@workspace:packages/dom"],
 
-    "@surveysmith/react": ["@surveysmith/react@workspace:packages/react"],
+    "@nejcm/surveysmith-react": ["@nejcm/surveysmith-react@workspace:packages/react"],
 
-    "@surveysmith/sample-survey": ["@surveysmith/sample-survey@workspace:examples/sample-survey"],
+    "@nejcm/surveysmith-sample-survey": ["@nejcm/surveysmith-sample-survey@workspace:examples/sample-survey"],
 
-    "@surveysmith/server": ["@surveysmith/server@workspace:packages/server"],
+    "@nejcm/surveysmith-server": ["@nejcm/surveysmith-server@workspace:packages/server"],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { Submission } from '@surveysmith/core';
-import { submissionLimit } from '@surveysmith/server';
+import type { Submission } from '@nejcm/surveysmith-core';
+import { submissionLimit } from '@nejcm/surveysmith-server';
 import { createD1SubmissionLimitStore } from '../src/limit';
 import { createTestD1 } from './d1-shim';
 

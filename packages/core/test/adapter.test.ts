@@ -60,7 +60,7 @@ const def: SurveyDefinition = {
   sections: [{ id: 's1', questions: [{ id: 'q1', type: 'text', title: 'Q1' }] }],
 };
 
-describe('@surveysmith/core/adapter id builders', () => {
+describe('@nejcm/surveysmith-core/adapter id builders', () => {
   test('surveyPrefix prefixes the survey id with sv-', () => {
     expect(surveyPrefix(def)).toBe('sv-sample-survey');
   });
@@ -97,13 +97,13 @@ describe('@surveysmith/core/adapter id builders', () => {
   });
 });
 
-describe('@surveysmith/core/adapter submit error message', () => {
+describe('@nejcm/surveysmith-core/adapter submit error message', () => {
   test('exports the shared submit error text', () => {
     expect(SUBMIT_ERROR_MESSAGE).toBe('Your answers could not be submitted. Please try again.');
   });
 });
 
-describe('@surveysmith/core/adapter moveRankingItem', () => {
+describe('@nejcm/surveysmith-core/adapter moveRankingItem', () => {
   const ranking: QuestionRanking = {
     id: 'priorities',
     type: 'ranking',
@@ -155,7 +155,7 @@ describe('@surveysmith/core/adapter moveRankingItem', () => {
   });
 });
 
-describe('@surveysmith/core/adapter mergeGridRowAnswer', () => {
+describe('@nejcm/surveysmith-core/adapter mergeGridRowAnswer', () => {
   const singleGrid: QuestionGrid = {
     id: 'ratings',
     type: 'grid',
@@ -229,7 +229,7 @@ function issue(code: string, path: string, message = ''): Issue {
   return { code, severity: 'error', path, message };
 }
 
-describe('@surveysmith/core/adapter view helpers', () => {
+describe('@nejcm/surveysmith-core/adapter view helpers', () => {
   test('resolveLocalizedText handles strings, locale fallbacks, and empty/invalid values', () => {
     expect(resolveLocalizedText('Plain')).toBe('Plain');
     expect(resolveLocalizedText(undefined)).toBe('');
@@ -298,7 +298,7 @@ describe('@surveysmith/core/adapter view helpers', () => {
   });
 });
 
-describe('@surveysmith/core/adapter error helpers', () => {
+describe('@nejcm/surveysmith-core/adapter error helpers', () => {
   const singleWithOther: QuestionSingle = {
     id: 'fav',
     type: 'single',
@@ -522,7 +522,7 @@ describe('@surveysmith/core/adapter error helpers', () => {
   });
 });
 
-describe('@surveysmith/core/adapter prefill helpers', () => {
+describe('@nejcm/surveysmith-core/adapter prefill helpers', () => {
   test('answerAt, arrayContains, and isRecord guard prototypes and sparse arrays', () => {
     expect(answerAt({ q1: 'yes' }, 'q1')).toBe('yes');
     expect(answerAt({}, 'toString')).toBeUndefined();
@@ -622,7 +622,7 @@ describe('@surveysmith/core/adapter prefill helpers', () => {
   });
 });
 
-describe('@surveysmith/core/adapter option and ranking helpers', () => {
+describe('@nejcm/surveysmith-core/adapter option and ranking helpers', () => {
   const single: QuestionSingle = {
     id: 's',
     type: 'single',
@@ -717,7 +717,7 @@ function focusState(overrides: Partial<State> = {}): State {
   };
 }
 
-describe('@surveysmith/core/adapter contract, focus, and query helpers', () => {
+describe('@nejcm/surveysmith-core/adapter contract, focus, and query helpers', () => {
   test('exports markup contract attributes and classes', () => {
     expect(SV_ATTR.id).toBe('data-sv-id');
     expect(SV_ATTR.prefilled).toBe('data-sv-prefilled');

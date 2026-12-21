@@ -40,7 +40,7 @@ test('dom budget excludes core', async () => {
     await writeEntry(
       root,
       'dom',
-      "import { noise } from '@surveysmith/core';\nimport { other } from '@surveysmith/core/validate';\nexport { noise, other };\n",
+      "import { noise } from '@nejcm/surveysmith-core';\nimport { other } from '@nejcm/surveysmith-core/validate';\nexport { noise, other };\n",
     );
     const dom = defaultEntries(root).find((entry) => entry.name === 'dom');
     expect(dom).toBeDefined();
@@ -57,7 +57,7 @@ test('react budget excludes core and react and fails above its 20 KB budget', as
     await writeEntry(
       root,
       'react',
-      "import { noise } from '@surveysmith/core';\nimport { createElement } from 'react';\nexport { noise, createElement };\n",
+      "import { noise } from '@nejcm/surveysmith-core';\nimport { createElement } from 'react';\nexport { noise, createElement };\n",
     );
     const react = defaultEntries(root).find((entry) => entry.name === 'react');
     expect(react).toBeDefined();
@@ -75,7 +75,7 @@ test('server budget excludes core and fails above its 6 KB budget', async () => 
   const root = await mkdtemp(join(tmpdir(), 'surveysmith-size-'));
   try {
     await writeEntry(root, 'core', 'export const noise = 1;\n');
-    await writeEntry(root, 'server', "import { noise } from '@surveysmith/core';\nexport { noise };\n");
+    await writeEntry(root, 'server', "import { noise } from '@nejcm/surveysmith-core';\nexport { noise };\n");
     const server = defaultEntries(root).find((entry) => entry.name === 'server');
     expect(server).toBeDefined();
     expect((await checkSize(server ? [server] : [])).ok).toBe(true);
@@ -95,7 +95,7 @@ test('cli budget excludes runtime dependencies and fails above its 32 KB budget'
     await writeEntry(
       root,
       'cli',
-      "import { noise } from '@surveysmith/core';\nimport Ajv from 'ajv';\nimport { parseDocument } from 'yaml';\nexport { noise, Ajv, parseDocument };\n",
+      "import { noise } from '@nejcm/surveysmith-core';\nimport Ajv from 'ajv';\nimport { parseDocument } from 'yaml';\nexport { noise, Ajv, parseDocument };\n",
     );
     const cli = defaultEntries(root).find((entry) => entry.name === 'cli');
     expect(cli).toBeDefined();
@@ -137,9 +137,9 @@ test('consumer bundles include core and core/adapter while keeping react externa
     await writeFile(join(coreDir, 'index.ts'), 'export const coreVal = "core";\n');
     await writeFile(join(coreDir, 'adapter.ts'), 'export const idVal = "id";\n');
     const domBase =
-      "import { coreVal } from '@surveysmith/core';\nimport { idVal } from '@surveysmith/core/adapter';\nexport const out = coreVal + idVal;\n";
+      "import { coreVal } from '@nejcm/surveysmith-core';\nimport { idVal } from '@nejcm/surveysmith-core/adapter';\nexport const out = coreVal + idVal;\n";
     const reactBase =
-      "import { createElement } from 'react';\nimport { coreVal } from '@surveysmith/core';\nimport { idVal } from '@surveysmith/core/adapter';\nexport const out = () => createElement('div', null, coreVal + idVal);\n";
+      "import { createElement } from 'react';\nimport { coreVal } from '@nejcm/surveysmith-core';\nimport { idVal } from '@nejcm/surveysmith-core/adapter';\nexport const out = () => createElement('div', null, coreVal + idVal);\n";
     await writeEntry(root, 'dom', domBase);
     await writeEntry(root, 'react', reactBase);
 

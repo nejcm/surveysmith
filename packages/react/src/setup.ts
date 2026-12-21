@@ -1,6 +1,6 @@
-import type { Answers, HiddenValues, QuestionType, SurveyDefinition, SurveyOptions } from '@surveysmith/core';
-import type { Draft } from '@surveysmith/core/adapter';
-import { parsePrefill } from '@surveysmith/core/agent';
+import type { Answers, HiddenValues, QuestionType, SurveyDefinition, SurveyOptions } from '@nejcm/surveysmith-core';
+import type { Draft } from '@nejcm/surveysmith-core/adapter';
+import { parsePrefill } from '@nejcm/surveysmith-core/agent';
 import { canonicalValue, normalizePrefillFragment } from './definition-key.js';
 
 export type PreparedSnapshot = {

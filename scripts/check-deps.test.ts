@@ -13,10 +13,10 @@ async function writeManifest(root: string, pkg: string, manifest: object): Promi
 test('passes when dependencies are absent or empty', async () => {
   const root = await mkdtemp(join(tmpdir(), 'surveysmith-deps-'));
   try {
-    await writeManifest(root, 'core', { name: '@surveysmith/core' });
-    await writeManifest(root, 'dom', { name: '@surveysmith/dom', dependencies: {} });
-    await writeManifest(root, 'react', { name: '@surveysmith/react', dependencies: {} });
-    await writeManifest(root, 'server', { name: '@surveysmith/server', dependencies: {} });
+    await writeManifest(root, 'core', { name: '@nejcm/surveysmith-core' });
+    await writeManifest(root, 'dom', { name: '@nejcm/surveysmith-dom', dependencies: {} });
+    await writeManifest(root, 'react', { name: '@nejcm/surveysmith-react', dependencies: {} });
+    await writeManifest(root, 'server', { name: '@nejcm/surveysmith-server', dependencies: {} });
     expect(await findDependencyViolations(root)).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -45,12 +45,12 @@ test('allows only the approved cli runtime dependencies', async () => {
   try {
     for (const pkg of ['core', 'dom', 'react', 'server']) await writeManifest(root, pkg, {});
     await writeManifest(root, 'cli', {
-      dependencies: { '@surveysmith/core': 'workspace:*', ajv: '^8.20.0', yaml: '^2.9.1' },
+      dependencies: { '@nejcm/surveysmith-core': 'workspace:*', ajv: '^8.20.0', yaml: '^2.9.1' },
     });
     expect(await findDependencyViolations(root)).toEqual([]);
 
     await writeManifest(root, 'cli', {
-      dependencies: { '@surveysmith/core': 'workspace:*', 'left-pad': '1.3.0' },
+      dependencies: { '@nejcm/surveysmith-core': 'workspace:*', 'left-pad': '1.3.0' },
     });
     const violations = await findDependencyViolations(root);
     expect(violations).toHaveLength(1);

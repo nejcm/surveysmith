@@ -1,11 +1,11 @@
 import type { ComponentType } from 'react';
-import type { Question, QuestionType, SurveyDefinition } from '@surveysmith/core';
+import type { Question, QuestionType, SurveyDefinition } from '@nejcm/surveysmith-core';
 import {
   RENDERABLE_TYPES,
   RENDERABLE_TYPE_NAMES,
   type RenderableQuestion,
   type RenderableType,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { QuestionRendererProps, Renderer } from './context.js';
 import { AgreeRenderer } from './types/agree.js';
 import { BooleanRenderer } from './types/boolean.js';

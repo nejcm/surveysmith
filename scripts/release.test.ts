@@ -250,16 +250,16 @@ test('setLockstepVersion updates versions and internal ranges without mutating i
       const beforeRecord = before as Record<string, unknown>;
       const afterRecord = after as Record<string, unknown>;
       for (const [name, value] of Object.entries(beforeRecord)) {
-        expect(afterRecord[name]).toBe(name.startsWith('@surveysmith/') ? `^${version}` : value);
+        expect(afterRecord[name]).toBe(name.startsWith('@nejcm/surveysmith-') ? `^${version}` : value);
       }
     }
   }
   const cli = setLockstepVersion(await readPackageManifest('cli'), version);
-  expect((cli.dependencies as Record<string, unknown>)['@surveysmith/core']).toBe(`^${version}`);
+  expect((cli.dependencies as Record<string, unknown>)['@nejcm/surveysmith-core']).toBe(`^${version}`);
   for (const pkg of ['dom', 'server', 'react'] as const) {
     const manifest = setLockstepVersion(await readPackageManifest(pkg), version);
-    expect((manifest.devDependencies as Record<string, unknown>)['@surveysmith/core']).toBe(`^${version}`);
-    expect((manifest.peerDependencies as Record<string, unknown>)['@surveysmith/core']).toBe(`^${version}`);
+    expect((manifest.devDependencies as Record<string, unknown>)['@nejcm/surveysmith-core']).toBe(`^${version}`);
+    expect((manifest.peerDependencies as Record<string, unknown>)['@nejcm/surveysmith-core']).toBe(`^${version}`);
   }
   const react = setLockstepVersion(await readPackageManifest('react'), version);
   expect((react.peerDependencies as Record<string, unknown>).react).toBe('^19.0.0');
@@ -277,10 +277,10 @@ index 1111111..2222222 100644
 -      "version": "0.1.0",
 +      "version": "0.2.0",
        "dependencies": {
--        "@surveysmith/core": "^0.1.0",
-+        "@surveysmith/core": "^0.2.0",
--        "@surveysmith/dom": "^0.1.0",
-+        "@surveysmith/dom": "^0.2.0",
+-        "@nejcm/surveysmith-core": "^0.1.0",
++        "@nejcm/surveysmith-core": "^0.2.0",
+-        "@nejcm/surveysmith-dom": "^0.1.0",
++        "@nejcm/surveysmith-dom": "^0.2.0",
 `;
   expect(lockfileDiffViolations(allowed, '0.1.0', '0.2.0')).toEqual([]);
   const drift = `${allowed}-        "yaml": "^2.9.1",
@@ -375,32 +375,32 @@ test('real release commits manifests, lockfile and changelog, tags, and writes G
       join(dir, 'package.json'),
       `${JSON.stringify({ name: 'release-test', private: true, type: 'module', workspaces: ['packages/*'] }, null, 2)}\n`,
     );
-    const internal = { '@surveysmith/core': '^0.1.0' };
+    const internal = { '@nejcm/surveysmith-core': '^0.1.0' };
     const manifests: Record<string, Record<string, unknown>> = {
-      core: { name: '@surveysmith/core', version: '0.1.0', license: 'MIT' },
+      core: { name: '@nejcm/surveysmith-core', version: '0.1.0', license: 'MIT' },
       dom: {
-        name: '@surveysmith/dom',
+        name: '@nejcm/surveysmith-dom',
         version: '0.1.0',
         license: 'MIT',
         peerDependencies: internal,
         devDependencies: internal,
       },
       react: {
-        name: '@surveysmith/react',
+        name: '@nejcm/surveysmith-react',
         version: '0.1.0',
         license: 'MIT',
         peerDependencies: internal,
         devDependencies: internal,
       },
       server: {
-        name: '@surveysmith/server',
+        name: '@nejcm/surveysmith-server',
         version: '0.1.0',
         license: 'MIT',
         peerDependencies: internal,
         devDependencies: internal,
       },
       cli: {
-        name: '@surveysmith/cli',
+        name: '@nejcm/surveysmith-cli',
         version: '0.1.0',
         license: 'MIT',
         dependencies: internal,
@@ -468,14 +468,14 @@ test('real release commits manifests, lockfile and changelog, tags, and writes G
       expect(manifest.version).toBe('0.2.0');
       for (const section of ['dependencies', 'peerDependencies', 'devDependencies']) {
         const deps = manifest[section] as Record<string, string> | undefined;
-        if (deps?.['@surveysmith/core'] !== undefined) {
-          expect(deps['@surveysmith/core']).toBe('^0.2.0');
+        if (deps?.['@nejcm/surveysmith-core'] !== undefined) {
+          expect(deps['@nejcm/surveysmith-core']).toBe('^0.2.0');
         }
       }
     }
     const lock = await Bun.file(join(dir, 'bun.lock')).text();
     expect(lock).toContain('"version": "0.2.0"');
-    expect(lock).toContain('"@surveysmith/core": "^0.2.0"');
+    expect(lock).toContain('"@nejcm/surveysmith-core": "^0.2.0"');
     const changelog = await Bun.file(join(dir, 'CHANGELOG.md')).text();
     expect(changelog).toContain('## Unreleased');
     expect(changelog).toContain('## [0.2.0](https://github.com/nejcm/surveysmith/compare/v0.1.0...v0.2.0)');

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createSurvey, type Question } from '@surveysmith/core';
+import { createSurvey, type Question } from '@nejcm/surveysmith-core';
 import { SV_ATTR } from '../src/index';
 import { collectBadInputs, createInputSync } from '../src/events';
 

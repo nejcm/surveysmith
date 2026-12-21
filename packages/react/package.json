@@ -1,5 +1,5 @@
 {
-  "name": "@surveysmith/react",
+  "name": "@nejcm/surveysmith-react",
   "version": "0.1.0",
   "license": "MIT",
   "repository": {
@@ -26,10 +26,10 @@
     "access": "public"
   },
   "devDependencies": {
-    "@surveysmith/core": "^0.1.0"
+    "@nejcm/surveysmith-core": "^0.1.0"
   },
   "peerDependencies": {
-    "@surveysmith/core": "^0.1.0",
+    "@nejcm/surveysmith-core": "^0.1.0",
     "react": "^19.0.0"
   }
 }

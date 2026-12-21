@@ -1,4 +1,4 @@
-import type { Answers, Issue, Question, State, SurveyDefinition } from '@surveysmith/core';
+import type { Answers, Issue, Question, State, SurveyDefinition } from '@nejcm/surveysmith-core';
 import type { VNode, VNodeChild } from '../vdom.js';
 
 export type RendererContext = {

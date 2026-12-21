@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionMulti } from '@surveysmith/core';
+import type { QuestionMulti } from '@nejcm/surveysmith-core';
 import { ChoiceQuestion, OtherField, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { baseErrorKeys, questionChrome } from '../errors.js';
@@ -16,7 +16,7 @@ import {
   otherOptionId,
   prefilledKeyMatches,
   resolveLocalizedText,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 
 export function MultiRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionMulti;
