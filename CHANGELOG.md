@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Packages
+
+- Add homepage and issue tracker links to the published package manifests.
+
 ## [0.1.1](https://github.com/nejcm/surveysmith/compare/v0.1.0...v0.1.1) - 2026-12-21
 
 ### Example
