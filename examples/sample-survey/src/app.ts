@@ -98,7 +98,7 @@ mount(target, bootstrap.definition, {
     const code = payload?.issues?.[0]?.code;
     if (response.status === 400 && code === 'submission/min-time') await refreshExpiredStartToken();
     if (response.status === 400 && code === 'submission/turnstile-failed') resetTurnstile();
-    if (response.status >= 500) resetTurnstile();
+    if (response.status === 429 || response.status >= 500) resetTurnstile();
     if (response.status === 409) throw new Error('Survey changed; reload');
     if (response.status === 429) throw new Error('Rate limited; retry later');
     if (response.status === 400) throw new Error(code ?? 'Submission rejected');

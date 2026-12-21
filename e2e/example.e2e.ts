@@ -475,13 +475,13 @@ test('keeps answers and retry UI while refreshing expired tokens and resetting T
   await assertRetryUi(2, 1, 1);
 
   await page.locator('[data-sv-action="retry"]').click();
-  await assertRetryUi(3, 1, 1);
+  await assertRetryUi(3, 2, 1);
 
   await page.locator('[data-sv-action="retry"]').click();
-  await assertRetryUi(4, 2, 1);
+  await assertRetryUi(4, 3, 1);
 
   await page.locator('[data-sv-action="retry"]').click();
-  await assertRetryUi(5, 3, 1);
+  await assertRetryUi(5, 4, 1);
 
   await page.unroute('**/submit');
   await page.waitForTimeout(3_200);

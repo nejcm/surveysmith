@@ -132,3 +132,25 @@ test('limits the body to the survey maximum and accepts a worst-case answer set'
   expect((await worker.fetch(post(body), env)).status).not.toBe(413);
   expect((await worker.fetch(post(`${body}${' '.repeat(200_000)}`), env)).status).toBe(413);
 });
+
+test('SUBMISSION_LIMIT fails closed without CF-Connecting-IP', async () => {
+  const { env } = testEnv({ SUBMISSION_LIMIT: '1' });
+  const request = post(await submission());
+  request.headers.delete('cf-connecting-ip');
+  expect((await worker.fetch(request, env)).status).toBe(500);
+});
+
+test('SUBMISSION_LIMIT keeps the slot when an earlier guard rejects', async () => {
+  const { env, sqlite } = testEnv({ SUBMISSION_LIMIT: '1' });
+  const response = await worker.fetch(post(await submission({ client: { honeypot: 'bot' } })), env);
+  expect(response.status).toBe(400);
+  expect(sqlite.query('SELECT count(*) AS count FROM submission_limits').get()).toEqual({ count: 0 });
+});
+
+test('windowed SUBMISSION_LIMIT answers a repeat with Retry-After set to the window', async () => {
+  const { env } = testEnv({ SUBMISSION_LIMIT: '1/1800' });
+  expect((await worker.fetch(post(await submission()), env)).status).toBe(200);
+  const limited = await worker.fetch(post(await submission()), env);
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get('retry-after')).toBe('1800');
+});

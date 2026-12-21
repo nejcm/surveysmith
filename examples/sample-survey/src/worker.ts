@@ -8,8 +8,7 @@ import { clientNetwork, createD1SubmissionLimiter, parseSubmissionLimit } from '
 
 const definition = definitionJson as SurveyDefinition;
 const TEXT_LIMIT = 5000;
-// JSON.stringify writes a control character as \u00XX, the most bytes any code point takes.
-const MAX_JSON_BYTES_PER_CODE_POINT = 6;
+const MAX_JSON_BYTES_PER_CODE_POINT = '\\u0000'.length;
 const ENVELOPE_BYTES = 16 * 1024;
 const FOREVER_RETRY_AFTER_SECONDS = 86_400;
 const handlers = new WeakMap<Env, SubmitHandler>();

@@ -21,7 +21,7 @@ Send the full submission with `Content-Type: application/json`. The handler caps
 
 - **honeypot** reads `meta.client.honeypot`. Add a hidden trap input and copy its value into the body. A missing field passes.
 - **minTime** checks `meta.startToken`. Issue it server-side with `issueStartToken(secret)` when serving the page. Reuse the secret only on the server.
-- **rateLimit** needs a limiter with a `limit({ key })` method. Use a trusted key source. The default assumes a proxy that overwrites `CF-Connecting-IP`.
+- **rateLimit** needs a limiter with a `limit({ key })` method. The default key is the trimmed `CF-Connecting-IP` header; requests without it share one `"anonymous"` key. Off Cloudflare, pass a `key` function that reads a trusted source.
 - **turnstile** verifies `meta.client["cf-turnstile-response"]` with Cloudflare. Render the widget yourself and keep the verification secret on the server.
 
 Guards run in order. Strip guard fields before storage when unnecessary. Apply platform limits separately for malformed traffic.
