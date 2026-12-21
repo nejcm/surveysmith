@@ -37,7 +37,11 @@
           const output = document.getElementById('submission');
           const failSubmit = Number(params.get('failSubmit') ?? '0');
           let submitAttempts = 0;
+          const draftParam = params.get('draft');
+          const draft =
+            draftParam === 'session' ? () => sessionStorage : draftParam === 'local' ? () => localStorage : undefined;
           const mounted = mount(document.getElementById('survey'), def, {
+            draft,
             onSubmit(submission) {
               submitAttempts += 1;
               globalThis.surveysmithE2eSubmitCalls = submitAttempts;

@@ -34,7 +34,9 @@ import {
   createMotionController,
   exitBackAction,
   focusIntent,
+  openDraft,
   readHiddenFields,
+  type DraftStorage,
   type ExitContext,
   type FocusIntent,
   type RevealMode,
@@ -67,6 +69,7 @@ export type MountOptions = {
   hidden?: HiddenValues;
   onExit?: ExitHandler;
   exitTimeoutMs?: number;
+  draft?: () => DraftStorage;
 };
 
 export type MountedSurvey = {
@@ -89,12 +92,17 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
     options.hidden,
   );
   const { questionMap: questionById } = buildQuestionMaps(def);
+  const draft = openDraft(def, options.draft, hidden, undefined);
   const survey = createSurvey(def, {
     prefilled,
-    hidden,
+    hidden: draft?.hidden ?? hidden,
+    answers: draft?.answers,
+    seed: draft?.seed,
     locale: options.locale,
     types: options.types,
   });
+  draft?.resume(survey);
+  const offDraft = draft ? survey.subscribe(draft.save) : undefined;
   const motion = createMotionController(prefersReducedMotion);
   const exitHook = options.onExit !== undefined;
   let state = survey.getState();
@@ -334,6 +342,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         return;
       }
       await options.onSubmit(submission);
+      draft?.clear();
       if (destroyed) return;
       submitting = false;
       submitError = null;
@@ -378,6 +387,7 @@ export function mount(target: HTMLElement, def: SurveyDefinition, options: Mount
         cleanupActiveExit(ui);
       }
       unsubscribe();
+      offDraft?.();
       listeners.abort();
       root.remove();
     },
