@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validatePackageManifest } from './pack-manifest';
@@ -300,7 +300,11 @@ test('CLI dry-run reads commits since the baseline tag and writes nothing', asyn
     for (const pkg of publishablePackages) {
       const packageDir = join(dir, 'packages', pkg);
       await mkdir(packageDir, { recursive: true });
-      await copyFile(join(root, 'packages', pkg, 'package.json'), join(packageDir, 'package.json'));
+      const manifest = JSON.parse(await Bun.file(join(root, 'packages', pkg, 'package.json')).text());
+      await writeFile(
+        join(packageDir, 'package.json'),
+        `${JSON.stringify({ ...manifest, version: '0.1.0' }, null, 2)}\n`,
+      );
     }
     await writeFile(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n');
     const git = (args: string[]) => {
