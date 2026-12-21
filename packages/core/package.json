@@ -1,6 +1,7 @@
 {
   "name": "@nejcm/surveysmith-core",
   "version": "0.1.0",
+  "description": "Accessible, schema-validated survey state machine.",
   "license": "MIT",
   "repository": {
     "type": "git",

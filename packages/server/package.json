@@ -1,6 +1,7 @@
 {
   "name": "@nejcm/surveysmith-server",
   "version": "0.1.0",
+  "description": "Fetch-standard server submit handler for surveysmith surveys.",
   "license": "MIT",
   "repository": {
     "type": "git",
