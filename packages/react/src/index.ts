@@ -13,7 +13,7 @@ export {
   resolveLocalizedText,
   sanitizeHidden,
 } from '@surveysmith/core/adapter';
-export type { ExitContext, ExitDirection, ExitOutcome, FocusIntent } from '@surveysmith/core/adapter';
+export type { DraftStorage, ExitContext, ExitDirection, ExitOutcome, FocusIntent } from '@surveysmith/core/adapter';
 export {
   RENDERABLE_TYPES,
   assertRenderable,

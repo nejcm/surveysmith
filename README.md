@@ -18,7 +18,7 @@ Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless s
 - **CLI authoring and results** — `validate`, `lint`, `prompt` and CSV `export`, with stable error codes, paths and hints.
 - **Agent workflow** — `llms.txt`, a `survey-setup` skill and respondent prompts that produce reviewable `#prefill=` links.
 - **Custom question types** — extend core with validators and register matching DOM or React renderers.
-- **Styling and flexibility** — two built-in themes (the default and Aurora), optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields and an exit-transition hook.
+- **Styling and flexibility** — two built-in themes (the default and Aurora), optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields, an exit-transition hook and opt-in draft restore after reload.
 - **Small and self-contained** — zero runtime dependencies in `core`, `dom`, `server` and `react`, no hosted service and no storage lock-in.
 
 ## Agent-first
@@ -98,14 +98,14 @@ Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Ch
 
 ## Packages
 
-Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 22.81 KiB, `react+core` is 23.70 KiB).
+Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 23.34 KiB, `react+core` is 24.25 KiB).
 
 | Entry                       | Purpose                                   |   KiB |
 | --------------------------- | ----------------------------------------- | ----: |
 | `@surveysmith/core`         | State, navigation, validation and hashing |  9.63 |
-| `@surveysmith/core/adapter` | Adapter-author helpers                    |  4.56 |
+| `@surveysmith/core/adapter` | Adapter-author helpers                    |  5.45 |
 | `@surveysmith/core/agent`   | Respondent prompts and prefill links      | 10.59 |
-| `@surveysmith/dom`          | Browser renderer                          | 10.02 |
-| `@surveysmith/react`        | React 19 component and hook               | 11.44 |
+| `@surveysmith/dom`          | Browser renderer                          | 10.09 |
+| `@surveysmith/react`        | React 19 component and hook               | 11.57 |
 | `@surveysmith/server`       | Fetch handler and guards                  |  3.69 |
 | `@surveysmith/cli`          | Validate, lint, export and prompt         | 12.09 |

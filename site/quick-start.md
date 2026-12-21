@@ -15,6 +15,10 @@ Save [survey.json](survey.json) beside your entry point. Add `<div id="demo"></d
 
 The local callback displays the payload's answers. In production, POST the **whole submission** as JSON to your [handler](server.md) and throw on non-2xx. Use HTTPS for definition hashing. Call `destroy()` on the returned mount when removing it.
 
+### Keep answers on reload
+
+Pass `draft: () => sessionStorage` to `mount` to restore answers and the current page after a reload in the same tab. The entry is removed once `onSubmit` resolves. Drafts are off by default and stored as plain text on the device. Prefer `sessionStorage`; `localStorage` keeps drafts after the tab closes, is shared by every tab and account on the browser profile, and needs a per-account key wrapper on shared devices. To start over, call `destroy()`, remove the `surveysmith:draft:<survey id>` entry, then mount again; destroying first stops the old mount from writing the draft back.
+
 ## Start from YAML
 
 In the checkout, invoke the CLI from the root as `bun packages/cli/dist/cli.js`. After publication, install `@surveysmith/cli` as a dev dependency. Save this as `survey.yaml` and run `surveysmith validate survey.yaml --out survey.json`. The CLI checks the schema and branching rules. The TypeScript assertion above assumes validated input.

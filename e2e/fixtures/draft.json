@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "draft-resume",
+  "title": "Draft resume",
+  "pagination": "section",
+  "hidden": [{ "id": "src" }],
+  "sections": [
+    {
+      "id": "start",
+      "title": "Start",
+      "questions": [
+        { "id": "name", "type": "text", "title": "Your name" },
+        {
+          "id": "colors",
+          "type": "multi",
+          "title": "Colors you like",
+          "shuffle": true,
+          "options": [
+            { "value": "red", "label": "Red" },
+            { "value": "green", "label": "Green" },
+            { "value": "blue", "label": "Blue" },
+            { "value": "yellow", "label": "Yellow" },
+            { "value": "purple", "label": "Purple" },
+            { "value": "orange", "label": "Orange" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "middle",
+      "title": "Middle",
+      "questions": [
+        {
+          "id": "pick",
+          "type": "single",
+          "title": "Pick one",
+          "options": [
+            { "value": "a", "label": "Option A" },
+            { "value": "b", "label": "Option B" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "title": "End",
+      "questions": [{ "id": "note", "type": "text", "title": "Anything else?" }]
+    }
+  ]
+}

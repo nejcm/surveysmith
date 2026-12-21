@@ -77,6 +77,7 @@ test('the real core build shares chunks between index and agent', async () => {
       'markAttr',
       'mergeGridRowAnswer',
       'moveRankingItem',
+      'openDraft',
       'optionInputId',
       'orderedOptions',
       'otherInputId',

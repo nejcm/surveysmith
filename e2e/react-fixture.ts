@@ -38,6 +38,15 @@ async function mountHarness(): Promise<void> {
     const def = (await response.json()) as SurveyDefinition;
     const hidden = readHiddenFields(def, location.search);
     const failSubmit = Number(params.get('failSubmit') ?? '0');
+    const draftParam = params.get('draft');
+    const draft =
+      draftParam === 'session' ? () => sessionStorage : draftParam === 'local' ? () => localStorage : undefined;
+    const answersParam = params.get('answers');
+    const options = {
+      seed: params.get('seed') ?? undefined,
+      answers: answersParam === null ? undefined : (JSON.parse(answersParam) as Record<string, unknown>),
+    };
+    let surveyCalls = 0;
     let submitAttempts = 0;
     let root: Root | null = null;
     const tree = createElement(
@@ -47,7 +56,10 @@ async function mountHarness(): Promise<void> {
         definition: def,
         prefill: location.hash,
         hidden,
+        draft,
+        options,
         onSurvey(survey: CoreSurvey) {
+          surveyCalls += 1;
           globals.survey = survey;
           globals.def = def;
           globals.mounted = {
@@ -57,7 +69,8 @@ async function mountHarness(): Promise<void> {
             },
             setMotion,
           };
-          globals.surveysmithE2eMounted = true;
+          // With a draft, the post-hydration effect remounts once; the first survey is a throwaway.
+          if (draft === undefined || surveyCalls >= 2) globals.surveysmithE2eMounted = true;
         },
         onSubmit(submission: Submission): Promise<void> | void {
           submitAttempts += 1;
