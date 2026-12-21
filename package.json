@@ -23,6 +23,7 @@
     "lint": "oxlint -c oxlint.json . && oxlint -c oxlint.react.json packages/react",
     "pack:check": "bun run build && bun scripts/pack-check.ts",
     "pack:smoke": "bun run build && bun scripts/pack-smoke.ts",
+    "release": "bun scripts/release.ts",
     "release:check": "bun scripts/release-check.ts",
     "size": "bun scripts/size.ts",
     "test": "bun test",
