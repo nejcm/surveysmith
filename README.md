@@ -8,6 +8,10 @@ Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless s
 
 [Live docs and demos](https://nejcm.github.io/surveysmith/) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
 
+<p align="center">
+  <img src="assets/demo.jpg" alt="A survey rendered with the Aurora theme, split diagonally between light mode (left) and dark mode (right): stall checkboxes, a rating grid, an agree scale and a text answer on a slate-indigo gradient" width="640">
+</p>
+
 ## Features
 
 - **15 question types** — single and multi choice (with "Other" and exclusive options), grid, agree scale, short and long text, info blocks, dropdown, number, boolean, NPS, rating, date, slider and ranking.
