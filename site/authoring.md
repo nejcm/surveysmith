@@ -1,5 +1,7 @@
 # Authoring with agents
 
+A survey is a single YAML or JSON file, so a coding agent can write it from a plain description and check it with the CLI. Give your agent [llms.txt](../llms.txt), say who you are asking and what you want to learn, and it runs the loop below until validation passes.
+
 From the checkout root, run `bun install --frozen-lockfile` and `bun run build`, then replace `surveysmith` in the commands below with `bun packages/cli/dist/cli.js`.
 
 Start with [llms.txt](../llms.txt), the [schema](schema.md) and a [working definition](survey.json). Quote YAML labels and option values, including "yes", "no" and numbers. Keep IDs and option values stable across edits so existing responses stay interpretable.

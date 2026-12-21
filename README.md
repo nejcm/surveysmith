@@ -6,6 +6,8 @@
 
 Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless state machine drives DOM and React forms, follows conditional branches and rechecks every submission on the server. You choose where responses are stored; no hosted service or builder UI.
 
+Built to be set up by a coding agent: describe the survey you want, and the agent writes the YAML or JSON, validates it with the CLI until it passes, and wires the form and submit endpoint. A [sample Cloudflare Worker with D1 storage](examples/sample-survey/README.md#deploy) shows deployment step by step.
+
 [Live docs and demos](https://nejcm.github.io/surveysmith/) · [Quick start](site/quick-start.md) · [Configuration](site/config.md) · [Schema](schema/v1.json) · [Behavior and error codes](docs/spec.md) · [Sample Worker + D1](examples/sample-survey/README.md)
 
 <p align="center">
@@ -27,10 +29,13 @@ Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless s
 
 ## Agent-first
 
-A survey is a config file, and the tooling is built for an agent to write, validate and wire it:
+A survey is a config file, and the tooling is built for an agent to write, validate and wire it. Paste a prompt like this into your coding agent:
+
+> Read https://nejcm.github.io/surveysmith/llms.txt. Create a surveysmith survey that asks our event attendees about the venue, the talks and the food. Validate and lint it until both pass, then mount it with the DOM adapter and add a submit endpoint.
 
 - Point your coding agent at [llms.txt](llms.txt) or the [survey-setup skill](.claude/skills/survey-setup/SKILL.md) (for Claude Code, copy it into `.claude/skills/`). They link the schema, authoring loop and examples.
 - `surveysmith validate` and `surveysmith lint` print stable codes, paths and hints, so the agent can fix and repeat until validation exits clean.
+- To go live, the agent can follow the [sample Worker deploy steps](examples/sample-survey/README.md#deploy): create the D1 database, apply migrations, set secrets and run `wrangler deploy`. The submit handler is Fetch-standard, so it also fits other runtimes.
 - `surveysmith prompt survey.yaml --url <url>` prints a prompt for respondents' own agents: answer from local evidence only, ask about opinion questions, and return a `#prefill=` link the human reviews and submits.
 
 ## Install

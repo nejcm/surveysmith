@@ -21,6 +21,7 @@
 - [Specification](docs/spec.md): conditions, prefill, validation and CSV.
 - [React adapter](docs/react.md): hook, component, SSR and hydration.
 - [Server handler](docs/server.md): submit endpoint, guards and Cloudflare Workers deployment notes.
+- [Sample Worker + D1](examples/sample-survey/README.md): copyable deployment; follow its Deploy section step by step.
 
 ## Authoring loop
 
