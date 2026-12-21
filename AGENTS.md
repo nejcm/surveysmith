@@ -20,6 +20,7 @@
 - Always ask before anything irreversible or outward-facing: publish, release, force-push, deleting data.
 - Unless the request names the change, ask before editing CI workflows, adding, removing, or upgrading dependencies (including lockfile changes), or editing shared config files (`tsconfig.base.json`, `oxlint.json`, `oxlint.react.json`, `.oxfmtrc.json`).
 - `.research/` is local scratch; never commit it.
+- CI pins actions by SHA, except the e2e Playwright container image: its tag tracks `@playwright/test` in `bun.lock` via `scripts/ci-changes.ts` so browsers always match the test runner.
 - Approved dev dependencies: `typescript`, `@types/bun`, `oxlint`, `oxfmt`, `ajv`, `json-schema-to-typescript`, `@playwright/test`, `@axe-core/playwright`, `wrangler`, `react`, `react-dom`, `@types/react`, `knip`, `publint`, `@arethetypeswrong/cli`. Approved runtime dependencies for `cli` only: `yaml` and a JSON Schema validator. Ask before adding anything else.
 
 ## Commands
