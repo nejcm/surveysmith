@@ -84,6 +84,18 @@ describe('react server rendering', () => {
     });
   }
 
+  test('renderToString never calls the draft storage getter', () => {
+    const def = loadFixture('examples/sample-survey/survey.yaml');
+    let calls = 0;
+    const draft = () => {
+      calls += 1;
+      throw new Error('render accessed draft storage');
+    };
+    const html = withoutBrowserGlobals(() => renderToString(createElement(Survey, { definition: def, draft })));
+    expect(html).toContain('data-sv-state="in-progress"');
+    expect(calls).toBe(0);
+  });
+
   test('renders prefill marks, notices and rejected prefill counts', () => {
     const def = loadFixture('examples/sample-survey/survey.yaml');
     const fragment = `#prefill=${encodeURIComponent(JSON.stringify({ transport: 'car', bogus: 'ignored' }))}`;

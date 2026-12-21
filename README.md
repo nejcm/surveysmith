@@ -18,7 +18,7 @@ Accessible, schema-validated surveys defined in YAML 1.2 or JSON. One headless s
 - **CLI authoring and results** — `validate`, `lint`, `prompt` and CSV `export`, with stable error codes, paths and hints.
 - **Agent workflow** — `llms.txt`, a `survey-setup` skill and respondent prompts that produce reviewable `#prefill=` links.
 - **Custom question types** — extend core with validators and register matching DOM or React renderers.
-- **Styling and flexibility** — two built-in themes (the default and Aurora), optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields and an exit-transition hook.
+- **Styling and flexibility** — two built-in themes (the default and Aurora), optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields, an exit-transition hook and opt-in draft restore after reload.
 - **Small and self-contained** — zero runtime dependencies in `core`, `dom`, `server` and `react`, no hosted service and no storage lock-in.
 
 ## Agent-first

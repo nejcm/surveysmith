@@ -8,7 +8,7 @@
 
 ### DOM and React
 
-- Add opt-in draft persistence to `@surveysmith/dom`: `mount(el, def, { onSubmit, draft: () => sessionStorage })` restores answers, hidden values, shuffle order and the current page after a reload and removes the entry once `onSubmit` resolves. Built on the new `openDraft` and `DraftStorage` in `@surveysmith/core/adapter`; `DraftStorage` is re-exported from `@surveysmith/dom`. Off by default.
+- Add opt-in draft persistence to `@surveysmith/dom` and `@surveysmith/react`: `mount(el, def, { onSubmit, draft: () => sessionStorage })` or `<Survey draft={() => sessionStorage} />` restores answers, hidden values, shuffle order and the current page after a reload and removes the entry once `onSubmit` resolves. Built on the new `openDraft` and `DraftStorage` in `@surveysmith/core/adapter`; `DraftStorage` is re-exported from both adapters. React reads the entry after hydration, never during render. Off by default.
 - Add the optional Aurora theme with automatic light and dark palettes. Import `themes/aurora.css` after the adapter’s `styles.css`.
 - Redesign the optional survey stylesheet as a responsive card with zinc surfaces, ink primary buttons, highlighted selections and automatic dark mode. All 25 existing tokens remain. Use the new `--sv-color-line` for subtle borders and `--sv-color-focus` for native selections and error summary links.
 

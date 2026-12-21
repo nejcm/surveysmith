@@ -11,10 +11,6 @@ type PageGlobals = {
 
 const DRAFT_KEY = 'surveysmith:draft:draft-resume';
 
-test.beforeEach(async ({ page: _page }, testInfo) => {
-  test.skip(testInfo.project.name.includes('-react-'), 'React draft prop is not wired yet');
-});
-
 async function load(page: Page, query: string): Promise<void> {
   await page.goto(`/e2e/harness.html?def=e2e%2Ffixtures%2Fdraft.json${query}`);
   await page.waitForFunction(() => (globalThis as unknown as PageGlobals).surveysmithE2eMounted === true);
@@ -133,6 +129,23 @@ test.describe('draft persistence', () => {
       (globalThis as unknown as PageGlobals).survey.setAnswer('pick', 'a');
     }, DRAFT_KEY);
     expect(await storedDraft(page, 'sessionStorage')).toBeNull();
+  });
+
+  test('saved answers override options.answers and an explicit seed wins over the saved one', async ({
+    page,
+  }, testInfo) => {
+    test.skip(!testInfo.project.name.includes('-react-'), 'options.answers and seed are React props');
+    await load(page, '&seed=fixed');
+    const fixedOrder = await colorsOrder(page);
+    await load(page, '&draft=session');
+    await answerStart(page);
+
+    const answers = encodeURIComponent(JSON.stringify({ name: 'Grace', pick: 'a' }));
+    await load(page, `&draft=session&seed=fixed&answers=${answers}`);
+    await expect(heading(page)).toHaveText('Middle');
+    const state = await page.evaluate(() => (globalThis as unknown as PageGlobals).survey.getState().answers);
+    expect(state).toMatchObject({ name: 'Ada', colors: ['blue'], pick: 'a' });
+    expect(await colorsOrder(page)).toEqual(fixedOrder);
   });
 
   test('without the draft option nothing is written to storage', async ({ page }) => {

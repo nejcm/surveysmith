@@ -21,7 +21,9 @@ import {
   createMotionController,
   exitBackAction,
   focusIntent,
+  openDraft,
   readHiddenFields,
+  type DraftStorage,
   type ExitContext,
   type FocusIntent,
   type TransitionHandle,
@@ -73,10 +75,11 @@ export type SurveyProps = {
   onExit?: SurveyExitHandler;
   exitTimeoutMs?: number;
   onSurvey?: (survey: CoreSurvey) => void;
+  draft?: () => DraftStorage;
 };
 
 export function Survey(props: SurveyProps): ReactNode {
-  const { definition, options, locale, types, prefill, hidden: hiddenProp } = props;
+  const { definition, options, locale, types, prefill, hidden: hiddenProp, draft: draftStorage } = props;
   const definitionFingerprint = useMemo(() => definitionKey(definition), [definition]);
   const setupKey = prepareSetupKey(definitionFingerprint, hiddenProp ?? options?.hidden, prefill);
   const [current, setCurrent] = useState<PreparedState>(() => {
@@ -110,12 +113,16 @@ export function Survey(props: SurveyProps): ReactNode {
     const fragment = normalizePrefillFragment(rawFragment);
     const explicit = hiddenProp ?? options?.hidden;
     const hidden = readHiddenFields(definition, window.location.search, explicit);
-    const next = prepareSnapshot(definition, options, locale, types, fragment, hidden);
+    const draft = openDraft(definition, draftStorage, hidden, options?.seed);
+    const draftOptions = draft && { ...options, answers: { ...options?.answers, ...draft.answers }, seed: draft.seed };
+    const next = prepareSnapshot(definition, draftOptions ?? options, locale, types, fragment, draft?.hidden ?? hidden);
+    next.draft = draft;
     // Location prefill and query hidden fields are read once after hydration so server markup cannot depend on window.
     // oxlint-disable-next-line react/set-state-in-effect
     setCurrent((previous) => {
       if (previous.setupKey !== setupKey) return previous;
       if (
+        draft === null &&
         previous.prepared.fragment === fragment &&
         sameHidden(previous.prepared.hidden, hidden) &&
         previous.prepared.rejectedCount === next.rejectedCount &&
@@ -125,13 +132,17 @@ export function Survey(props: SurveyProps): ReactNode {
       }
       return { ...previous, revision: previous.revision + 1, prepared: next };
     });
-  }, [definition, hiddenProp, options, prefill, locale, types, setupKey, locationCell]);
+  }, [definition, hiddenProp, options, prefill, locale, types, setupKey, locationCell, draftStorage]);
   return createElement(SurveyRuntime, { ...props, key: active.revision, prepared: active.prepared });
 }
 
 function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): ReactNode {
   const { definition, prepared } = props;
-  const [survey] = useState(() => createSurvey(definition, prepared.coreOptions));
+  const [survey] = useState(() => {
+    const created = createSurvey(definition, prepared.coreOptions);
+    prepared.draft?.resume(created);
+    return created;
+  });
   const [frozenState, setFrozenState] = useState<State | null>(null);
   const [localErrors, setLocalErrors] = useState<Record<string, Issue[]> | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -371,6 +382,7 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
         return;
       }
       await props.onSubmit?.(submission);
+      prepared.draft?.clear();
       if (cell.destroyed.value) return;
       cell.submitting.set(false);
       setSubmitting(false);
@@ -406,6 +418,9 @@ function SurveyRuntime(props: SurveyProps & { prepared: PreparedSnapshot }): Rea
       }
     };
   }, [cell]);
+
+  const draft = prepared.draft;
+  useEffect(() => (draft ? survey.subscribe(draft.save) : undefined), [survey, draft]);
 
   const onSurvey = props.onSurvey;
   useEffect(() => {

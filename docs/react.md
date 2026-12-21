@@ -48,8 +48,17 @@ Props:
 - `onExit?: (el: HTMLElement, context: ExitContext) => Promise<void>`: exit transition hook. The answer is committed before `onExit` is called; the promise is bounded by `exitTimeoutMs` (default `1500` ms), a rejected or synchronous throw is treated as resolved, reduced motion skips the hook and uses the CSS fade, and the header shows a `Skip animations` checkbox. During an exit the leaving page is `inert` and `aria-hidden`, clicks and key presses skip, and Back cancels a forward in-progress exit.
 - `exitTimeoutMs?: number`.
 - `onSurvey?: (survey: Survey) => void`: called once when the core survey instance is created (and again if the prepared survey is recreated after hydration/prefill props change). Useful for reading state or subscribing to core events.
+- `draft?: () => DraftStorage`: opt-in [draft persistence](spec.md#drafts), off when absent. Pass `() => sessionStorage` (recommended) or `() => localStorage`. See [Drafts](#drafts).
 
 Changing the definition's canonical content resets the survey synchronously with a fresh core state. A structurally identical cloned definition (including key order changes or a root `$schema`) preserves the survey and its answers. Unrelated parent re-renders and inline `options` object identities do not reset an in-progress survey or wipe answers.
+
+## Drafts
+
+Pass `draft={() => sessionStorage}` to keep answers, hidden values, the shuffle seed and the current page in the `surveysmith:draft:<survey id>` entry and restore them after a reload. Render never calls the getter, so server markup and the first client render are always the fresh first page. The entry is read in the post-hydration effect, which recreates the prepared survey once before the respondent can interact (so `onSurvey` is called again) and replays to the saved page. Saved answers override `options.answers` key by key, and an explicit `options.seed` wins over the saved seed. A changed definition or a different hidden value discards the entry. Every state change while in progress is saved; the entry is removed once `onSubmit` resolves, and a failed submit keeps it on the last page. Unmounting stops saving and keeps the entry. Under `StrictMode` the entry is opened once and the duplicate subscribe is harmless.
+
+Drafts are stored as plain text on the device. `sessionStorage` survives a reload in the same tab and is cleared when the tab closes. `localStorage` is shared by every tab and account on the browser profile, and the last writer wins; on shared devices pass a wrapper that namespaces keys per account. To start over, remove the entry and change the component's `key`.
+
+`useSurvey` has no `draft` option. To add drafts to a headless view, call `openDraft(definition, () => sessionStorage, hidden, seed)` from `@surveysmith/core/adapter` in an effect (never during render), and when it returns a draft, mount the component that calls `useSurvey(definition, { answers: draft.answers, hidden: draft.hidden, seed: draft.seed })`. In that component's effect call `draft.resume(survey)` before `survey.subscribe(draft.save)` and return the unsubscribe; resuming first keeps the replay from saving intermediate pages, and `resume` does nothing once on the saved page, so `StrictMode`'s second run is harmless. Because the hook creates the survey during render, the first paint shows the first page until the effect replays; `<Survey draft>` avoids that by resuming before its runtime renders. The spec's rule that `resume` runs before any subscriber is relaxed here only for the hook's own store subscription, which just re-renders; attach `survey.on` listeners after `resume` so they miss the replayed `step-changed` events. Call `draft.clear()` after the submission is stored. `openDraft` returns `null` when storage is unavailable; render without drafts then.
 
 ## `useSurvey`
 
@@ -99,7 +108,7 @@ export function hydrate(container: Element, props: SurveyProps) {
 }
 ```
 
-For `<textarea>` controls, React's SSR markup carries the value as text content while `@surveysmith/dom` sets the live value property; the live `.value`, classes, attributes, ARIA wiring and `data-sv-*` markers are identical. StrictMode double-invokes effects in development, but navigation, `onExit` and `onSubmit` each fire once.
+For `<textarea>` controls, React's SSR markup carries the value as text content while `@surveysmith/dom` sets the live value property; the live `.value`, classes, attributes, ARIA wiring and `data-sv-*` markers are identical. StrictMode double-invokes effects in development, but navigation, `onExit` and `onSubmit` each fire once. With `draft`, storage is read only in the post-hydration effect, so the server markup and hydration never depend on it.
 
 ## Prefill, hidden fields and errors
 

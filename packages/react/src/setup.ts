@@ -1,4 +1,5 @@
 import type { Answers, HiddenValues, QuestionType, SurveyDefinition, SurveyOptions } from '@surveysmith/core';
+import type { Draft } from '@surveysmith/core/adapter';
 import { parsePrefill } from '@surveysmith/core/agent';
 import { canonicalValue, normalizePrefillFragment } from './definition-key.js';
 
@@ -8,6 +9,7 @@ export type PreparedSnapshot = {
   coreOptions: SurveyOptions;
   prefilled: Answers;
   rejectedCount: number;
+  draft?: Draft | null;
 };
 
 export type PreparedState = {
