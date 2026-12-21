@@ -2,9 +2,10 @@
 
 A small, copyable reference deployment for `examples/sample-survey`:
 
-- Worker (`src/worker.ts`): serves the page with a signed start token (and `GET /start-token` to refresh an expired token without reloading), handles `POST /submit` with `@surveysmith/server` (`honeypot`, `minTime`, `rateLimit` on the Workers rate-limit binding, then fail-closed `turnstile`), and writes to D1.
+- Worker (`src/worker.ts`): serves the page with a signed start token (and `GET /start-token` to refresh an expired token without reloading), handles `POST /submit` with `@surveysmith/server` (`honeypot`, `minTime`, `rateLimit` on the Workers rate-limit binding, fail-closed `turnstile`, then the optional per-respondent limit), and writes to D1. The page is served with a nonce-based Content Security Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and `POST /submit` bodies are capped at the largest answer set the survey allows.
+- Settings in `wrangler.jsonc` `vars`: `TURNSTILE_ENABLED` (`"true"` by default; `"false"` omits the Turnstile guard and widget) and `SUBMISSION_LIMIT` (see [Data and anonymity](#data-and-anonymity)). An invalid value, or `TURNSTILE_ENABLED: "true"` without both Turnstile keys, makes every request return `500`.
 - Browser entry (`src/app.ts`) built to `public/assets/app.js` by `scripts/build-assets.ts`; `mount` from `@surveysmith/dom` renders the survey.
-- D1 schema in `migrations/0001_init.sql`: `responses` and an unlinked `contacts` table.
+- D1 schema in `migrations/`: `responses` and an unlinked `contacts` table (`0001_init.sql`), and `submission_limits` for the per-respondent limit (`0002_submission_limits.sql`).
 - `scripts/dump.ts`: dumps local D1 `responses` rows to JSON Lines for `surveysmith export`.
 - `scripts/analyze.ts`: sample analysis reading the normalized `survey.json` (never `survey.yaml`, per risk R2) plus the exported CSV.
 - `survey.json`: normalized output of `surveysmith validate survey.yaml --out survey.json`. Commit it with `survey.yaml`; the Workers bundles it and `analyze.ts` reads it.
@@ -32,7 +33,7 @@ Start the Worker with a local D1 (migrations are applied to `.wrangler/state` fi
 bun run dev
 ```
 
-Open the local URL Wrangler prints (normally `http://localhost:8787/`). To apply migrations separately:
+Open the local URL Wrangler prints (normally `http://localhost:8787/`). To try a setting without editing `wrangler.jsonc`, add it to `.dev.vars` (for example `SUBMISSION_LIMIT=1`). `wrangler dev` sets `CF-Connecting-IP` to the connecting socket address (`127.0.0.1` locally) but passes through a `CF-Connecting-IP` header sent by the client, so locally every browser tab is one respondent and a script can pick its own; on Cloudflare the header is set by the edge. To apply migrations separately:
 
 ```sh
 bunx wrangler d1 migrations apply DB --local --force
@@ -70,10 +71,28 @@ bunx wrangler d1 execute DB --local --command "SELECT email FROM contacts"
 
 - `id` is a random UUID; there is no autoincrement.
 - `duration_seconds` is computed on the server from the HMAC-signed `meta.startToken` issued when the page was served; the client never supplies a duration.
-- Before insert, the optional `email` answer is removed from `answers` and from `meta.prefilled`, `meta.startToken` is dropped, and the guard fields (`honeypot`, `cf-turnstile-response`) are removed from `meta.client`. The response row therefore contains no email.
+- Before insert, the optional `email` answer is removed from `answers` and from `meta.prefilled`; `meta` keeps only `outcome` and `prefilled`, so `meta.startToken` and all of `meta.client` (including the honeypot and Turnstile fields) are dropped. The response row therefore contains no email.
 - `hidden` stores the declared hidden fields (for example `src`).
 
 `contacts` has exactly one column, `email`, as `TEXT PRIMARY KEY` with `WITHOUT ROWID`. The Worker extracts the trimmed email before scrubbing responses, then inserts the response and, when an email is present, `INSERT OR IGNORE INTO contacts (email) VALUES (?)` in one D1 batch (atomic). There is no shared id, no response id, no timestamp, no `created_at`, and no autoincrement column; because the table is `WITHOUT ROWID`, SQLite stores rows in email-key order rather than insertion order, and D1 does not expose statement order. Contact rows cannot be joined to or ordered against response rows. Duplicate emails are stored once.
+
+### Per-respondent limit
+
+`SUBMISSION_LIMIT` in `wrangler.jsonc` `vars` caps accepted submissions per respondent network (an IPv4 address, or the `/64` prefix of an IPv6 address, from `CF-Connecting-IP`):
+
+| Value                 | Effect                                                       | `Retry-After` on `429` |
+| --------------------- | ------------------------------------------------------------ | ---------------------- |
+| `unlimited` (default) | No per-respondent limit; `submission_limits` stays empty.    | none                   |
+| `1`                   | One submission per network, forever. `N` allows `N`.         | `86400`                |
+| `1/1800`              | One submission per network per 30 minutes. `N/SECONDS` form. | `1800`                 |
+
+The check runs after every other guard and answers a blocked submit with `429 submission/rate-limited`. `submission_limits` stores `key` (hex HMAC-SHA256 of the network under `START_TOKEN_SECRET`, never the address), `window_start` and `count`. In forever mode `window_start` is always `0`, so rows carry no timestamp; windowed mode stores the window start in seconds and deletes expired rows on every check.
+
+Residual risks: a shared network (office, school, carrier NAT) counts as one respondent; changing networks resets the limit; a slot is used even if the D1 insert then fails; while a window is live, its `window_start` can be matched against response arrival times by someone with database access and request logs. Rotating `START_TOKEN_SECRET` resets all limits.
+
+### Contacts
+
+Emails in `contacts` are unverified: anyone can submit someone else's address. Before mailing a list, send a confirmation message and keep only addresses whose owner confirms (double opt-in).
 
 ## Deploy
 
@@ -81,7 +100,7 @@ The automated build does not deploy. These steps need a Cloudflare account and a
 
 1. `bunx wrangler login`
 2. From `examples/sample-survey`: `bunx wrangler d1 create surveysmith-sample-survey`, then replace the placeholder `database_id` in `wrangler.jsonc` with the printed id. Pick a unique positive `namespace_id` for `SUBMIT_RATE_LIMITER` (the committed `1001` is a placeholder).
-3. `bunx wrangler d1 migrations apply DB --remote`
+3. `bunx wrangler d1 migrations apply DB --remote`. Run it again after pulling a new file in `migrations/` (for example `0002_submission_limits.sql`); a missing table makes `SUBMISSION_LIMIT` other than `unlimited` fail every submit with `500`.
 4. Create a Turnstile widget in the Cloudflare dashboard for the deployed hostname and set the Worker secrets (never commit them):
    ```sh
    bunx wrangler secret put START_TOKEN_SECRET
@@ -111,7 +130,7 @@ Run only the example project (after `bun run build`):
 bun run e2e:example
 ```
 
-Unit tests for the dump/analyze helpers run with `bun test`:
+Unit tests for the dump/analyze helpers, the Worker (headers, settings, stored meta, body cap) and the per-respondent limiter (SQL run on `bun:sqlite` through a D1-shaped shim) run with `bun test`:
 
 ```sh
 bun test examples/sample-survey

@@ -1,11 +1,17 @@
 import { hashDefinition } from '@surveysmith/core';
 import type { Submission, SurveyDefinition } from '@surveysmith/core';
 import { createSubmitHandler, honeypot, issueStartToken, minTime, rateLimit, turnstile } from '@surveysmith/server';
-import type { SubmitHandler } from '@surveysmith/server';
+import type { Guard, SubmitHandler } from '@surveysmith/server';
 import definitionJson from '../survey.json';
 import type { D1Database, Env } from './env';
+import { clientNetwork, createD1SubmissionLimiter, parseSubmissionLimit } from './limit';
 
 const definition = definitionJson as SurveyDefinition;
+const TEXT_LIMIT = 5000;
+// JSON.stringify writes a control character as \u00XX, the most bytes any code point takes.
+const MAX_JSON_BYTES_PER_CODE_POINT = 6;
+const ENVELOPE_BYTES = 16 * 1024;
+const FOREVER_RETRY_AFTER_SECONDS = 86_400;
 const handlers = new WeakMap<Env, SubmitHandler>();
 let definitionHashPromise: Promise<string> | undefined;
 
@@ -27,13 +33,23 @@ function tokenIssuedAt(token: string | undefined): number {
   return Number(match[1]);
 }
 
+function maxSubmissionBytes(survey: SurveyDefinition): number {
+  let codePoints = 0;
+  for (const section of survey.sections) {
+    for (const question of section.questions) {
+      if (question.type === 'text' || question.type === 'longtext') {
+        codePoints += Math.min(question.maxLength ?? TEXT_LIMIT, TEXT_LIMIT);
+      }
+      if ('other' in question && question.other === true) codePoints += TEXT_LIMIT;
+    }
+  }
+  return codePoints * MAX_JSON_BYTES_PER_CODE_POINT + ENVELOPE_BYTES;
+}
+
 function storedMeta(submission: Submission): Record<string, unknown> {
   const prefilled = { ...submission.meta.prefilled };
   delete prefilled.email;
-  const client = { ...submission.meta.client };
-  delete client.honeypot;
-  delete client['cf-turnstile-response'];
-  return { outcome: submission.meta.outcome, prefilled, client };
+  return { outcome: submission.meta.outcome, prefilled };
 }
 
 async function storeSubmission(db: D1Database, submission: Submission, now: number): Promise<void> {
@@ -65,19 +81,47 @@ async function storeSubmission(db: D1Database, submission: Submission, now: numb
   await db.batch(statements);
 }
 
+function turnstileEnabled(env: Env): boolean {
+  const raw = env.TURNSTILE_ENABLED ?? 'true';
+  if (raw !== 'true' && raw !== 'false') throw new TypeError('TURNSTILE_ENABLED must be "true" or "false"');
+  if (raw === 'true' && !env.TURNSTILE_SITE_KEY) throw new TypeError('TURNSTILE_SITE_KEY is required');
+  return raw === 'true';
+}
+
+function submitGuards(env: Env): Guard[] {
+  const guards: Guard[] = [
+    honeypot(),
+    minTime({ secret: env.START_TOKEN_SECRET }),
+    rateLimit({ limiter: env.SUBMIT_RATE_LIMITER }),
+  ];
+  if (turnstileEnabled(env)) {
+    guards.push(
+      turnstile({
+        secret: env.TURNSTILE_SECRET_KEY as string,
+        remoteip: (request) => request.headers.get('cf-connecting-ip') ?? undefined,
+      }),
+    );
+  }
+  const limit = parseSubmissionLimit(env.SUBMISSION_LIMIT);
+  if (limit !== 'unlimited') {
+    // shortcut: the slot is consumed even if onSubmit then fails; move it to a post-submit hook if retries matter.
+    guards.push(
+      rateLimit({
+        limiter: createD1SubmissionLimiter(env.DB, limit, env.START_TOKEN_SECRET),
+        key: clientNetwork,
+        retryAfterSeconds: limit.windowSeconds ?? FOREVER_RETRY_AFTER_SECONDS,
+      }),
+    );
+  }
+  return guards;
+}
+
 function submitHandler(env: Env): SubmitHandler {
   const existing = handlers.get(env);
   if (existing) return existing;
   const handler = createSubmitHandler(definition, {
-    guards: [
-      honeypot(),
-      minTime({ secret: env.START_TOKEN_SECRET }),
-      rateLimit({ limiter: env.SUBMIT_RATE_LIMITER }),
-      turnstile({
-        secret: env.TURNSTILE_SECRET_KEY,
-        remoteip: (request) => request.headers.get('cf-connecting-ip') ?? undefined,
-      }),
-    ],
+    guards: submitGuards(env),
+    maxBodyBytes: maxSubmissionBytes(definition),
     async onSubmit(submission, { now }) {
       await storeSubmission(env.DB, submission, now);
     },
@@ -100,7 +144,33 @@ function pageTitle(): string {
   return title.en ?? Object.values(title)[0] ?? 'Survey';
 }
 
-function renderPage(definitionHashValue: string, startToken: string, env: Env): string {
+function turnstileWidget(siteKey: string, nonce: string): string {
+  return `<div class="turnstile-wrap">
+  <script nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  <div class="cf-turnstile" data-sitekey="${escapeHtml(siteKey)}"></div>
+</div>
+`;
+}
+
+function pageNonce(): string {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+}
+
+function contentSecurityPolicy(nonce: string): string {
+  return [
+    "default-src 'none'",
+    `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    'frame-src https://challenges.cloudflare.com',
+    "connect-src 'self'",
+    "img-src 'self' data:",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+function renderPage(definitionHashValue: string, startToken: string, env: Env, nonce: string): string {
   const bootstrap = inlineJson({ definition, definitionHash: definitionHashValue, startToken });
   return `<!doctype html>
 <html lang="en">
@@ -108,7 +178,7 @@ function renderPage(definitionHashValue: string, startToken: string, env: Env): 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(pageTitle())}</title>
-<script>
+<script nonce="${nonce}">
   try {
     const theme = localStorage.getItem('surveysmith-theme');
     if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
@@ -116,7 +186,7 @@ function renderPage(definitionHashValue: string, startToken: string, env: Env): 
 </script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/styles.css">
-<style>
+<style nonce="${nonce}">
   :root { color-scheme: light dark; }
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
@@ -186,11 +256,7 @@ function renderPage(definitionHashValue: string, startToken: string, env: Env): 
   <label for="honeypot">Leave this field empty</label>
   <input id="honeypot" name="honeypot" type="text" tabindex="-1" autocomplete="off">
 </div>
-<div class="turnstile-wrap">
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-  <div class="cf-turnstile" data-sitekey="${escapeHtml(env.TURNSTILE_SITE_KEY)}"></div>
-</div>
-</main>
+${turnstileEnabled(env) ? turnstileWidget(env.TURNSTILE_SITE_KEY as string, nonce) : ''}</main>
 <script type="application/json" id="survey-bootstrap">${bootstrap}</script>
 <script type="module" src="/assets/app.js"></script>
 </body>
@@ -217,9 +283,10 @@ function internalErrorResponse(): Response {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      const handler = submitHandler(env);
       const url = new URL(request.url);
       if (url.pathname.startsWith('/assets/')) return await env.ASSETS.fetch(request);
-      if (url.pathname === '/submit') return await submitHandler(env)(request);
+      if (url.pathname === '/submit') return await handler(request);
       if (request.method === 'GET' && url.pathname === '/start-token') {
         const startToken = await issueStartToken(env.START_TOKEN_SECRET);
         return new Response(JSON.stringify({ startToken }), {
@@ -234,10 +301,14 @@ export default {
           definitionHash(),
           issueStartToken(env.START_TOKEN_SECRET),
         ]);
-        return new Response(renderPage(definitionHashValue, startToken, env), {
+        const nonce = pageNonce();
+        return new Response(renderPage(definitionHashValue, startToken, env, nonce), {
           headers: {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
+            'content-security-policy': contentSecurityPolicy(nonce),
+            'x-content-type-options': 'nosniff',
+            'referrer-policy': 'no-referrer',
           },
         });
       }

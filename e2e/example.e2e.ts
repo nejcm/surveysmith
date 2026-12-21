@@ -256,14 +256,14 @@ test('submits all paths, dumps, exports and analyzes rows', async ({ page }, tes
 
   expect((full.answers as Record<string, unknown>).transport).toBe('car');
   expect(full.answers).not.toHaveProperty('email');
-  expect(full.meta).toEqual({ outcome: 'complete', prefilled: {}, client: {} });
+  expect(full.meta).toEqual({ outcome: 'complete', prefilled: {} });
   expect(full.hidden).toEqual({});
   expect((jump.answers as Record<string, unknown>).transport).toBe('walk');
   expect((skipped.answers as Record<string, unknown>).transport).toBe('car');
   expect(skipped.answers).not.toHaveProperty('stalls');
   expect(skipped.answers).not.toHaveProperty('shopping_note');
   expect(skipped.answers).not.toHaveProperty('hours_fit');
-  expect(skipped.meta).toEqual({ outcome: 'complete', prefilled: {}, client: {} });
+  expect(skipped.meta).toEqual({ outcome: 'complete', prefilled: {} });
   expect(screenedOut!.hidden).toEqual({ src: 'referral' });
   expect((screenedOut!.answers as Record<string, unknown>).transport).toBe('car');
   expect(screenedOut!.meta).toMatchObject({ outcome: 'screen-out' });
