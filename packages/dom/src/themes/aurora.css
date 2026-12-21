@@ -3,20 +3,20 @@
     --sv-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     --sv-font-size: 1rem;
     --sv-line-height: 1.5;
-    --sv-color-bg: #fcfbff;
-    --sv-color-text: #282039;
-    --sv-color-muted: #615870;
-    --sv-color-border: #827792;
-    --sv-color-line: #e3deef;
+    --sv-color-bg: #fcfbf9;
+    --sv-color-text: #242320;
+    --sv-color-muted: #5e5a54;
+    --sv-color-border: #817d76;
+    --sv-color-line: #e4e1db;
     --sv-color-surface: #ffffff;
     --sv-color-accent: #352946;
     --sv-color-accent-hover: #503b70;
     --sv-color-accent-text: #ffffff;
-    --sv-color-focus: #6042ae;
-    --sv-color-error: #a52d44;
-    --sv-color-error-bg: #ffefed;
-    --sv-color-prefill: #55408f;
-    --sv-color-prefill-bg: #efeaff;
+    --sv-color-focus: #4e4b45;
+    --sv-color-error: #982e23;
+    --sv-color-error-bg: #fff5f1;
+    --sv-color-prefill: #48443d;
+    --sv-color-prefill-bg: #f0ede6;
     --sv-space-1: 0.25rem;
     --sv-space-2: 0.5rem;
     --sv-space-3: 0.75rem;
@@ -29,33 +29,33 @@
 
     background-image:
       linear-gradient(transparent, var(--sv-color-bg)),
-      linear-gradient(115deg, light-dark(#ece7ff, #302748), light-dark(#ffeadb, #402c35));
+      linear-gradient(115deg, light-dark(#edece8, #292826), light-dark(#f6f1e8, #322f2b));
     background-size: 100% 21rem;
     background-repeat: no-repeat;
     box-shadow:
       inset 0 0 0 1px light-dark(#ffffff, #ffffff24),
-      inset 0 0 0 5px light-dark(#ffffffb3, #211b30cc),
-      inset 0 0 0 6px light-dark(#7965a329, #c5b1ff33),
-      0 2px 4px light-dark(#39255c0f, #110c211f),
-      0 8px 16px -8px light-dark(#50357c29, #0f092f38),
-      0 24px 56px -20px light-dark(#63459740, #15102952);
+      inset 0 0 0 5px light-dark(#ffffffb3, #1d1c1acc),
+      inset 0 0 0 6px light-dark(#70695d29, #d8d3ca33),
+      0 2px 4px light-dark(#332e260f, #0000001f),
+      0 8px 16px -8px light-dark(#332e2629, #00000038),
+      0 24px 56px -20px light-dark(#554b3b38, #00000052);
   }
 
   @media (prefers-color-scheme: dark) {
     .sv-root {
-      --sv-color-bg: #1d1929;
-      --sv-color-text: #f8f5ff;
-      --sv-color-muted: #cdc4dd;
-      --sv-color-line: #49405e;
-      --sv-color-surface: #2b253b;
+      --sv-color-bg: #191918;
+      --sv-color-text: #faf9f6;
+      --sv-color-muted: #cbc7bf;
+      --sv-color-line: #474541;
+      --sv-color-surface: #282725;
       --sv-color-accent: #dacaff;
       --sv-color-accent-hover: #ebdfff;
       --sv-color-accent-text: #281d3d;
-      --sv-color-focus: #c4acff;
-      --sv-color-error: #ffb4bf;
-      --sv-color-error-bg: #432534;
-      --sv-color-prefill: #ded1ff;
-      --sv-color-prefill-bg: #392f54;
+      --sv-color-focus: #e2ded5;
+      --sv-color-error: #ffb6a7;
+      --sv-color-error-bg: #3a2723;
+      --sv-color-prefill: #e5e1d8;
+      --sv-color-prefill-bg: #34322e;
     }
   }
 
@@ -74,7 +74,7 @@
     block-size: 0.5rem;
     margin-inline-end: var(--sv-space-2);
     border-radius: 50%;
-    background: light-dark(#c95a20, #ffaf76);
+    background: light-dark(#746e63, #bcb6aa);
   }
 
   .sv-progress,
@@ -108,7 +108,7 @@
   .sv-ending {
     border: var(--sv-border-width) solid var(--sv-color-line);
     border-radius: calc(1.25 * var(--sv-radius));
-    background: linear-gradient(110deg, light-dark(#f1eeff, #302946), light-dark(#fff1e8, #382932));
+    background: linear-gradient(110deg, light-dark(#f3f2ef, #292927), light-dark(#f9f6ef, #302e2a));
   }
 
   @media not (forced-colors: active) {
@@ -124,8 +124,8 @@
     .sv-notice {
       box-shadow:
         inset 0 0 0 1px light-dark(#ffffffbd, #ffffff0f),
-        0 1px 2px light-dark(#3522550d, #130c2824),
-        0 8px 18px -10px light-dark(#52357d33, #0e092833);
+        0 1px 2px light-dark(#332e260d, #00000024),
+        0 8px 18px -10px light-dark(#433b3033, #00000033);
     }
 
     .sv-button,
@@ -149,18 +149,18 @@
     .sv-button {
       box-shadow:
         inset 0 1px 0 light-dark(#ffffffd9, #ffffff12),
-        0 1px 2px light-dark(#3720590d, #0e08232e),
-        0 4px 10px -5px light-dark(#58378c2e, #0e082338);
+        0 1px 2px light-dark(#332e260d, #0000002e),
+        0 4px 10px -5px light-dark(#433b302e, #00000038);
     }
 
     .sv-button-back:hover,
     .sv-ranking-move:hover,
     .sv-option:hover {
-      background: light-dark(#f7f4ff, #342c48);
+      background: light-dark(#f7f6f3, #302e2b);
       box-shadow:
         inset 0 1px 0 light-dark(#ffffff, #ffffff1a),
-        0 2px 4px #33214f14,
-        0 6px 14px -5px light-dark(#6541a342, #100a2b52);
+        0 2px 4px #211e1914,
+        0 6px 14px -5px light-dark(#433b3042, #00000052);
     }
 
     .sv-button-back:hover,
@@ -169,32 +169,32 @@
     }
 
     .sv-option:has(:checked) {
-      background: light-dark(#eae3ff, #40335e);
+      background: light-dark(#ece9e2, #3b3935);
       box-shadow:
         inset 0 0 0 1px var(--sv-color-focus),
-        0 2px 6px light-dark(#6842ad21, #100a2b38);
+        0 2px 6px light-dark(#433b3021, #00000038);
     }
 
     .sv-text-input,
     .sv-textarea {
       background-color: var(--sv-color-surface);
       box-shadow:
-        inset 0 2px 4px -2px light-dark(#38205038, #10082466),
+        inset 0 2px 4px -2px light-dark(#332e2638, #00000066),
         inset 0 -1px 0 light-dark(#ffffff, #ffffff08);
     }
 
     .sv-text-input:hover,
     .sv-textarea:hover {
       box-shadow:
-        inset 0 1px 3px #29194b1a,
-        0 2px 6px #42216c14;
+        inset 0 1px 3px #211e191a,
+        0 2px 6px #211e1914;
     }
 
     .sv-button:focus-visible,
     .sv-option:has(:focus-visible),
     .sv-text-input:focus-visible,
     .sv-textarea:focus-visible {
-      box-shadow: 0 0 0 4px light-dark(#7353c21a, #b79aff26);
+      box-shadow: 0 0 0 4px light-dark(#514c421a, #e2ded526);
     }
 
     .sv-text-input:focus-visible,
@@ -212,22 +212,22 @@
     .sv-button-submit {
       box-shadow:
         inset 0 1px 0 light-dark(#ffffff52, #ffffffa6),
-        inset 0 -1px 0 #21133533,
-        0 2px 3px light-dark(#2d1d4733, #10082333),
-        0 7px 16px -5px light-dark(#50307e66, #b490ff38);
+        inset 0 -1px 0 #17161433,
+        0 2px 3px light-dark(#211e1933, #00000033),
+        0 7px 16px -5px light-dark(#332e2659, #00000052);
     }
 
     .sv-button-next:hover,
     .sv-button-submit:hover {
       box-shadow:
         inset 0 1px 0 #ffffff70,
-        0 3px 5px #24134226,
-        0 9px 20px -5px light-dark(#50307e80, #b490ff52);
+        0 3px 5px #211e1926,
+        0 9px 20px -5px light-dark(#332e2666, #00000070);
     }
 
     .sv-button:active,
     .sv-option:active {
-      box-shadow: inset 0 2px 5px #14092f40;
+      box-shadow: inset 0 2px 5px #17161440;
     }
 
     .sv-button[aria-disabled='true'],

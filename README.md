@@ -92,7 +92,7 @@ For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate s
 
 ## Styling and browsers
 
-Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). Two built-in themes ship: the default (zinc surfaces, ink buttons, indigo selection/focus, automatic dark mode) in `styles.css`, and Aurora (lavender-to-peach wash, layered borders and shadows, pill buttons, automatic dark mode) in `themes/aurora.css`, imported after the default. Both use cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the stylesheet for your own theme. See [styling](site/styling.md).
+Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). Two built-in themes ship: the default (zinc surfaces, ink buttons, indigo selection/focus, automatic dark mode) in `styles.css`, and Aurora (warm neutral surfaces, layered borders and shadows, pill-shaped buttons with indigo primary actions, automatic dark mode) in `themes/aurora.css`, imported after the default. Both use cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the stylesheet for your own theme. See [styling](site/styling.md).
 
 Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Chromium and WebKit, including 320 px widths. Physical iOS Safari and Android Chrome checks remain manual.
 
