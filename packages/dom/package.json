@@ -1,6 +1,6 @@
 {
   "name": "@nejcm/surveysmith-dom",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "DOM adapter for surveysmith surveys.",
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {
@@ -31,9 +31,9 @@
     "access": "public"
   },
   "devDependencies": {
-    "@nejcm/surveysmith-core": "^0.1.2"
+    "@nejcm/surveysmith-core": "^0.2.0"
   },
   "peerDependencies": {
-    "@nejcm/surveysmith-core": "^0.1.2"
+    "@nejcm/surveysmith-core": "^0.2.0"
   }
 }

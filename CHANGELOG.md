@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.2.0](https://github.com/nejcm/surveysmith/compare/v0.1.2...v0.2.0) - 2026-12-21
+
 ### Core
 
 - `parsePrefill` now accepts prefilled answers for questions hidden only because their conditions depend on questions the link leaves unanswered. The value stays hidden, unsubmitted and out of every condition until the respondent's answers show the question, then appears marked as prefilled and editable; it is dropped from the submission if the question stays hidden. Answers the link itself hides are still rejected with `submission/hidden-answer`. `meta.prefilled` and the prefill notice count include these deferred values.

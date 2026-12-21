@@ -33,49 +33,49 @@
     },
     "packages/cli": {
       "name": "@nejcm/surveysmith-cli",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "bin": {
         "surveysmith": "./dist/cli.js",
       },
       "dependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
         "ajv": "^8.20.0",
         "yaml": "^2.9.1",
       },
     },
     "packages/core": {
       "name": "@nejcm/surveysmith-core",
-      "version": "0.1.2",
+      "version": "0.2.0",
     },
     "packages/dom": {
       "name": "@nejcm/surveysmith-dom",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "devDependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
       },
       "peerDependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
       },
     },
     "packages/react": {
       "name": "@nejcm/surveysmith-react",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "devDependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
       },
       "peerDependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
         "react": "^19.0.0",
       },
     },
     "packages/server": {
       "name": "@nejcm/surveysmith-server",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "devDependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
       },
       "peerDependencies": {
-        "@nejcm/surveysmith-core": "^0.1.2",
+        "@nejcm/surveysmith-core": "^0.2.0",
       },
     },
   },
