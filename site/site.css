@@ -1,192 +1,229 @@
 @layer site {
   :root {
-    --navy: #09143f;
-    --royal: #133bb3;
-    --ice: #cbe7ff;
-    --bg: #f6f9ff;
-    --text: #0b1c58;
-    --muted: #43507a;
-    --link: #1747c8;
-    --soft: #e4edff;
-    --line: #c9d6f2;
-    --pre: #09143f;
-    --pre-text: #e6f3ff;
-    --on-link: #ffffff;
+    --bg: #ffffff;
+    --surface: #f6f6f7;
+    --text: #18181b;
+    --heading: #09090b;
+    --muted: #52525b;
+    --line: #e4e4e7;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-soft: #eff4ff;
+    --on-accent: #ffffff;
     color-scheme: light dark;
     font:
-      105%/1.65 system-ui,
+      105%/1.7 system-ui,
       sans-serif;
     color: var(--text);
-    background: var(--bg);
+    background:
+      radial-gradient(56rem 18rem at 50% -8rem, color-mix(in srgb, var(--accent) 9%, transparent), transparent)
+        no-repeat,
+      var(--bg);
     overflow-wrap: anywhere;
+    -webkit-font-smoothing: antialiased;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #070f2e;
-      --text: #e6efff;
-      --muted: #a9bce8;
-      --link: #96ceff;
-      --soft: #13235f;
-      --line: #24357a;
-      --pre: #0d1a4a;
-      --on-link: #070f2e;
+      --bg: #0e0e10;
+      --surface: #17171a;
+      --text: #e4e4e7;
+      --heading: #fafafa;
+      --muted: #a1a1aa;
+      --line: #27272a;
+      --accent: #7aa2ff;
+      --accent-hover: #a5c0ff;
+      --accent-soft: #151d33;
+      --on-accent: #0b1430;
     }
   }
   body {
-    max-width: 68rem;
+    max-width: 72rem;
     margin: auto;
-    padding: 1rem clamp(1rem, 4vw, 3rem) 4rem;
+    padding: 0 clamp(1rem, 4vw, 3rem) 5rem;
   }
   :focus-visible {
-    outline: 3px solid var(--link);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
+    border-radius: 0.25rem;
   }
   .skip {
     position: absolute;
     left: 1rem;
     top: -4rem;
     padding: 0.5rem 1rem;
-    border-radius: 0.75rem;
-    background: var(--link);
-    color: var(--on-link);
+    border-radius: 0.5rem;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .skip:focus {
     position: static;
     justify-self: start;
     display: inline-block;
-    margin-bottom: 0.75rem;
+    margin-top: 0.75rem;
   }
   body > header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1rem;
-    padding: 1rem 1.25rem;
-    border-radius: 1.25rem;
-    background: linear-gradient(160deg, var(--navy), var(--royal));
-    color: #fff;
+    gap: 0.75rem;
+    padding-block: 1.25rem;
+    border-bottom: 1px solid var(--line);
   }
   body > header a {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    color: inherit;
-    font-weight: 800;
-    font-size: 1.35rem;
+    gap: 0.6rem;
+    color: var(--heading);
+    font-weight: 700;
+    font-size: 1.1rem;
     letter-spacing: -0.02em;
     text-decoration: none;
   }
-  body > header :focus-visible {
-    outline-color: var(--ice);
+  body > header img {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.45rem;
   }
   body > header span {
-    padding: 0.1rem 0.6rem;
-    border: 1px solid var(--ice);
+    padding: 0.05rem 0.55rem;
+    border: 1px solid var(--line);
     border-radius: 999px;
-    color: var(--ice);
-    font-size: 0.85rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
   }
   body > nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: 0.125rem;
     margin-block: 1rem;
     align-self: start;
+    font-size: 0.925rem;
   }
   body > nav a {
-    padding: 0.35rem 0.75rem;
-    border-radius: 0.75rem;
-    color: var(--text);
+    padding: 0.3rem 0.75rem;
+    border-radius: 0.4rem;
+    color: var(--muted);
     text-decoration: none;
   }
   body > nav a:not([aria-current]):hover {
-    background: var(--soft);
+    background: var(--surface);
+    color: var(--heading);
   }
   body > nav [aria-current] {
-    background: var(--link);
-    color: var(--on-link);
-    font-weight: 700;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
   }
   a {
-    color: var(--link);
+    color: var(--accent);
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
     text-underline-offset: 0.2em;
   }
+  a:hover {
+    color: var(--accent-hover);
+    text-decoration-color: currentColor;
+  }
   main {
-    max-width: 43rem;
+    max-width: 44rem;
     min-width: 0;
   }
+  main :is(h1, h2, h3) {
+    color: var(--heading);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
   main > h1 {
-    margin-block: 1.5rem 1rem;
-    font-size: clamp(2rem, 5vw, 3.25rem);
-    font-weight: 800;
-    line-height: 1.1;
+    margin-block: 2.5rem 0.75rem;
+    font-size: clamp(2rem, 5vw, 2.75rem);
+    font-weight: 750;
     letter-spacing: -0.035em;
   }
-  main > h1::after {
-    content: '';
-    display: block;
-    width: 3.5rem;
-    height: 0.3rem;
-    margin-top: 0.75rem;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--royal), var(--link), var(--ice));
-  }
   main > h2 {
-    margin-top: 2.25rem;
-    line-height: 1.25;
-    letter-spacing: -0.015em;
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--line);
+    font-size: 1.45rem;
+  }
+  main > h3 {
+    margin-top: 2rem;
+    font-size: 1.1rem;
   }
   main > h1 + p {
     color: var(--muted);
-    font-size: 1.14rem;
+    font-size: 1.15rem;
   }
   main > :is(ul, ol) li {
-    margin-block: 0.6rem;
+    margin-block: 0.5rem;
+  }
+  main > :is(ul, ol) li::marker {
+    color: var(--muted);
   }
   code {
-    font-size: 0.92em;
-    background: var(--soft);
-    border-radius: 0.35rem;
-    padding: 0.1em 0.3em;
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+    font-size: 0.86em;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.3rem;
+    padding: 0.05em 0.3em;
+    box-decoration-break: clone;
   }
   pre {
     white-space: pre-wrap;
-    background: var(--pre);
-    color: var(--pre-text);
+    background: var(--surface);
     padding: 1rem 1.25rem;
     border: 1px solid var(--line);
-    border-radius: 1rem;
-    line-height: 1.5;
+    border-radius: 0.75rem;
+    font-size: 0.95rem;
+    line-height: 1.6;
   }
   pre code {
     background: none;
+    border: 0;
     padding: 0;
+  }
+  blockquote {
+    margin-inline: 0;
+    padding: 0.85rem 1.1rem;
+    border-left: 2px solid var(--accent);
+    border-radius: 0 0.5rem 0.5rem 0;
+    background: var(--surface);
+  }
+  blockquote > :first-child {
+    margin-top: 0;
+  }
+  blockquote > :last-child {
+    margin-bottom: 0;
   }
   .home main > h1 + p + p a {
     display: inline-block;
-    padding: 0.5rem 1rem;
-    border: 2px solid var(--link);
-    border-radius: 0.75rem;
-    font-weight: 700;
+    padding: 0.55rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    color: var(--heading);
+    font-weight: 600;
     text-decoration: none;
     margin-block: 0.25rem;
   }
-  .home main > h1 + p + p a:first-child {
-    background: var(--link);
-    color: var(--on-link);
+  .home main > h1 + p + p a:hover {
+    background: var(--surface);
   }
-  #demo,
-  #dom,
-  #react {
-    border: 1px solid var(--line);
-    border-radius: 1.25rem;
-    overflow: clip;
-    box-shadow: 0 0.5rem 1.5rem -1rem var(--royal);
+  .home main > h1 + p + p a:first-child {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .home main > h1 + p + p a:first-child:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
   }
   output:not(:empty) {
     display: block;
-    padding: 0.5rem;
-    font-weight: 600;
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-left: 2px solid var(--accent);
+    background: var(--surface);
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+    font-size: 0.85rem;
   }
   @media (forced-colors: active) {
     body > nav [aria-current],
@@ -197,15 +234,20 @@
   @media (min-width: 48rem) {
     body {
       display: grid;
-      grid-template-columns: 13rem minmax(0, 1fr);
-      column-gap: 3rem;
+      grid-template-columns: 12rem minmax(0, 1fr);
+      column-gap: 4rem;
     }
     body > header {
       grid-column: 1/-1;
     }
     body > nav {
+      position: sticky;
+      top: 1.5rem;
       flex-direction: column;
-      margin-top: 2rem;
+      margin-top: 2.5rem;
+    }
+    body > nav a {
+      margin-left: -0.75rem;
     }
   }
 }
