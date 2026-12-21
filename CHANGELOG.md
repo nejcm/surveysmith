@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.2](https://github.com/nejcm/surveysmith/compare/v0.1.1...v0.1.2) - 2026-12-21
+
 ### Packages
 
 - Add homepage and issue tracker links to the published package manifests.

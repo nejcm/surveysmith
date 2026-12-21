@@ -1,6 +1,6 @@
 {
   "name": "@nejcm/surveysmith-core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Accessible, schema-validated survey state machine.",
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {

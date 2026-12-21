@@ -1,6 +1,6 @@
 {
   "name": "@nejcm/surveysmith-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "CLI for validating, linting, exporting and prompting surveysmith surveys.",
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {
@@ -32,7 +32,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@nejcm/surveysmith-core": "^0.1.1",
+    "@nejcm/surveysmith-core": "^0.1.2",
     "ajv": "^8.20.0",
     "yaml": "^2.9.1"
   },
