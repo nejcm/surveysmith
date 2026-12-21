@@ -331,4 +331,33 @@ test.describe('errors and prefill', () => {
     await checkA11y(page, 'prefill notices state');
     await expectNoHorizontalScroll(page, 'prefill notices state');
   });
+
+  test('prefill behind an unanswered gate appears once the gate shows it', async ({ page }) => {
+    await loadDemo(page, `#prefill=${encodeURIComponent(JSON.stringify({ stalls: ['produce'] }))}`);
+    await expect(page.locator(`[data-sv-notice="prefilled"]`)).toHaveText('1 answers were prefilled, please review');
+    await expect(page.locator(`[data-sv-notice="prefill-rejected"]`)).toHaveCount(0);
+
+    await chooseOption(page, 'transport', 'car');
+    await chooseOption(page, 'visits', 'weekly');
+    await pressActionKey(page, 'next');
+    const stalls = page.locator(`[data-sv-id="stalls"]`);
+    await expect(stalls).toHaveAttribute('data-sv-prefilled', 'true');
+    await expect(page.locator(`#${await optionInputId(page, 'stalls', 'produce')}`)).toBeChecked();
+    await checkA11y(page, 'deferred prefill revealed');
+    await expectNoHorizontalScroll(page, 'deferred prefill revealed');
+
+    await pressActionKey(page, 'back');
+    await chooseOption(page, 'visits', 'never');
+    await pressActionKey(page, 'next');
+    await expect(stalls).toHaveCount(0);
+    await chooseOption(page, 'incentive', 'parking');
+    await pressActionKey(page, 'next');
+    await pressActionKey(page, 'submit');
+    const submission = (await waitForSubmission(page)) as {
+      answers: Record<string, unknown>;
+      meta: { prefilled: Record<string, unknown> };
+    };
+    expect(submission.answers).toEqual({ transport: 'car', visits: 'never', incentive: 'parking' });
+    expect(submission.meta.prefilled).toEqual({ stalls: ['produce'] });
+  });
 });

@@ -109,6 +109,17 @@ describe('react server rendering', () => {
     expect(html).toContain('checked=""');
   });
 
+  test('accepts prefills gated by questions the link leaves unanswered', () => {
+    const def = loadFixture('fixtures/prefill/developer-tooling-gates.json');
+    const payload = { q14: ['shared_skills'], q19_agents: ['cursor'], q19_docs: ['markdown_repo'] };
+    const fragment = `#prefill=${encodeURIComponent(JSON.stringify(payload))}`;
+    const html = renderToString(createElement(Survey, { definition: def, prefill: fragment }));
+    expect(html).toContain('3 answers were prefilled, please review');
+    expect(html).not.toContain('invalid and ignored');
+    expect(html).toContain('data-sv-id="q3"');
+    expect(html).not.toContain('data-sv-id="q14"');
+  });
+
   test('renders configured and fallback ending screens', () => {
     const configured: SurveyDefinition = {
       schemaVersion: 1,

@@ -508,12 +508,14 @@ describe('parsePrefill answer validation and normalization', () => {
     const types = [{ type: 'custom', validate: (value: unknown) => (value === 'ok' ? null : ['Bad code']) }];
     const parse = (custom_q: string) => parsePrefill(def, encode({ pick: 'b', custom_q, detail: 'shown' }), types);
     expect(parse('ok').answers).toEqual({ pick: 'b', custom_q: 'ok', detail: 'shown' });
-    expect(summary(parse('bad').rejected)).toEqual([
-      ['submission/invalid-value', '/prefill/custom_q'],
-      ['submission/hidden-answer', '/prefill/detail'],
-    ]);
-    expect(parse('').answers).toEqual({ pick: 'b' });
-    expect(parsePrefill(def, encode({ custom_q: 'ok' }), types).rejected[0]?.code).toBe('submission/hidden-answer');
+    const bad = parse('bad');
+    expect(summary(bad.rejected)).toEqual([['submission/invalid-value', '/prefill/custom_q']]);
+    expect(bad.answers).toEqual({ pick: 'b', detail: 'shown' });
+    expect(parse('').answers).toEqual({ pick: 'b', detail: 'shown' });
+    expect(parsePrefill(def, encode({ custom_q: 'ok' }), types).answers).toEqual({ custom_q: 'ok' });
+    expect(parsePrefill(def, encode({ pick: 'a', custom_q: 'ok' }), types).rejected[0]?.code).toBe(
+      'submission/hidden-answer',
+    );
   });
 
   test('hostile payloads do not throw or pollute prototypes', () => {

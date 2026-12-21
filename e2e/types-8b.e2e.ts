@@ -179,9 +179,9 @@ test.describe('phase 8b types', () => {
       encoded({ recommend: 11, stars: 8, priorities: ['cost', 'cost', 'quality'], optional_nps: 7 }),
     );
     await expect(page.locator('[data-sv-notice="prefill-rejected"]')).toContainText(
-      '4 prefilled answers were invalid and ignored.',
+      '3 prefilled answers were invalid and ignored.',
     );
-    await expect(page.locator('[data-sv-notice="prefilled"]')).toHaveCount(0);
+    await expect(page.locator('[data-sv-notice="prefilled"]')).toHaveText('1 answers were prefilled, please review');
     await expect(page.locator(`#${prefix}-recommend-opt-0`)).not.toBeChecked();
     await checkA11y(page, '8b rejected prefills');
 

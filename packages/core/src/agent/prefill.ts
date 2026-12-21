@@ -1,12 +1,12 @@
-import type { Question, QuestionGrid, SurveyDefinition } from '../types.generated.js';
+import type { Condition, Question, QuestionGrid, SurveyDefinition } from '../types.generated.js';
 import type { Answers, Issue, QuestionType } from '../types.js';
 import { answerIssue, codePointLength, escapePointerSegment, isPlainObject, ownProp, setOwn } from '../record.js';
-import { defaultIsEmpty, findCustomType, isOtherEnabled } from '../answer-state.js';
+import { defaultIsEmpty, findCustomType, gridRowAnswerState, isOtherEnabled } from '../answer-state.js';
 import { validateQuestionValue } from '../answers.js';
 import { builtinType } from '../builtin-types.js';
 import { canonicalJson } from '../hash.js';
-import { indexDefinition } from '../references.js';
-import { resolvePath } from '../path.js';
+import { indexDefinition, type DefinitionIndex, type Target } from '../references.js';
+import { evaluatePartial, type EvaluationContext } from '../condition.js';
 
 export const PREFILL_WARNING_LENGTH = 2000;
 export const PREFILL_ISSUE_LIMIT = 100;
@@ -50,13 +50,73 @@ function selectsOther(question: Question, value: unknown): boolean {
   return !Array.isArray(value) || ownStrings(value).has('other');
 }
 
-function isVisible(
+type Tri = boolean | undefined;
+
+function both(left: Tri, right: Tri): Tri {
+  if (left === false || right === false) return false;
+  return left === true && right === true ? true : undefined;
+}
+
+// Mirrors resolvePath, but questions the link leaves unanswered are unknown; the
+// respondent still answers them, so a question is rejected only when no answers can show it.
+function couldBeVisible(
   def: SurveyDefinition,
+  index: DefinitionIndex,
   accepted: Answers,
   questionId: string,
   types?: readonly QuestionType[],
 ): boolean {
-  return resolvePath(def, accepted, {}, types).visible.has(questionId);
+  const visible = new Set<string>();
+  const maybe = new Set<string>();
+  const isUnknown = (target: Target): boolean => {
+    if (target.kind === 'hidden') return false;
+    if (target.kind === 'grid-row') {
+      const id = target.grid.id;
+      return maybe.has(id) || (visible.has(id) && !gridRowAnswerState(target.grid, target.rowValue, accepted).answered);
+    }
+    const id = target.question.id;
+    return maybe.has(id) || (visible.has(id) && !Object.hasOwn(accepted, id));
+  };
+  const context: EvaluationContext = { def, answers: accepted, hidden: {}, visible, types, index };
+  const check = (condition: Condition | undefined): Tri =>
+    condition === undefined ? true : evaluatePartial(condition, context, isUnknown);
+
+  let onPath: Tri = true;
+  let current = 0;
+  let visits = 0;
+  while (current < def.sections.length && visits < def.sections.length) {
+    visits += 1;
+    const section = def.sections[current]!;
+    current += 1;
+    const shown = both(onPath, check(section.visibleIf));
+    if (shown === false) continue;
+    for (const question of section.questions) {
+      const state = both(shown, check(question.visibleIf));
+      if (state === true) visible.add(question.id);
+      else if (state === undefined) maybe.add(question.id);
+    }
+    for (const rule of section.next ?? []) {
+      const fires = check(rule.if);
+      if (fires === false) continue;
+      // Gotos only jump forward, so every later section stays possible once the path is unknown;
+      // `shown` is never true again after that, so later rules land here too.
+      if (fires === undefined || shown === undefined) {
+        onPath = undefined;
+        break;
+      }
+      if (rule.goto !== undefined) {
+        const target = index.sectionsById.get(rule.goto)?.index;
+        if (target === undefined) throw new Error('parsePrefill: unknown section');
+        current = target;
+        break;
+      }
+      if (rule.end !== undefined) {
+        current = def.sections.length;
+        break;
+      }
+    }
+  }
+  return visible.has(questionId) || maybe.has(questionId);
 }
 
 function validateBase(
@@ -234,7 +294,7 @@ export function parsePrefill(
       consumed.add(question.id);
       const path = keyPath(question.id);
       const raw = ownProp(parsed, question.id);
-      if (!isVisible(def, accepted, question.id, types)) {
+      if (!couldBeVisible(def, index, accepted, question.id, types)) {
         recordKnown(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
       } else {
         const otherKey = `${question.id}.other`;
@@ -265,7 +325,7 @@ export function parsePrefill(
     consumed.add(otherKey);
     const path = keyPath(otherKey);
     const rawOther = ownProp(parsed, otherKey);
-    if (!isVisible(def, accepted, question.id, types)) {
+    if (!couldBeVisible(def, index, accepted, question.id, types)) {
       recordKnown(prefillIssue('submission/hidden-answer', path, 'Do not prefill hidden answers'));
       continue;
     }

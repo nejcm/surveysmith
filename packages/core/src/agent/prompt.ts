@@ -388,7 +388,7 @@ function buildPrompt(def: SurveyDefinition, url: string, locale?: string): strin
     '',
     '## Prefill link format',
     '',
-    'The link is the survey base URL with any existing #fragment removed, followed by `#prefill=` and the percent-encoded canonical JSON of the answers object (object keys sorted by UTF-16 code unit order, no whitespace, encodeURIComponent). The fragment never reaches the server. Use option values, not labels. Omit unanswered, hidden, and info questions.',
+    'The link is the survey base URL with any existing #fragment removed, followed by `#prefill=` and the percent-encoded canonical JSON of the answers object (object keys sorted by UTF-16 code unit order, no whitespace, encodeURIComponent). The fragment never reaches the server. Use option values, not labels. Omit unanswered and info questions, and questions your own answers hide. A question whose conditions depend on questions left to the human may be answered; it is kept until the answers of the human show it.',
     '',
     '- single, dropdown: option value string; for single with Other, use "other" plus "<id>.other" when Other is chosen.',
     '- multi: array of option value strings; use "other" plus "<id>.other" when Other is chosen.',
