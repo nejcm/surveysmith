@@ -8,6 +8,12 @@
     "binding": "ASSETS",
     "run_worker_first": true,
   },
+  "vars": {
+    // "false" omits the Turnstile guard and widget; "true" requires TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY.
+    "TURNSTILE_ENABLED": "true",
+    // unlimited, N (N submissions per respondent, forever) or N/SECONDS (N per window). See README.
+    "SUBMISSION_LIMIT": "unlimited",
+  },
   "d1_databases": [
     {
       "binding": "DB",

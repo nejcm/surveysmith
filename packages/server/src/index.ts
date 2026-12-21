@@ -31,3 +31,11 @@ export { createMemoryRateLimiter } from './limiter.js';
 export type { MemoryRateLimiter, MemoryRateLimiterOptions, RateLimiter, RateLimitResult } from './limiter.js';
 export { START_TOKEN_MAX_AGE_SECONDS, issueStartToken } from './token.js';
 export type { GuardHeaders } from './guards.js';
+export { createMemorySubmissionLimitStore, parseSubmissionLimit, submissionLimit } from './submission-limit.js';
+export type {
+  MemorySubmissionLimitStore,
+  MemorySubmissionLimitStoreOptions,
+  SubmissionLimitOptions,
+  SubmissionLimitSetting,
+  SubmissionLimitStore,
+} from './submission-limit.js';
