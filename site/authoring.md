@@ -13,4 +13,4 @@ Start with [llms.txt](../llms.txt), the [schema](schema.md) and a [working defin
 
 Run `surveysmith prompt survey.yaml --url https://your-survey.example/` with your actual survey URL. Only use prompts from trusted authors. The respondent's agent should work from local evidence, ask about opinions, show its evidence and return a prefilled URL for human review. Set `agent: ask` to require asking for a particular answer.
 
-The fragment starts with `#prefill=`. Keep the link private since it can contain answers. The person reviews, edits and submits in the browser. The submission records original prefilled values in `meta.prefilled`.
+The fragment starts with `#prefill=`. Keep the link private since it can contain answers. The person reviews, edits and submits in the browser. The submission records original prefilled values in `meta.prefilled`. An answer to a question that depends on questions the person has not answered yet waits until their answers show it, and is not submitted if the question stays hidden.

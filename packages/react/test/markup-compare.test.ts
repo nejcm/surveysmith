@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Answers, Issue, Question, State, SurveyDefinition } from '@nejcm/surveysmith-core';
 import { createSurvey } from '@nejcm/surveysmith-core';
+import { parsePrefill } from '@nejcm/surveysmith-core/agent';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { SV_ATTR as DOM_ATTR, SV_CLASS as DOM_CLASS, renderSurvey } from '../../dom/src/index';
@@ -705,6 +706,35 @@ describe('react and dom markup parity across first-type states', () => {
       },
       'prefilled and rejected',
     );
+  });
+
+  test('deferred prefills behind unanswered gates match dom once revealed', () => {
+    const def = loadFixture('fixtures/prefill/developer-tooling-gates.json');
+    const parsed = parsePrefill(
+      def,
+      `#prefill=${encodeURIComponent(JSON.stringify({ q14: ['shared_skills'], q19_agents: ['cursor'] }))}`,
+    );
+    expect(parsed.rejectedCount).toBe(0);
+    const survey = createSurvey(def, { seed, prefilled: parsed.answers });
+    const input = (): RenderInput => ({
+      def,
+      state: survey.getState(),
+      optionOrder: (questionId) => survey.getOptionOrder(questionId),
+      prefilled: parsed.answers,
+    });
+    compareInput(input(), 'deferred prefill gate page');
+    expect(renderToString(createElement(SurveyView, { ctx: { input: input(), handlers: dummyHandlers } }))).toContain(
+      '2 answers were prefilled, please review',
+    );
+    survey.setAnswer('q3', '4_6');
+    survey.setAnswer('q5', 'm6_11');
+    survey.next();
+    survey.next();
+    expect(survey.getState().page.questions).toEqual(['q14']);
+    compareInput(input(), 'deferred prefill revealed');
+    const html = renderToString(createElement(SurveyView, { ctx: { input: input(), handlers: dummyHandlers } }));
+    expect(html).toContain('data-sv-prefilled="true"');
+    expect(html).not.toContain('invalid and ignored');
   });
 
   test('page two with Back and exit hook markup match dom', () => {

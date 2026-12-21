@@ -1,0 +1,404 @@
+{
+  "description": "We do not ask for your name, email or employer. About 5 minutes. Answer about your own team, for the last month: what actually happened, not what policy says. \"Your team\" means your immediate team or squad. An \"agent\" is a tool that edits files or runs commands on its own. Autocomplete doesn't count.",
+  "hidden": [
+    {
+      "id": "src"
+    },
+    {
+      "id": "via"
+    },
+    {
+      "id": "skin",
+      "values": ["retro", "plain"]
+    }
+  ],
+  "id": "developer-tooling-survey",
+  "pagination": "question",
+  "schemaVersion": 1,
+  "title": "How engineering teams work with AI agents",
+  "sections": [
+    {
+      "id": "about",
+      "title": "About you and your team",
+      "questions": [
+        {
+          "id": "q3",
+          "options": [
+            {
+              "label": "1 (just me)",
+              "value": "just_me"
+            },
+            {
+              "label": "2-3",
+              "value": "2_3"
+            },
+            {
+              "label": "4-6",
+              "value": "4_6"
+            },
+            {
+              "label": "7-12",
+              "value": "7_12"
+            },
+            {
+              "label": "13-25",
+              "value": "13_25"
+            },
+            {
+              "label": "26+",
+              "value": "26_plus"
+            }
+          ],
+          "required": true,
+          "title": "How many engineers, including you, are on your immediate team or squad?",
+          "type": "single"
+        },
+        {
+          "id": "q5",
+          "options": [
+            {
+              "label": "Not yet: no one on the team uses them regularly",
+              "value": "not_yet_none"
+            },
+            {
+              "label": "Not yet: some of us do, but fewer than half",
+              "value": "not_yet_some"
+            },
+            {
+              "label": "<3 months",
+              "value": "under_3m"
+            },
+            {
+              "label": "3-5 months",
+              "value": "m3_5"
+            },
+            {
+              "label": "6-11 months",
+              "value": "m6_11"
+            },
+            {
+              "label": "12-23 months",
+              "value": "m12_23"
+            },
+            {
+              "label": "2+ years",
+              "value": "y2_plus"
+            }
+          ],
+          "required": true,
+          "title": "How long has at least half of your team (if solo: you) used coding agents regularly (most weeks)?",
+          "type": "single"
+        }
+      ]
+    },
+    {
+      "id": "coworkers",
+      "title": "Working with coworkers",
+      "questions": [
+        {
+          "description": "Select all that apply.",
+          "id": "q14",
+          "options": [
+            {
+              "label": "Repo rule files (AGENTS.md, CLAUDE.md, Cursor rules)",
+              "value": "repo_rule_files"
+            },
+            {
+              "label": "Shared skills, prompts or commands",
+              "value": "shared_skills"
+            },
+            {
+              "label": "Shared MCP or tool config",
+              "value": "shared_mcp_config"
+            },
+            {
+              "label": "Plans or specs committed to the repo",
+              "value": "committed_plans"
+            },
+            {
+              "label": "Agent transcripts or session links attached to PRs or commits (e.g. Claude Code share links, Amp threads, Entire)",
+              "value": "transcripts_on_prs"
+            },
+            {
+              "label": "Agent transcripts shared in team chat",
+              "value": "transcripts_in_chat"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "exclusive": true,
+              "label": "Don't know",
+              "value": "dont_know"
+            }
+          ],
+          "other": true,
+          "title": "What agent context does your team share?",
+          "type": "multi",
+          "visibleIf": {
+            "all": [
+              {
+                "ne": "just_me",
+                "q": "q3"
+              },
+              {
+                "ne": "not_yet_none",
+                "q": "q5"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "description": "Select all that apply in each group.",
+      "id": "tools",
+      "pagination": "section",
+      "title": "Which tools does your team use regularly?",
+      "questions": [
+        {
+          "id": "q19_agents",
+          "options": [
+            {
+              "label": "Claude Code",
+              "value": "claude_code"
+            },
+            {
+              "label": "Cursor",
+              "value": "cursor"
+            },
+            {
+              "label": "OpenAI Codex",
+              "value": "openai_codex"
+            },
+            {
+              "label": "GitHub Copilot (agent mode, CLI or cloud agent)",
+              "value": "github_copilot"
+            },
+            {
+              "label": "Google Antigravity, Gemini CLI or Gemini Code Assist",
+              "value": "antigravity_gemini"
+            },
+            {
+              "label": "OpenCode",
+              "value": "opencode"
+            },
+            {
+              "label": "JetBrains AI (Junie or AI Assistant)",
+              "value": "jetbrains_ai"
+            },
+            {
+              "label": "Devin or Devin Desktop (formerly Windsurf)",
+              "value": "devin"
+            },
+            {
+              "label": "Kiro or Amazon Q Developer",
+              "value": "kiro_amazon_q"
+            },
+            {
+              "label": "Warp",
+              "value": "warp"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "Agents",
+          "type": "multi",
+          "visibleIf": {
+            "ne": "not_yet_none",
+            "q": "q5"
+          }
+        },
+        {
+          "id": "q19_code_host",
+          "options": [
+            {
+              "label": "GitHub",
+              "value": "github"
+            },
+            {
+              "label": "GitLab",
+              "value": "gitlab"
+            },
+            {
+              "label": "Bitbucket",
+              "value": "bitbucket"
+            },
+            {
+              "label": "Azure DevOps",
+              "value": "azure_devops"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "Code host",
+          "type": "multi",
+          "visibleIf": {
+            "ne": "not_yet_none",
+            "q": "q5"
+          }
+        },
+        {
+          "id": "q19_chat",
+          "options": [
+            {
+              "label": "Slack",
+              "value": "slack"
+            },
+            {
+              "label": "Microsoft Teams",
+              "value": "microsoft_teams"
+            },
+            {
+              "label": "Discord",
+              "value": "discord"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "Chat",
+          "type": "multi",
+          "visibleIf": {
+            "ne": "not_yet_none",
+            "q": "q5"
+          }
+        },
+        {
+          "id": "q19_tracker",
+          "options": [
+            {
+              "label": "Jira",
+              "value": "jira"
+            },
+            {
+              "label": "Linear",
+              "value": "linear"
+            },
+            {
+              "label": "GitHub Issues",
+              "value": "github_issues"
+            },
+            {
+              "label": "GitLab Issues",
+              "value": "gitlab_issues"
+            },
+            {
+              "label": "Azure Boards",
+              "value": "azure_boards"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "Tracker",
+          "type": "multi",
+          "visibleIf": {
+            "ne": "not_yet_none",
+            "q": "q5"
+          }
+        },
+        {
+          "id": "q19_review",
+          "options": [
+            {
+              "label": "GitHub Copilot code review",
+              "value": "copilot_code_review"
+            },
+            {
+              "label": "CodeRabbit",
+              "value": "coderabbit"
+            },
+            {
+              "label": "Cursor Bugbot",
+              "value": "cursor_bugbot"
+            },
+            {
+              "label": "Graphite Agent",
+              "value": "graphite_agent"
+            },
+            {
+              "label": "Greptile",
+              "value": "greptile"
+            },
+            {
+              "label": "A coding agent reviewing PRs (e.g. Claude Code Review, Codex, an agent CLI in CI)",
+              "value": "coding_agent_reviewer"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "AI review",
+          "type": "multi",
+          "visibleIf": {
+            "ne": "not_yet_none",
+            "q": "q5"
+          }
+        },
+        {
+          "id": "q19_docs",
+          "options": [
+            {
+              "label": "Markdown in the repo",
+              "value": "markdown_repo"
+            },
+            {
+              "label": "Confluence",
+              "value": "confluence"
+            },
+            {
+              "label": "Google Docs",
+              "value": "google_docs"
+            },
+            {
+              "label": "Notion",
+              "value": "notion"
+            },
+            {
+              "label": "SharePoint",
+              "value": "sharepoint"
+            },
+            {
+              "exclusive": true,
+              "label": "None",
+              "value": "none"
+            }
+          ],
+          "other": true,
+          "shuffle": true,
+          "title": "Docs and specs",
+          "type": "multi",
+          "visibleIf": {
+            "ne": "not_yet_none",
+            "q": "q5"
+          }
+        }
+      ]
+    }
+  ]
+}

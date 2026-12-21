@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition, Question, SurveyDefinition } from '../src/types.generated';
-import { evaluate } from '../src/condition';
+import { evaluate, evaluatePartial } from '../src/condition';
 import { defineQuestionType } from '../src/question-types';
 import { resolvePath } from '../src/path';
 
@@ -539,5 +539,51 @@ describe('resolvePath', () => {
       ],
     };
     expect(() => resolvePath(unknownDef, {})).toThrow('resolvePath: unknown section');
+  });
+});
+
+function unknownU(target: { kind: string; question?: { id: string } }): boolean {
+  return target.question?.id === 'u';
+}
+
+describe('evaluatePartial', () => {
+  const def: SurveyDefinition = {
+    schemaVersion: 1,
+    id: 'partial',
+    title: 'Partial',
+    sections: [
+      {
+        id: 's',
+        questions: ['k', 'u'].map((id) => ({
+          id,
+          type: 'single' as const,
+          title: id,
+          options: [
+            { value: 'a', label: 'A' },
+            { value: 'b', label: 'B' },
+          ],
+        })),
+      },
+    ],
+  };
+  const context = { def, answers: { k: 'a' }, visible: new Set(['k', 'u']) };
+  const T: Condition = { q: 'k', eq: 'a' };
+  const F: Condition = { q: 'k', eq: 'b' };
+  const U: Condition = { q: 'u', eq: 'a' };
+
+  test.each([
+    ['all T U', { all: [T, U] }, undefined],
+    ['all U F', { all: [U, F] }, false],
+    ['all T T', { all: [T, T] }, true],
+    ['any F U', { any: [F, U] }, undefined],
+    ['any U T', { any: [U, T] }, true],
+    ['any F F', { any: [F, F] }, false],
+    ['not U', { not: U }, undefined],
+    ['not F', { not: F }, true],
+    ['answered on unknown', { q: 'u', answered: false }, undefined],
+    ['malformed answered literal', { q: 'u', answered: 'yes' } as unknown as Condition, false],
+  ] as [string, Condition, boolean | undefined][])('%s', (_label, condition, expected) => {
+    expect(evaluatePartial(condition, context, unknownU)).toBe(expected);
+    expect(evaluate(condition, context)).toBe(evaluatePartial(condition, context, () => false) === true);
   });
 });

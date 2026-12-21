@@ -21,46 +21,60 @@ export type EvaluationContext = {
   index?: DefinitionIndex;
 };
 
+type Tri = boolean | undefined;
+type IsUnknown = (target: Target) => boolean;
+
 export function evaluate(condition: Condition, context: EvaluationContext): boolean {
+  return evaluatePartial(condition, context, () => false) === true;
+}
+
+export function evaluatePartial(condition: Condition, context: EvaluationContext, isUnknown: IsUnknown): Tri {
   if (conditionDepthExceeds(condition)) return false;
   const index = context.index ?? indexDefinition(context.def);
-  return evaluateNode(condition, context, index, new WeakMap());
+  return evaluateNode(condition, context, index, isUnknown, new WeakMap());
 }
 
 function evaluateNode(
   condition: Condition,
   context: EvaluationContext,
   index: DefinitionIndex,
-  memo: WeakMap<object, boolean>,
-): boolean {
+  isUnknown: IsUnknown,
+  memo: WeakMap<object, Tri>,
+): Tri {
   if (typeof condition !== 'object' || condition === null) return false;
-  const cached = memo.get(condition);
-  if (cached !== undefined) return cached;
+  if (memo.has(condition)) return memo.get(condition);
   const node = condition as unknown as Record<string, unknown>;
-  let result = false;
+  let result: Tri = false;
 
   if (Object.hasOwn(node, 'all') && Array.isArray(node.all)) {
     result = true;
     for (const child of node.all) {
-      if (!evaluateNode(child as Condition, context, index, memo)) {
+      const value = evaluateNode(child as Condition, context, index, isUnknown, memo);
+      if (value === false) {
         result = false;
         break;
       }
+      if (value === undefined) result = undefined;
     }
   } else if (Object.hasOwn(node, 'any') && Array.isArray(node.any)) {
     result = false;
     for (const child of node.any) {
-      if (evaluateNode(child as Condition, context, index, memo)) {
+      const value = evaluateNode(child as Condition, context, index, isUnknown, memo);
+      if (value === true) {
         result = true;
         break;
       }
+      if (value === undefined) result = undefined;
     }
   } else if (Object.hasOwn(node, 'not')) {
     const child = node.not;
-    result =
-      typeof child === 'object' && child !== null ? !evaluateNode(child as Condition, context, index, memo) : false;
+    const value =
+      typeof child === 'object' && child !== null
+        ? evaluateNode(child as Condition, context, index, isUnknown, memo)
+        : true;
+    result = value === undefined ? undefined : !value;
   } else {
-    result = evaluateLeaf(condition as ConditionLeaf, context, index);
+    result = evaluateLeaf(condition as ConditionLeaf, context, index, isUnknown);
   }
 
   memo.set(condition, result);
@@ -109,7 +123,12 @@ function targetAnsweredAndValue(target: Target, context: EvaluationContext): Ans
   return state.answered ? answered(state.value) : unanswered();
 }
 
-function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: DefinitionIndex): boolean {
+function evaluateLeaf(
+  leaf: ConditionLeaf,
+  context: EvaluationContext,
+  index: DefinitionIndex,
+  isUnknown: IsUnknown,
+): Tri {
   if (typeof leaf !== 'object' || leaf === null) return false;
   const parsed = getOperator(leaf);
   if (!parsed) return false;
@@ -123,11 +142,12 @@ function evaluateLeaf(leaf: ConditionLeaf, context: EvaluationContext, index: De
   }
   const target = resolved.target;
   if (!isOperatorCompatible(target, operator)) return false;
+  if (operator === 'answered' && literal !== true && literal !== false) return false;
+  if (isUnknown(target)) return undefined;
 
   const visible = isTargetVisible(target, context.visible);
 
   if (operator === 'answered') {
-    if (literal !== true && literal !== false) return false;
     if (!visible) return literal === false;
     return targetAnsweredAndValue(target, context).answered === literal;
   }
