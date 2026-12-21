@@ -62,3 +62,6 @@ export { focusIntent } from './adapter/focus.js';
 export type { FocusIntent } from './adapter/focus.js';
 
 export { readHiddenFields, sanitizeHidden } from './adapter/query.js';
+
+export { openDraft } from './adapter/draft.js';
+export type { Draft, DraftStorage } from './adapter/draft.js';
