@@ -1,4 +1,4 @@
-import type { Question, QuestionMulti, QuestionSingle } from '@surveysmith/core';
+import type { Question, QuestionMulti, QuestionSingle } from '@nejcm/surveysmith-core';
 import {
   SV_ATTR,
   SV_CLASS,
@@ -11,7 +11,7 @@ import {
   questionPrefilled,
   resolveLocalizedText,
   surveyPrefix,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { VNode, VNodeChild, VNodeProps } from '../vdom.js';
 import type { QuestionChrome, RenderInput } from './types.js';
 

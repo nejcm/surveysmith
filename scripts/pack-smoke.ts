@@ -8,9 +8,9 @@ const root = join(import.meta.dir, '..');
 const surveyPath = join(root, 'examples', 'sample-survey', 'survey.yaml');
 
 function smokeSource(runtime: 'bun' | 'node', version: string): string {
-  return `import * as core from '@surveysmith/core';
-import * as validate from '@surveysmith/core/validate';
-import * as agent from '@surveysmith/core/agent';
+  return `import * as core from '@nejcm/surveysmith-core';
+import * as validate from '@nejcm/surveysmith-core/validate';
+import * as agent from '@nejcm/surveysmith-core/agent';
 import {
   SV_ATTR,
   SV_CLASS,
@@ -26,10 +26,10 @@ import {
   resolveLocalizedText,
   sanitizeHidden,
   surveyPrefix,
-} from '@surveysmith/core/adapter';
-import * as dom from '@surveysmith/dom';
-import * as server from '@surveysmith/server';
-import * as react from '@surveysmith/react';
+} from '@nejcm/surveysmith-core/adapter';
+import * as dom from '@nejcm/surveysmith-dom';
+import * as server from '@nejcm/surveysmith-server';
+import * as react from '@nejcm/surveysmith-react';
 
 const exportsToCheck = [
   ['core.createSurvey', core.createSurvey],
@@ -116,8 +116,8 @@ function scratchManifest(name: string, tarballs: PackedTarball[]): string {
       private: true,
       type: 'module',
       dependencies,
-      // Bun resolves cli's @surveysmith/core range from the registry without this local override.
-      overrides: core ? { '@surveysmith/core': `file:${core.tarballPath}` } : {},
+      // Bun resolves cli's @nejcm/surveysmith-core range from the registry without this local override.
+      overrides: core ? { '@nejcm/surveysmith-core': `file:${core.tarballPath}` } : {},
     },
     null,
     2,

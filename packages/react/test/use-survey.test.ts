@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createSurvey, type State, type StepChangedEvent, type SurveyDefinition } from '@surveysmith/core';
+import { createSurvey, type State, type StepChangedEvent, type SurveyDefinition } from '@nejcm/surveysmith-core';
 import { createElement, StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import { Survey, useSurvey, type UseSurveyResult } from '../src/index';

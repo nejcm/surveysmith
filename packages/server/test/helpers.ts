@@ -1,5 +1,5 @@
-import { hashDefinition } from '@surveysmith/core';
-import type { Submission, SurveyDefinition } from '@surveysmith/core';
+import { hashDefinition } from '@nejcm/surveysmith-core';
+import type { Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
 import { createSubmitHandler } from '../src/index';
 import type { SubmitContext, SubmitHandler, SubmitHandlerOptions } from '../src/index';
 

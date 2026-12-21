@@ -1,4 +1,4 @@
-import type { Question, SurveyDefinition } from '@surveysmith/core';
+import type { Question, SurveyDefinition } from '@nejcm/surveysmith-core';
 import { LINT_CODE } from '../codes.js';
 import type { BooleanLikeScalar, SourcePosition } from './loader.js';
 import type { Diagnostic, Issue } from '../types.js';

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { QuestionType } from '@surveysmith/core';
+import type { QuestionType } from '@nejcm/surveysmith-core';
 import { baseBody, makeTestHandler, postRequest, streamedPostRequest } from './helpers';
 
 describe('submit handler gate', () => {

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionAgree } from '@surveysmith/core';
+import type { QuestionAgree } from '@nejcm/surveysmith-core';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
@@ -13,7 +13,7 @@ import {
   markAttr,
   prefilledKeyMatches,
   resolveLocalizedText,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 
 export function AgreeRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionAgree;

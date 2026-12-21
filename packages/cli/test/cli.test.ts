@@ -1,4 +1,4 @@
-import { hashDefinition } from '@surveysmith/core';
+import { hashDefinition } from '@nejcm/surveysmith-core';
 import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { lstatSync, readdirSync, symlinkSync } from 'node:fs';

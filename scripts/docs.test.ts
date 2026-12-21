@@ -26,7 +26,7 @@ const exercises: Record<string, string> = {
 
 const harness = `
 import sampleJson from './survey.json';
-import type { SurveyDefinition as Definition } from '@surveysmith/core';
+import type { SurveyDefinition as Definition } from '@nejcm/surveysmith-core';
 import { createElement as element, type ComponentType } from 'react';
 import { renderToString as html } from 'react-dom/server';
 const sample = sampleJson as Definition;

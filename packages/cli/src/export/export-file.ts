@@ -1,4 +1,4 @@
-import type { SurveyDefinition } from '@surveysmith/core';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
 
 export const MAX_RESPONSE_LINE_BYTES = 1024 * 1024;
 export const MAX_EXPORT_WARNINGS = 100;

@@ -1,6 +1,6 @@
 # CLI
 
-`@surveysmith/cli` provides the `surveysmith` command with `validate`, `lint`, `export` and `prompt`. The package is an ESM executable for Node 22+ and Bun, and declares `@surveysmith/core`, `ajv` and `yaml` as runtime dependencies.
+`@nejcm/surveysmith-cli` provides the `surveysmith` command with `validate`, `lint`, `export` and `prompt`. The package is an ESM executable for Node 22+ and Bun, and declares `@nejcm/surveysmith-core`, `ajv` and `yaml` as runtime dependencies.
 
 ## Usage
 
@@ -16,7 +16,7 @@ surveysmith --help
 surveysmith --version
 ```
 
-`validate` loads a survey YAML or JSON file, checks its structure against `schema/v1.json`, then runs `validateDefinition` from `@surveysmith/core/validate`. It runs structural checks only after loading succeeds, and semantic checks only when no structural error was found.
+`validate` loads a survey YAML or JSON file, checks its structure against `schema/v1.json`, then runs `validateDefinition` from `@nejcm/surveysmith-core/validate`. It runs structural checks only after loading succeeds, and semantic checks only when no structural error was found.
 
 Exit codes:
 

@@ -1,6 +1,6 @@
 # React adapter
 
-`@surveysmith/react` renders the same surveys with React: server rendering then hydration without warnings, StrictMode-safe navigation and submit, definition swaps, and the shared DOM specs rendered through the React fixture server.
+`@nejcm/surveysmith-react` renders the same surveys with React: server rendering then hydration without warnings, StrictMode-safe navigation and submit, definition swaps, and the shared DOM specs rendered through the React fixture server.
 
 ## Sub-features
 

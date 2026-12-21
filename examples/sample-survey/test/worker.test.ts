@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { hashDefinition } from '@surveysmith/core';
-import type { SurveyDefinition } from '@surveysmith/core';
-import { issueStartToken } from '@surveysmith/server';
+import { hashDefinition } from '@nejcm/surveysmith-core';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
+import { issueStartToken } from '@nejcm/surveysmith-server';
 import definitionJson from '../survey.json';
 import type { Env } from '../src/env';
 import worker from '../src/worker';

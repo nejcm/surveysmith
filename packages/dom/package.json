@@ -1,5 +1,5 @@
 {
-  "name": "@surveysmith/dom",
+  "name": "@nejcm/surveysmith-dom",
   "version": "0.1.0",
   "license": "MIT",
   "repository": {
@@ -26,9 +26,9 @@
     "access": "public"
   },
   "devDependencies": {
-    "@surveysmith/core": "^0.1.0"
+    "@nejcm/surveysmith-core": "^0.1.0"
   },
   "peerDependencies": {
-    "@surveysmith/core": "^0.1.0"
+    "@nejcm/surveysmith-core": "^0.1.0"
   }
 }

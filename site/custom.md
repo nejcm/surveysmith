@@ -29,7 +29,7 @@ DOM checks the returned element and both methods at creation. A broken control a
 
 ## Run the example
 
-Run `bun run site` and serve `build/site/` on localhost. This page runs both adapters. In a separate project after publication, install `@surveysmith/core`, `@surveysmith/dom`, `@surveysmith/react`, React 19 and React DOM 19. For TypeScript add `@types/react@19` and `@types/react-dom@19`. Copy the two divs and outputs above into the host HTML, using the ids `dom`, `dom-result`, `react` and `react-result`, then bundle this entry.
+Run `bun run site` and serve `build/site/` on localhost. This page runs both adapters. In a separate project after publication, install `@nejcm/surveysmith-core`, `@nejcm/surveysmith-dom`, `@nejcm/surveysmith-react`, React 19 and React DOM 19. For TypeScript add `@types/react@19` and `@types/react-dom@19`. Copy the two divs and outputs above into the host HTML, using the ids `dom`, `dom-result`, `react` and `react-result`, then bundle this entry.
 
 [View source](custom.tsx)
 

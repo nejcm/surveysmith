@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { State, SurveyDefinition } from '@surveysmith/core';
+import type { State, SurveyDefinition } from '@nejcm/surveysmith-core';
 import { SV_ATTR, SV_CLASS, renderSurvey, type RenderInput } from '../src/index';
 import { attr, byId, byKey, byTag, hasAttr, props, textOf } from './tree';
 

@@ -31,13 +31,13 @@ A survey is a config file, and the tooling is built for an agent to write, valid
 
 ## Install
 
-ES modules, Node 22+ or Bun 1.5.0. These packages are awaiting their first npm release. After publication, run `npm install @surveysmith/core @surveysmith/dom` or `npm install @surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/cli` as a dev dependency for YAML authoring, `@surveysmith/server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
+ES modules, Node 22+ or Bun 1.5.0. These packages are awaiting their first npm release. After publication, run `npm install @nejcm/surveysmith-core @nejcm/surveysmith-dom` or `npm install @nejcm/surveysmith-core @nejcm/surveysmith-react react@19 react-dom@19`. Add `@nejcm/surveysmith-cli` as a dev dependency for YAML authoring, `@nejcm/surveysmith-server` for the submit endpoint, and `@types/react@19 @types/react-dom@19` for TypeScript with React 19.
 
 ### From a checkout
 
 Run `bun install --frozen-lockfile` and `bun run build` at the repository root. Use `bun packages/cli/dist/cli.js` in place of `surveysmith`, for example `bun packages/cli/dist/cli.js validate site/survey.json --json`.
 
-The root has no `@surveysmith/*` aliases. For a scratch file at the root, import `./packages/core/dist/index.js` or `./packages/dom/dist/index.js` and the corresponding CSS from `./packages/dom/dist/styles.css` (or `./packages/dom/dist/themes/aurora.css` after it for Aurora). To use the package imports below unchanged, put the file under `site/` where Bun and TypeScript read [the local path mappings](site/tsconfig.json). Run `bun run site` to build the docs and demos in `build/site/`.
+The root has no `@nejcm/surveysmith-*` aliases. For a scratch file at the root, import `./packages/core/dist/index.js` or `./packages/dom/dist/index.js` and the corresponding CSS from `./packages/dom/dist/styles.css` (or `./packages/dom/dist/themes/aurora.css` after it for Aurora). To use the package imports below unchanged, put the file under `site/` where Bun and TypeScript read [the local path mappings](site/tsconfig.json). Run `bun run site` to build the docs and demos in `build/site/`.
 
 ## Quick start
 
@@ -46,8 +46,8 @@ Choose one adapter in a browser project with CSS imports. For DOM, put `<div id=
 The [live docs and demos](https://nejcm.github.io/surveysmith/) run on GitHub Pages, including the [interactive quick-start form](https://nejcm.github.io/surveysmith/quick-start.html#mount-the-form). The sample Worker is not publicly deployed yet.
 
 ```ts
-import { mount } from '@surveysmith/dom';
-import '@surveysmith/dom/styles.css';
+import { mount } from '@nejcm/surveysmith-dom';
+import '@nejcm/surveysmith-dom/styles.css';
 
 const questions = [{ id: 'again', type: 'boolean' as const, title: 'Would you visit again?', required: true }];
 mount(
@@ -60,8 +60,8 @@ mount(
 For React, render this component in your app.
 
 ```tsx
-import { Survey } from '@surveysmith/react';
-import '@surveysmith/react/styles.css';
+import { Survey } from '@nejcm/surveysmith-react';
+import '@nejcm/surveysmith-react/styles.css';
 
 export function Visit() {
   const questions = [{ id: 'again', type: 'boolean' as const, title: 'Would you visit again?', required: true }];
@@ -98,14 +98,14 @@ Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Ch
 
 ## Packages
 
-Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@surveysmith/dom` and `@surveysmith/react` import `@surveysmith/core/adapter` (bundled with core: `dom+core` is 23.34 KiB, `react+core` is 24.25 KiB).
+Minified gzip sizes in KiB from `bun run size`, with peers and CLI dependencies external. The `agent` and `adapter` subpaths share code with core, and `@nejcm/surveysmith-dom` and `@nejcm/surveysmith-react` import `@nejcm/surveysmith-core/adapter` (bundled with core: `dom+core` is 23.34 KiB, `react+core` is 24.25 KiB).
 
-| Entry                       | Purpose                                   |   KiB |
-| --------------------------- | ----------------------------------------- | ----: |
-| `@surveysmith/core`         | State, navigation, validation and hashing |  9.63 |
-| `@surveysmith/core/adapter` | Adapter-author helpers                    |  5.45 |
-| `@surveysmith/core/agent`   | Respondent prompts and prefill links      | 10.59 |
-| `@surveysmith/dom`          | Browser renderer                          | 10.09 |
-| `@surveysmith/react`        | React 19 component and hook               | 11.57 |
-| `@surveysmith/server`       | Fetch handler and guards                  |  4.78 |
-| `@surveysmith/cli`          | Validate, lint, export and prompt         | 12.09 |
+| Entry                             | Purpose                                   |   KiB |
+| --------------------------------- | ----------------------------------------- | ----: |
+| `@nejcm/surveysmith-core`         | State, navigation, validation and hashing |  9.63 |
+| `@nejcm/surveysmith-core/adapter` | Adapter-author helpers                    |  5.45 |
+| `@nejcm/surveysmith-core/agent`   | Respondent prompts and prefill links      | 10.59 |
+| `@nejcm/surveysmith-dom`          | Browser renderer                          | 10.09 |
+| `@nejcm/surveysmith-react`        | React 19 component and hook               | 11.57 |
+| `@nejcm/surveysmith-server`       | Fetch handler and guards                  |  4.78 |
+| `@nejcm/surveysmith-cli`          | Validate, lint, export and prompt         | 12.09 |

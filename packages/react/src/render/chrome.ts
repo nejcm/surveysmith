@@ -1,6 +1,6 @@
 import { createElement, useCallback, useEffect, useState } from 'react';
 import type { InputHTMLAttributes, MouseEvent, ReactNode } from 'react';
-import type { Question } from '@surveysmith/core';
+import type { Question } from '@nejcm/surveysmith-core';
 import type { RenderContext } from './context.js';
 import { errorGroups, questionAttrs, type QuestionChrome } from './errors.js';
 import {
@@ -11,7 +11,7 @@ import {
   prefilledKeyMatches,
   surveyPrefix,
   type RenderableQuestion,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { RenderInput } from './shared.js';
 
 const h = createElement;

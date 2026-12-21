@@ -39,7 +39,7 @@ Each feature file starts with an H1 title and one paragraph describing the behav
 - [Survey definition](./survey-definition.md) covers validate, lint, prompt and the keyboard browser walk for any survey file.
 - [Sample survey](./sample-survey.md) covers editing `examples/sample-survey/survey.yaml` and every copy, hash and snapshot that depends on it.
 - [Repository check](./repository-check.md) covers the build, generated types, format, lint, types, unit and docs tests, size budgets and dependency policy.
-- [DOM renderer](./dom-renderer.md) covers `@surveysmith/dom` in Chromium and WebKit through the Playwright specs.
-- [React adapter](./react-adapter.md) covers `@surveysmith/react` hydration and the shared specs rendered by React.
+- [DOM renderer](./dom-renderer.md) covers `@nejcm/surveysmith-dom` in Chromium and WebKit through the Playwright specs.
+- [React adapter](./react-adapter.md) covers `@nejcm/surveysmith-react` hydration and the shared specs rendered by React.
 - [Docs site](./docs-site.md) covers the static docs build, its links and its browser check.
 - [Worker example](./worker-example.md) covers the sample Cloudflare Worker submit path, D1 rows, export and analysis.

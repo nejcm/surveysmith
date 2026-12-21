@@ -11,8 +11,14 @@ export {
   readHiddenFields,
   resolveLocalizedText,
   sanitizeHidden,
-} from '@surveysmith/core/adapter';
-export type { DraftStorage, ExitContext, ExitDirection, ExitOutcome, FocusIntent } from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
+export type {
+  DraftStorage,
+  ExitContext,
+  ExitDirection,
+  ExitOutcome,
+  FocusIntent,
+} from '@nejcm/surveysmith-core/adapter';
 export { assertRenderable } from './render/helpers.js';
 export { renderSurvey } from './render/view.js';
 export type { RenderInput } from './render/types.js';

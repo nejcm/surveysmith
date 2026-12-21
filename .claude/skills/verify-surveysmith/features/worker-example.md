@@ -1,6 +1,6 @@
 # Worker example
 
-`examples/sample-survey` is a reference Cloudflare Worker with local D1. A respondent loads the page with a signed start token, submits through `@surveysmith/server` guards, and the response lands in D1 without the contact email; the operator dumps, exports and analyzes the rows.
+`examples/sample-survey` is a reference Cloudflare Worker with local D1. A respondent loads the page with a signed start token, submits through `@nejcm/surveysmith-server` guards, and the response lands in D1 without the contact email; the operator dumps, exports and analyzes the rows.
 
 ## Sub-features
 

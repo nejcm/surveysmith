@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { SurveyDefinition } from '@surveysmith/core';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
 import { canonicalValue, definitionKey, normalizePrefillFragment } from '../src/definition-key';
 
 function def(): SurveyDefinition {

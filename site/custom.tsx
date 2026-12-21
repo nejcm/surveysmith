@@ -1,7 +1,7 @@
-import { defineQuestionType, validateSubmission } from '@surveysmith/core';
-import type { Question, Submission, SurveyDefinition } from '@surveysmith/core';
-import { mount, type Renderer } from '@surveysmith/dom';
-import { Survey, type RendererContext } from '@surveysmith/react';
+import { defineQuestionType, validateSubmission } from '@nejcm/surveysmith-core';
+import type { Question, Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
+import { mount, type Renderer } from '@nejcm/surveysmith-dom';
+import { Survey, type RendererContext } from '@nejcm/surveysmith-react';
 import { createRoot } from 'react-dom/client';
 
 const tag = defineQuestionType({

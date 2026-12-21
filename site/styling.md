@@ -1,6 +1,6 @@
 # Styling
 
-Two built-in themes ship for both adapters: the default in `styles.css` and the opt-in Aurora in `themes/aurora.css`. Import `@surveysmith/dom/styles.css` or `@surveysmith/react/styles.css` once for the default; both expose the same [stylesheet](../packages/dom/src/styles.css). Rules live in `sv.base` and `sv.theme` layers. Use unlayered CSS to override them.
+Two built-in themes ship for both adapters: the default in `styles.css` and the opt-in Aurora in `themes/aurora.css`. Import `@nejcm/surveysmith-dom/styles.css` or `@nejcm/surveysmith-react/styles.css` once for the default; both expose the same [stylesheet](../packages/dom/src/styles.css). Rules live in `sv.base` and `sv.theme` layers. Use unlayered CSS to override them.
 
 The default theme uses zinc surfaces, ink buttons, indigo selection and focus accents, and automatic dark mode. [Aurora](#aurora-theme) uses warm neutral surfaces and indigo primary buttons. Both themes follow the system color scheme.
 
@@ -13,11 +13,11 @@ Pair `--sv-color-accent` and `--sv-color-accent-hover` with `--sv-color-accent-t
 Aurora pairs layered borders and soft shadows with pill-shaped buttons. Next and Submit use indigo. Selections and focus rings use charcoal in light mode and ivory in dark mode. Import the default stylesheet first so Aurora can override it in the same `sv.theme` layer.
 
 ```ts
-import '@surveysmith/dom/styles.css';
-import '@surveysmith/dom/themes/aurora.css';
+import '@nejcm/surveysmith-dom/styles.css';
+import '@nejcm/surveysmith-dom/themes/aurora.css';
 ```
 
-For React, import `@surveysmith/react/styles.css` followed by `@surveysmith/react/themes/aurora.css`.
+For React, import `@nejcm/surveysmith-react/styles.css` followed by `@nejcm/surveysmith-react/themes/aurora.css`.
 
 ## Stable selectors
 

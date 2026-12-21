@@ -6,7 +6,7 @@ import {
   type QuestionDate,
   type QuestionNumber,
   type SurveyDefinition,
-} from '@surveysmith/core';
+} from '@nejcm/surveysmith-core';
 import { SV_ATTR } from '../src/index';
 import { collectBadInputs } from '../src/dom-effects';
 import { createControlHandlers } from '../src/handlers';

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { hashDefinition } from '@surveysmith/core';
+import { hashDefinition } from '@nejcm/surveysmith-core';
 import { createSubmitHandler, honeypot, issueStartToken, minTime } from '../dist/index.js';
 
 const definition = {

@@ -1,4 +1,4 @@
-import { SV_ATTR, SV_CLASS, type ExitContext, type TransitionHandle } from '@surveysmith/core/adapter';
+import { SV_ATTR, SV_CLASS, type ExitContext, type TransitionHandle } from '@nejcm/surveysmith-core/adapter';
 
 type ActiveExit = {
   context: ExitContext;

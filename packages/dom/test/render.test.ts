@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Question, State, SurveyDefinition } from '@surveysmith/core';
+import type { Question, State, SurveyDefinition } from '@nejcm/surveysmith-core';
 import {
   RENDERABLE_TYPES,
   SV_ATTR,

@@ -146,8 +146,8 @@ export function validatePackageManifest(
   const violations: string[] = [];
   const prefix = `${pkg}:`;
 
-  if (manifest.name !== `@surveysmith/${pkg}`) {
-    violations.push(`${prefix} name must be @surveysmith/${pkg}`);
+  if (manifest.name !== `@nejcm/surveysmith-${pkg}`) {
+    violations.push(`${prefix} name must be @nejcm/surveysmith-${pkg}`);
   }
   if (typeof manifest.version !== 'string' || !VERSION_PATTERN.test(manifest.version)) {
     violations.push(`${prefix} version must be valid semver`);
@@ -196,12 +196,17 @@ export function validatePackageManifest(
       violations.push(`${prefix} dependencies must be empty`);
     }
   } else {
-    const expectedDependencies = ['@surveysmith/core', 'ajv', 'yaml'].toSorted();
+    const expectedDependencies = ['@nejcm/surveysmith-core', 'ajv', 'yaml'].toSorted();
     const actualDependencies = Object.keys(dependencies).toSorted();
     if (!sameValue(actualDependencies, expectedDependencies)) {
-      violations.push(`${prefix} dependencies must be exactly @surveysmith/core, ajv and yaml`);
+      violations.push(`${prefix} dependencies must be exactly @nejcm/surveysmith-core, ajv and yaml`);
     }
-    checkRange(violations, `${prefix} dependencies[@surveysmith/core]`, dependencies['@surveysmith/core'], version);
+    checkRange(
+      violations,
+      `${prefix} dependencies[@nejcm/surveysmith-core]`,
+      dependencies['@nejcm/surveysmith-core'],
+      version,
+    );
     for (const name of ['ajv', 'yaml']) {
       const range = dependencies[name];
       if (typeof range !== 'string' || range.length === 0 || range.startsWith('workspace:')) {
@@ -213,14 +218,14 @@ export function validatePackageManifest(
   if (pkg === 'dom' || pkg === 'server' || pkg === 'react') {
     checkRange(
       violations,
-      `${prefix} peerDependencies[@surveysmith/core]`,
-      peerDependencies['@surveysmith/core'],
+      `${prefix} peerDependencies[@nejcm/surveysmith-core]`,
+      peerDependencies['@nejcm/surveysmith-core'],
       version,
     );
     checkRange(
       violations,
-      `${prefix} devDependencies[@surveysmith/core]`,
-      devDependencies['@surveysmith/core'],
+      `${prefix} devDependencies[@nejcm/surveysmith-core]`,
+      devDependencies['@nejcm/surveysmith-core'],
       version,
     );
   }

@@ -21,7 +21,7 @@ async function writeReleaseFixture(
     await mkdir(dir, { recursive: true });
     await writeFile(
       join(dir, 'package.json'),
-      JSON.stringify({ name: `@surveysmith/${pkg}`, version: versions[pkg] ?? '0.1.0' }),
+      JSON.stringify({ name: `@nejcm/surveysmith-${pkg}`, version: versions[pkg] ?? '0.1.0' }),
     );
   }
 }
@@ -43,15 +43,15 @@ test('pack policy catches workspace protocol, exact peer pins, wrong fields and 
   expect(
     validatePackageManifest('dom', {
       ...dom,
-      peerDependencies: { '@surveysmith/core': '0.0.0' },
+      peerDependencies: { '@nejcm/surveysmith-core': '0.0.0' },
     }),
-  ).toContain('dom: peerDependencies[@surveysmith/core] must be a range, not exact 0.0.0');
+  ).toContain('dom: peerDependencies[@nejcm/surveysmith-core] must be a range, not exact 0.0.0');
 
   expect(
     validatePackageManifest('dom', {
       ...dom,
-      devDependencies: { '@surveysmith/core': 'workspace:*' },
-      peerDependencies: { '@surveysmith/core': 'workspace:^' },
+      devDependencies: { '@nejcm/surveysmith-core': 'workspace:*' },
+      peerDependencies: { '@nejcm/surveysmith-core': 'workspace:^' },
     }).some((violation) => violation.includes('workspace')),
   ).toBe(true);
 
@@ -64,12 +64,12 @@ test('pack policy catches workspace protocol, exact peer pins, wrong fields and 
       ...cli,
       dependencies: { ...(cli.dependencies as Record<string, string>), 'left-pad': '1.0.0' },
     }),
-  ).toContain('cli: dependencies must be exactly @surveysmith/core, ajv and yaml');
+  ).toContain('cli: dependencies must be exactly @nejcm/surveysmith-core, ajv and yaml');
 
   expect(
     validatePackageManifest('cli', {
       ...cli,
-      dependencies: { '@surveysmith/core': 'file:../core', ajv: '^8.20.0', yaml: '^2.9.1' },
+      dependencies: { '@nejcm/surveysmith-core': 'file:../core', ajv: '^8.20.0', yaml: '^2.9.1' },
     }).some((violation) => violation.includes('unsupported protocol value file:../core')),
   ).toBe(true);
 

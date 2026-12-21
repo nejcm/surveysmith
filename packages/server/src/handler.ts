@@ -1,5 +1,5 @@
-import { hashDefinition, validateSubmission } from '@surveysmith/core';
-import type { Issue, QuestionType, Submission, SurveyDefinition } from '@surveysmith/core';
+import { hashDefinition, validateSubmission } from '@nejcm/surveysmith-core';
+import type { Issue, QuestionType, Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
 import type { Guard, GuardHeaders, GuardResult } from './guards.js';
 import { issue } from './issues.js';
 

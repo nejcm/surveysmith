@@ -1,10 +1,17 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionNps } from '@surveysmith/core';
+import type { QuestionNps } from '@nejcm/surveysmith-core';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, markAttr, optionInputId, prefilledKeyMatches } from '@surveysmith/core/adapter';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  markAttr,
+  optionInputId,
+  prefilledKeyMatches,
+} from '@nejcm/surveysmith-core/adapter';
 
 export function NpsRenderer({ question: rawQuestion, ctx }: QuestionRendererProps): ReactNode {
   const question = rawQuestion as QuestionNps;

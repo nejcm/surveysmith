@@ -1,5 +1,5 @@
 {
-  "name": "@surveysmith/cli",
+  "name": "@nejcm/surveysmith-cli",
   "version": "0.1.0",
   "license": "MIT",
   "repository": {
@@ -27,7 +27,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@surveysmith/core": "^0.1.0",
+    "@nejcm/surveysmith-core": "^0.1.0",
     "ajv": "^8.20.0",
     "yaml": "^2.9.1"
   },

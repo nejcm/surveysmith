@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SurveyDefinition } from '@surveysmith/core';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
 import { analyze, parseCsv } from '../scripts/analyze';
 import { responseRecord, toJsonLines, type ResponseRow } from '../scripts/dump';
 

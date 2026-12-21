@@ -1,12 +1,12 @@
 # Quick start
 
-Use a browser bundler with JSON and CSS imports. In a checkout, run `bun install --frozen-lockfile` and `bun run site`, then serve `build/site/` on localhost. For a separate project after npm publication, install `@surveysmith/core` and `@surveysmith/dom` together, or follow the [React setup](react.md).
+Use a browser bundler with JSON and CSS imports. In a checkout, run `bun install --frozen-lockfile` and `bun run site`, then serve `build/site/` on localhost. For a separate project after npm publication, install `@nejcm/surveysmith-core` and `@nejcm/surveysmith-dom` together, or follow the [React setup](react.md).
 
 In the checkout, put scratch files in `site/` so Bun and TypeScript resolve package imports through `site/tsconfig.json`. A file at the repository root can instead import `./packages/dom/dist/index.js` and `./packages/dom/dist/styles.css` directly.
 
 ## Mount the form
 
-Save [survey.json](survey.json) beside your entry point. Add `<div id="demo"></div><output id="receipt"></output>` to your HTML. Import `@surveysmith/dom/styles.css` for the default [theme](styling.md), or import `@surveysmith/dom/themes/aurora.css` after it for the [Aurora theme](styling.md#aurora-theme). Run this TypeScript after the elements exist.
+Save [survey.json](survey.json) beside your entry point. Add `<div id="demo"></div><output id="receipt"></output>` to your HTML. Import `@nejcm/surveysmith-dom/styles.css` for the default [theme](styling.md), or import `@nejcm/surveysmith-dom/themes/aurora.css` after it for the [Aurora theme](styling.md#aurora-theme). Run this TypeScript after the elements exist.
 
 [View source](demo.ts)
 
@@ -21,7 +21,7 @@ Pass `draft: () => sessionStorage` to `mount` to restore answers and the current
 
 ## Start from YAML
 
-In the checkout, invoke the CLI from the root as `bun packages/cli/dist/cli.js`. After publication, install `@surveysmith/cli` as a dev dependency. Save this as `survey.yaml` and run `surveysmith validate survey.yaml --out survey.json`. The CLI checks the schema and branching rules. The TypeScript assertion above assumes validated input.
+In the checkout, invoke the CLI from the root as `bun packages/cli/dist/cli.js`. After publication, install `@nejcm/surveysmith-cli` as a dev dependency. Save this as `survey.yaml` and run `surveysmith validate survey.yaml --out survey.json`. The CLI checks the schema and branching rules. The TypeScript assertion above assumes validated input.
 
 ```yaml
 schemaVersion: 1

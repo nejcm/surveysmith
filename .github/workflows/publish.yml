@@ -139,7 +139,7 @@ jobs:
         run: |
           for pkg in core dom react server cli; do
             version="$(node -p "require('./packages/$pkg/package.json').version")"
-            spec="@surveysmith/$pkg@$version"
+            spec="@nejcm/surveysmith-$pkg@$version"
             if [ "$(npm view "$spec" version 2>/dev/null || true)" = "$version" ]; then
               echo "$spec already published"
             else

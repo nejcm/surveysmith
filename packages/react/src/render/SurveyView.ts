@@ -1,6 +1,6 @@
 import { createElement, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import type { Section } from '@surveysmith/core';
+import type { Section } from '@nejcm/surveysmith-core';
 import { ErrorSummary, RequiredTitle, QuestionMeta } from './chrome.js';
 import type { RenderContext } from './context.js';
 import { assertRenderable, rendererFor } from './registry.js';
@@ -18,7 +18,7 @@ import {
   type HeadingTag,
   type QuestionMaps,
   type RenderableQuestion,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { RenderInput } from './shared.js';
 
 const h = createElement;

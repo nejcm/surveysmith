@@ -1,5 +1,5 @@
-import type { QuestionType, SurveyDefinition } from '@surveysmith/core';
-import { RENDERABLE_TYPE_NAMES } from '@surveysmith/core/adapter';
+import type { QuestionType, SurveyDefinition } from '@nejcm/surveysmith-core';
+import { RENDERABLE_TYPE_NAMES } from '@nejcm/surveysmith-core/adapter';
 import type { Renderer } from './types.js';
 
 const builtInTypeNames: readonly string[] = RENDERABLE_TYPE_NAMES;

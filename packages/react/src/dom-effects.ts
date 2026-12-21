@@ -1,11 +1,11 @@
-import type { Issue, Question } from '@surveysmith/core';
+import type { Issue, Question } from '@nejcm/surveysmith-core';
 import {
   SV_ATTR,
   SV_CLASS,
   type ExitContext,
   type FocusIntent,
   type TransitionHandle,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 
 export type ActiveExit = {
   context: ExitContext;

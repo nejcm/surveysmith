@@ -1,5 +1,5 @@
-import { hashDefinition } from '@surveysmith/core';
-import type { Submission, SurveyDefinition } from '@surveysmith/core';
+import { hashDefinition } from '@nejcm/surveysmith-core';
+import type { Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
 import {
   createSubmitHandler,
   honeypot,
@@ -8,8 +8,8 @@ import {
   rateLimit,
   submissionLimit,
   turnstile,
-} from '@surveysmith/server';
-import type { Guard, SubmitHandler } from '@surveysmith/server';
+} from '@nejcm/surveysmith-server';
+import type { Guard, SubmitHandler } from '@nejcm/surveysmith-server';
 import definitionJson from '../survey.json';
 import type { D1Database, Env } from './env';
 import { createD1SubmissionLimitStore } from './limit';

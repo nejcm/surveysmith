@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const zeroDependencyPackages = ['core', 'dom', 'react', 'server'];
-const allowedCliDependencies = new Set(['@surveysmith/core', 'ajv', 'yaml']);
+const allowedCliDependencies = new Set(['@nejcm/surveysmith-core', 'ajv', 'yaml']);
 
 type PackageManifest = {
   dependencies?: Record<string, string>;

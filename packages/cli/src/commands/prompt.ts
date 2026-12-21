@@ -1,5 +1,5 @@
-import type { SurveyDefinition } from '@surveysmith/core';
-import { buildRespondentPrompt, normalizePromptUrl } from '@surveysmith/core/agent';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
+import { buildRespondentPrompt, normalizePromptUrl } from '@nejcm/surveysmith-core/agent';
 import { resolve } from 'node:path';
 import { errorMessage, sanitizeText, usageError } from '../format.js';
 import { helpText } from '../help.js';

@@ -1,6 +1,6 @@
 ---
 name: survey-setup
-description: Create, wire or customize a surveysmith survey in a project. Use when writing or editing a surveysmith survey definition (YAML or JSON), running `surveysmith validate`, `lint` or `prompt`, mounting a survey with `@surveysmith/dom` or `@surveysmith/react`, adding an `@surveysmith/server` submit handler, or adding branching, endings, prefill links, styling, locales, exit effects or custom question types.
+description: Create, wire or customize a surveysmith survey in a project. Use when writing or editing a surveysmith survey definition (YAML or JSON), running `surveysmith validate`, `lint` or `prompt`, mounting a survey with `@nejcm/surveysmith-dom` or `@nejcm/surveysmith-react`, adding an `@nejcm/surveysmith-server` submit handler, or adding branching, endings, prefill links, styling, locales, exit effects or custom question types.
 ---
 
 # Survey setup
@@ -9,8 +9,8 @@ Recipe and route map. Links are relative to the surveysmith repository; outside 
 
 ## Install
 
-- After npm publication: `npm install @surveysmith/core @surveysmith/dom`, or `@surveysmith/core @surveysmith/react react@19 react-dom@19`. Add `@surveysmith/server` for the endpoint and `@surveysmith/cli` as a dev dependency.
-- Until then: clone the repository, run `bun install --frozen-lockfile` and `bun run build`, and run the CLI as `bun <checkout>/packages/cli/dist/cli.js`. `bun add <checkout>/packages/dom` fails because the `@surveysmith/core` peer resolves from npm. See [From a checkout](../../../README.md#from-a-checkout).
+- After npm publication: `npm install @nejcm/surveysmith-core @nejcm/surveysmith-dom`, or `@nejcm/surveysmith-core @nejcm/surveysmith-react react@19 react-dom@19`. Add `@nejcm/surveysmith-server` for the endpoint and `@nejcm/surveysmith-cli` as a dev dependency.
+- Until then: clone the repository, run `bun install --frozen-lockfile` and `bun run build`, and run the CLI as `bun <checkout>/packages/cli/dist/cli.js`. `bun add <checkout>/packages/dom` fails because the `@nejcm/surveysmith-core` peer resolves from npm. See [From a checkout](../../../README.md#from-a-checkout).
 
 ## Fastest path
 
@@ -25,13 +25,13 @@ In a checkout, replace `surveysmith` with `bun <checkout>/packages/cli/dist/cli.
 
 ## Mount
 
-- No framework: `@surveysmith/dom`. Call this after the target element exists; call `destroy()` on the result to unmount.
+- No framework: `@nejcm/surveysmith-dom`. Call this after the target element exists; call `destroy()` on the result to unmount.
 - React 19: `<Survey definition={definition} onSubmit={...} />`, same POST and throw. See [`<Survey>`](../../../docs/react.md#survey).
 
 ```ts
-import type { SurveyDefinition } from '@surveysmith/core';
-import { mount } from '@surveysmith/dom';
-import '@surveysmith/dom/styles.css';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
+import { mount } from '@nejcm/surveysmith-dom';
+import '@nejcm/surveysmith-dom/styles.css';
 import definition from './survey.json';
 
 export function mountSurvey(target: HTMLElement) {

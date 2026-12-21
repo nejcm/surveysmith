@@ -3,8 +3,8 @@
 Use the same validated [survey.json](survey.json) on both sides. Route POST requests to the returned Fetch handler. Supply a storage callback that persists the clean submission and rejects on failure.
 
 ```ts
-import type { Submission, SurveyDefinition } from '@surveysmith/core';
-import { createSubmitHandler, honeypot } from '@surveysmith/server';
+import type { Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
+import { createSubmitHandler, honeypot } from '@nejcm/surveysmith-server';
 import definition from './survey.json';
 
 export function endpoint(save: (value: Submission) => Promise<void>) {

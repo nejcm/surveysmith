@@ -1,4 +1,4 @@
-import type { Answers, State, SurveyDefinition } from '@surveysmith/core';
+import type { Answers, State, SurveyDefinition } from '@nejcm/surveysmith-core';
 
 export type RenderInput = {
   def: SurveyDefinition;

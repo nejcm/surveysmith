@@ -7,9 +7,9 @@ import {
   type QuestionGrid,
   type QuestionMulti,
   type SurveyDefinition,
-} from '@surveysmith/core';
+} from '@nejcm/surveysmith-core';
 import { onChange } from '../../dom/src/events';
-import { SV_ATTR, orderedOptions as domOrderedOptions } from '@surveysmith/core/adapter';
+import { SV_ATTR, orderedOptions as domOrderedOptions } from '@nejcm/surveysmith-core/adapter';
 import { createControlHandlers } from '../src/handlers';
 
 function withFakeDomGlobals<T>(run: (ctors: { Input: new (value: string) => HTMLInputElement }) => T): T {

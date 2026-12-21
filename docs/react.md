@@ -1,8 +1,8 @@
 # React adapter
 
-`@surveysmith/react` renders the same accessible markup and behavior as `@surveysmith/dom` from a headless `@surveysmith/core` survey. It supports all 15 question types: `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
+`@nejcm/surveysmith-react` renders the same accessible markup and behavior as `@nejcm/surveysmith-dom` from a headless `@nejcm/surveysmith-core` survey. It supports all 15 question types: `single`, `multi`, `grid`, `agree`, `text`, `longtext`, `info`, `dropdown`, `number`, `boolean`, `nps`, `rating`, `date`, `slider` and `ranking`.
 
-The package has an empty `dependencies` field and peers on `@surveysmith/core` and React. Two built-in themes ship, both copied at build time from the DOM adapter and neither loaded automatically: the default in `styles.css` (zinc surfaces, ink buttons, indigo selection/focus) and Aurora in `themes/aurora.css` (warm neutral surfaces, layered borders and shadows, pill-shaped buttons with indigo primary actions), imported after the default. Both follow the system light or dark preference.
+The package has an empty `dependencies` field and peers on `@nejcm/surveysmith-core` and React. Two built-in themes ship, both copied at build time from the DOM adapter and neither loaded automatically: the default in `styles.css` (zinc surfaces, ink buttons, indigo selection/focus) and Aurora in `themes/aurora.css` (warm neutral surfaces, layered borders and shadows, pill-shaped buttons with indigo primary actions), imported after the default. Both follow the system light or dark preference.
 
 For TypeScript with React 19, install `@types/react@19` and `@types/react-dom@19` as dev dependencies. The latter supplies declarations for `react-dom/client` and `react-dom/server`.
 
@@ -11,9 +11,9 @@ For a [custom question](../site/custom.md), pass `types={[tag]}` and `renderers=
 ## `<Survey>`
 
 ```tsx
-import type { SurveyDefinition } from '@surveysmith/core';
-import { Survey } from '@surveysmith/react';
-import '@surveysmith/react/styles.css';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
+import { Survey } from '@nejcm/surveysmith-react';
+import '@nejcm/surveysmith-react/styles.css';
 import definition from './survey.json';
 
 export function SurveyPage() {
@@ -58,13 +58,13 @@ Pass `draft={() => sessionStorage}` to keep answers, hidden values, the shuffle 
 
 Drafts are stored as plain text on the device. `sessionStorage` survives a reload in the same tab and is cleared when the tab closes. `localStorage` is shared by every tab and account on the browser profile, and the last writer wins; on shared devices pass a wrapper that namespaces keys per account. To start over, remove the entry and change the component's `key`.
 
-`useSurvey` has no `draft` option. To add drafts to a headless view, call `openDraft(definition, () => sessionStorage, hidden, seed)` from `@surveysmith/core/adapter` in an effect (never during render), and when it returns a draft, mount the component that calls `useSurvey(definition, { answers: draft.answers, hidden: draft.hidden, seed: draft.seed })`. In that component's effect call `draft.resume(survey)` before `survey.subscribe(draft.save)` and return the unsubscribe; resuming first keeps the replay from saving intermediate pages, and `resume` does nothing once on the saved page, so `StrictMode`'s second run is harmless. Because the hook creates the survey during render, the first paint shows the first page until the effect replays; `<Survey draft>` avoids that by resuming before its runtime renders. The spec's rule that `resume` runs before any subscriber is relaxed here only for the hook's own store subscription, which just re-renders; attach `survey.on` listeners after `resume` so they miss the replayed `step-changed` events. Call `draft.clear()` after the submission is stored. `openDraft` returns `null` when storage is unavailable; render without drafts then.
+`useSurvey` has no `draft` option. To add drafts to a headless view, call `openDraft(definition, () => sessionStorage, hidden, seed)` from `@nejcm/surveysmith-core/adapter` in an effect (never during render), and when it returns a draft, mount the component that calls `useSurvey(definition, { answers: draft.answers, hidden: draft.hidden, seed: draft.seed })`. In that component's effect call `draft.resume(survey)` before `survey.subscribe(draft.save)` and return the unsubscribe; resuming first keeps the replay from saving intermediate pages, and `resume` does nothing once on the saved page, so `StrictMode`'s second run is harmless. Because the hook creates the survey during render, the first paint shows the first page until the effect replays; `<Survey draft>` avoids that by resuming before its runtime renders. The spec's rule that `resume` runs before any subscriber is relaxed here only for the hook's own store subscription, which just re-renders; attach `survey.on` listeners after `resume` so they miss the replayed `step-changed` events. Call `draft.clear()` after the submission is stored. `openDraft` returns `null` when storage is unavailable; render without drafts then.
 
 ## `useSurvey`
 
 ```tsx
-import type { SurveyDefinition } from '@surveysmith/core';
-import { useSurvey } from '@surveysmith/react';
+import type { SurveyDefinition } from '@nejcm/surveysmith-core';
+import { useSurvey } from '@nejcm/surveysmith-react';
 
 export function CustomForm({ definition }: { definition: SurveyDefinition }) {
   const { survey, state } = useSurvey(definition, { seed: 'demo' });
@@ -97,7 +97,7 @@ Custom views can call `errorMessage(issue)` for English built-in messages. For `
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
-import { Survey, type SurveyProps } from '@surveysmith/react';
+import { Survey, type SurveyProps } from '@nejcm/surveysmith-react';
 
 export function render(props: SurveyProps) {
   return renderToString(createElement(Survey, props));
@@ -108,7 +108,7 @@ export function hydrate(container: Element, props: SurveyProps) {
 }
 ```
 
-For `<textarea>` controls, React's SSR markup carries the value as text content while `@surveysmith/dom` sets the live value property; the live `.value`, classes, attributes, ARIA wiring and `data-sv-*` markers are identical. StrictMode double-invokes effects in development, but navigation, `onExit` and `onSubmit` each fire once. With `draft`, storage is read only in the post-hydration effect, so the server markup and hydration never depend on it.
+For `<textarea>` controls, React's SSR markup carries the value as text content while `@nejcm/surveysmith-dom` sets the live value property; the live `.value`, classes, attributes, ARIA wiring and `data-sv-*` markers are identical. StrictMode double-invokes effects in development, but navigation, `onExit` and `onSubmit` each fire once. With `draft`, storage is read only in the post-hydration effect, so the server markup and hydration never depend on it.
 
 ## Prefill, hidden fields and errors
 
@@ -120,4 +120,4 @@ Prefill accepts the same `#prefill=` fragment format as the other adapters (`par
 
 ## Accessibility and tests
 
-The markup contract is shared with the DOM adapter: the same stable classes (`SV_CLASS`), data attributes (`SV_ATTR`), required markers, fieldset/legend radio groups, error summary links, focus behavior, ending screens and progress status regions. `packages/react/test/markup-compare.test.ts` compares the class and attribute snapshot against `@surveysmith/dom` for every valid fixture, schema-only fixture and the sample survey across untouched, answered, errors, prefilled, exit, ending, ranking-moved and bad-input states. The shared Playwright and axe suite also runs against React fixture pages across Chromium and WebKit at 320 px, 375 px, desktop and 200% zoom; the DOM adapter patch-internals tests for host-injected nodes stay DOM-only.
+The markup contract is shared with the DOM adapter: the same stable classes (`SV_CLASS`), data attributes (`SV_ATTR`), required markers, fieldset/legend radio groups, error summary links, focus behavior, ending screens and progress status regions. `packages/react/test/markup-compare.test.ts` compares the class and attribute snapshot against `@nejcm/surveysmith-dom` for every valid fixture, schema-only fixture and the sample survey across untouched, answered, errors, prefilled, exit, ending, ranking-moved and bad-input states. The shared Playwright and axe suite also runs against React fixture pages across Chromium and WebKit at 320 px, 375 px, desktop and 200% zoom; the DOM adapter patch-internals tests for host-injected nodes stay DOM-only.

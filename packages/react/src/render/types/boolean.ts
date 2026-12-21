@@ -1,10 +1,17 @@
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { QuestionBoolean } from '@surveysmith/core';
+import type { QuestionBoolean } from '@nejcm/surveysmith-core';
 import { ChoiceQuestion, type OptionControlProps } from '../chrome.js';
 import type { QuestionRendererProps } from '../context.js';
 import { questionChrome } from '../errors.js';
-import { SV_ATTR, SV_CLASS, answerAt, markAttr, optionInputId, prefilledKeyMatches } from '@surveysmith/core/adapter';
+import {
+  SV_ATTR,
+  SV_CLASS,
+  answerAt,
+  markAttr,
+  optionInputId,
+  prefilledKeyMatches,
+} from '@nejcm/surveysmith-core/adapter';
 
 const CHOICES: Array<{ value: boolean; label: string }> = [
   { value: true, label: 'Yes' },

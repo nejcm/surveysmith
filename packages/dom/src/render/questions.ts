@@ -9,7 +9,7 @@ import type {
   QuestionRating,
   QuestionSingle,
   QuestionSlider,
-} from '@surveysmith/core';
+} from '@nejcm/surveysmith-core';
 import {
   AGREE_LABELS,
   SV_ATTR,
@@ -34,7 +34,7 @@ import {
   textInputId,
   type HeadingTag,
   type RenderableQuestion,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { VNode } from '../vdom.js';
 import type { RenderInput, TreeInput } from './types.js';
 import {

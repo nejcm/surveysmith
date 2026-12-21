@@ -1,4 +1,4 @@
-import type { Issue, Question } from '@surveysmith/core';
+import type { Issue, Question } from '@nejcm/surveysmith-core';
 import {
   SV_ATTR,
   baseErrorKeys,
@@ -10,7 +10,7 @@ import {
   questionPrefilled,
   resolveLocalizedText,
   surveyPrefix,
-} from '@surveysmith/core/adapter';
+} from '@nejcm/surveysmith-core/adapter';
 import type { RenderInput } from './shared.js';
 
 export { baseErrorKeys, errorGroups, gridRowInvalid };

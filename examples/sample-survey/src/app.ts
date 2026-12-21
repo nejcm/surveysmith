@@ -1,5 +1,5 @@
-import type { Submission, SurveyDefinition } from '@surveysmith/core';
-import { mount } from '@surveysmith/dom';
+import type { Submission, SurveyDefinition } from '@nejcm/surveysmith-core';
+import { mount } from '@nejcm/surveysmith-dom';
 
 type Bootstrap = {
   definition: SurveyDefinition;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Submission } from '@surveysmith/core';
+import type { Submission } from '@nejcm/surveysmith-core';
 import { createMemorySubmissionLimitStore, parseSubmissionLimit, submissionLimit } from '../src/index';
 import type { SubmissionLimitOptions, SubmissionLimitStore } from '../src/index';
 import { baseBody, makeTestHandler, postRequest } from './helpers';
