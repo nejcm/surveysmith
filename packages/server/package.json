@@ -1,6 +1,6 @@
 {
   "name": "@nejcm/surveysmith-server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Fetch-standard server submit handler for surveysmith surveys.",
   "license": "MIT",
   "repository": {
@@ -25,10 +25,10 @@
     "access": "public"
   },
   "devDependencies": {
-    "@nejcm/surveysmith-core": "^0.1.0"
+    "@nejcm/surveysmith-core": "^0.1.1"
   },
   "peerDependencies": {
-    "@nejcm/surveysmith-core": "^0.1.0"
+    "@nejcm/surveysmith-core": "^0.1.1"
   },
   "engines": {
     "node": ">=22"

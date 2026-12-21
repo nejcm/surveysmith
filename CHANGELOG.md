@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.1.1](https://github.com/nejcm/surveysmith/compare/v0.1.0...v0.1.1) - 2026-12-21
+
 ### Example
 
 - Add a light/dark theme button to the sample survey. The page follows the system theme until you choose one, then remembers it in local storage.
