@@ -212,6 +212,12 @@ test('documentation examples compile and run against the built packages', async 
               examples[i + 1]!.code,
             );
             break;
+          case 'css': {
+            const stylesheet = readFileSync('packages/dom/src/styles.css', 'utf8');
+            for (const [, name] of code.matchAll(/(--sv-[\w-]+):/g))
+              expect(stylesheet, `${key} ${name}`).toContain(`${name}:`);
+            break;
+          }
           case 'csv':
           case 'text':
             expect(['docs/spec.md-3', 'docs/spec.md-4', 'docs/spec.md-7', 'docs/cli.md-2']).toContain(key);

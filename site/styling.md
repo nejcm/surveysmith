@@ -4,9 +4,77 @@ Two built-in themes ship for both adapters: the default in `styles.css` and the 
 
 The default theme uses zinc surfaces, ink buttons, indigo selection and focus accents, and automatic dark mode. [Aurora](#aurora-theme) uses warm neutral surfaces and indigo primary buttons. Both themes follow the system color scheme.
 
-`.sv-root { --sv-radius: 1rem; --sv-space-4: 1.25rem; }` changes corners and spacing. Use `--sv-color-line` for the card edge and dividers, and `--sv-color-border` for input borders.
+## Customize with CSS variables
 
-Pair `--sv-color-accent` and `--sv-color-accent-hover` with `--sv-color-accent-text` for primary buttons. `--sv-color-focus` sets focus outlines, native selections, selected option borders and error summary links. Check contrast against both the card and error background in light and dark modes. Keep focus outlines visible and respect reduced motion.
+You don't need to write a whole stylesheet to restyle a survey. Keep the bundled stylesheet and override the variables you want on `.sv-root` in unlayered CSS. Every color, spacing step and radius in both themes comes from these variables.
+
+```css
+@import '@nejcm/surveysmith-dom/styles.css';
+
+.sv-root {
+  --sv-font-family: 'Inter', system-ui, sans-serif;
+  --sv-color-accent: #0f766e;
+  --sv-color-accent-hover: #115e59;
+  --sv-color-focus: #0f766e;
+  --sv-radius: 1rem;
+  --sv-space-4: 1.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sv-root {
+    --sv-color-accent: #5eead4;
+    --sv-color-accent-hover: #99f6e4;
+    --sv-color-accent-text: #042f2e;
+    --sv-color-focus: #5eead4;
+  }
+}
+```
+
+Unlayered rules win over the built-in dark palette as well, so a color you set outside a media query applies in both light and dark mode. To keep dark mode working, redefine each color you change inside your own `prefers-color-scheme: dark` block, as above.
+
+| Variable                                                 | Controls                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `--sv-font-family`, `--sv-font-size`, `--sv-line-height` | Typography                                                                      |
+| `--sv-color-bg`                                          | Card background                                                                 |
+| `--sv-color-surface`                                     | Option rows, inputs and other raised surfaces                                   |
+| `--sv-color-text`, `--sv-color-muted`                    | Body text and secondary text such as descriptions                               |
+| `--sv-color-line`                                        | Card edge and dividers                                                          |
+| `--sv-color-border`                                      | Input borders                                                                   |
+| `--sv-color-accent`, `--sv-color-accent-hover`           | Primary button background and its hover state                                   |
+| `--sv-color-accent-text`                                 | Primary button text                                                             |
+| `--sv-color-focus`                                       | Focus outlines, native selections, selected option borders, error summary links |
+| `--sv-color-error`, `--sv-color-error-bg`                | Error text and the error summary background                                     |
+| `--sv-color-prefill`, `--sv-color-prefill-bg`            | Prefilled-answer marker and notice                                              |
+| `--sv-space-1` … `--sv-space-5`                          | Spacing scale, smallest to largest                                              |
+| `--sv-radius`, `--sv-border-width`                       | Corner radius and border width                                                  |
+| `--sv-control-size`, `--sv-touch-target`                 | Checkbox and radio size, and the minimum hit area for controls                  |
+
+Check contrast against both the card and error background in light and dark modes. Keep focus outlines visible and respect reduced motion.
+
+## Make your own theme
+
+A theme is a stylesheet that sets these variables, plus any extra rules, inside the `sv.theme` layer. Import it right after `@nejcm/surveysmith-dom/styles.css` (or the React equivalent), the same way Aurora is loaded. Because it stays in the layer, your app's unlayered CSS can still override it.
+
+```css
+/* my-theme.css */
+@layer sv.theme {
+  .sv-root {
+    --sv-color-bg: #fdf6e3;
+    --sv-color-text: #073642;
+    --sv-color-accent: #b58900;
+    --sv-color-accent-text: #002b36;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .sv-root {
+      --sv-color-bg: #002b36;
+      --sv-color-text: #eee8d5;
+    }
+  }
+}
+```
+
+The packaged `themes/aurora.css` is a complete example to copy from.
 
 ## Aurora theme
 

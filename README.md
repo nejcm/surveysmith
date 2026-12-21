@@ -24,7 +24,7 @@ Built to be set up by a coding agent: describe the survey you want, and the agen
 - **CLI authoring and results** — `validate`, `lint`, `prompt` and CSV `export`, with stable error codes, paths and hints.
 - **Agent workflow** — `llms.txt`, a `survey-setup` skill and respondent prompts that produce reviewable `#prefill=` links.
 - **Custom question types** — extend core with validators and register matching DOM or React renderers.
-- **Styling and flexibility** — two built-in themes (the default and Aurora), optional layered CSS with variables, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields, an exit-transition hook and opt-in draft restore after reload.
+- **Styling and flexibility** — two built-in themes (the default and Aurora), easy customization through CSS variables or your own theme file, stable selectors, an unstyled mode, locale maps for content, hidden query-string fields, an exit-transition hook and opt-in draft restore after reload.
 - **Small and self-contained** — zero runtime dependencies in `core`, `dom`, `server` and `react`, no hosted service and no storage lock-in.
 
 ## Agent-first
@@ -94,14 +94,14 @@ For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate s
 - [CLI](docs/cli.md) — validate, lint, export and prompt
 - [React](docs/react.md) — component, hook, SSR and hydration
 - [Server](docs/server.md) — Fetch submit handler, guards and Workers deployment
-- [Styling](site/styling.md) — default and Aurora themes, CSS variables, cascade layers and stable selectors
+- [Styling](site/styling.md) — default and Aurora themes, customizing with CSS variables, writing your own theme, cascade layers and stable selectors
 - [Custom types](site/custom.md) — `defineQuestionType` and renderers
 - [Specification](docs/spec.md) — conditions, prefill, validation and CSV
 - [Agent index](llms.txt) · [MIT license](LICENSE)
 
 ## Styling and browsers
 
-Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). Two built-in themes ship: the default (zinc surfaces, ink buttons, indigo selection/focus, automatic dark mode) in `styles.css`, and Aurora (warm neutral surfaces, layered borders and shadows, pill-shaped buttons with indigo primary actions, automatic dark mode) in `themes/aurora.css`, imported after the default. Both use cascade layers `sv.base` and `sv.theme`. Override `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, or omit the stylesheet for your own theme. See [styling](site/styling.md).
+Both adapters export `SV_CLASS` (e.g. `root` → `sv-root`) and `SV_ATTR` (e.g. `id` → `data-sv-id`). Two built-in themes ship: the default (zinc surfaces, ink buttons, indigo selection/focus, automatic dark mode) in `styles.css`, and Aurora (warm neutral surfaces, layered borders and shadows, pill-shaped buttons with indigo primary actions, automatic dark mode) in `themes/aurora.css`, imported after the default. Both use cascade layers `sv.base` and `sv.theme`. Theming is easy to customize: override a few CSS variables such as `--sv-color-accent`, `--sv-font-family`, `--sv-space-4` or `--sv-radius` on `.sv-root` in unlayered CSS, write your own theme file in the `sv.theme` layer on top of the default stylesheet, or omit the stylesheet entirely and set `unstyled`. See [styling](site/styling.md) for the full variable list and a theme template.
 
 Target modern browsers with Web Crypto (HTTPS or localhost). Playwright tests Chromium and WebKit, including 320 px widths. Physical iOS Safari and Android Chrome checks remain manual.
 
