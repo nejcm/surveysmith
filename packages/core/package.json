@@ -2,6 +2,10 @@
   "name": "@nejcm/surveysmith-core",
   "version": "0.1.1",
   "description": "Accessible, schema-validated survey state machine.",
+  "homepage": "https://nejcm.github.io/surveysmith/",
+  "bugs": {
+    "url": "https://github.com/nejcm/surveysmith/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
