@@ -50,16 +50,16 @@ Generated JSON responses use `content-type: application/json; charset=utf-8` and
 
 ## Status codes
 
-| Status | Code(s)                                                                                                                                                                      | When                                                                         |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `200`  | -                                                                                                                                                                            | Accepted; `{"ok":true}` or the `Response` returned by `onSubmit`.            |
-| `400`  | `submission/invalid-json`, `submission/invalid-shape`, all core `submission/*` validation codes, `submission/honeypot`, `submission/min-time`, `submission/turnstile-failed` | Malformed JSON, invalid/tampered submission, or guard rejection.             |
-| `405`  | `submission/method-not-allowed`                                                                                                                                              | Method is not `POST`; includes `Allow: POST`.                                |
-| `409`  | `submission/hash-mismatch`                                                                                                                                                   | `definitionHash` missing, malformed, or unequal to the served definition.    |
-| `413`  | `submission/body-too-large`                                                                                                                                                  | Streamed body exceeded `maxBodyBytes`.                                       |
-| `415`  | `submission/unsupported-media-type`                                                                                                                                          | `Content-Type` is not `application/json`.                                    |
-| `429`  | `submission/rate-limited`                                                                                                                                                    | `rateLimit` guard rejected; includes `Retry-After` in seconds.               |
-| `500`  | `submission/internal-error`                                                                                                                                                  | Unexpected server error or throwing `onSubmit`; no error detail is returned. |
+| Status | Code(s)                                                                                                                                                                      | When                                                                          |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `200`  | -                                                                                                                                                                            | Accepted; `{"ok":true}` or the `Response` returned by `onSubmit`.             |
+| `400`  | `submission/invalid-json`, `submission/invalid-shape`, all core `submission/*` validation codes, `submission/honeypot`, `submission/min-time`, `submission/turnstile-failed` | Malformed JSON, invalid/tampered submission, or guard rejection.              |
+| `405`  | `submission/method-not-allowed`                                                                                                                                              | Method is not `POST`; includes `Allow: POST`.                                 |
+| `409`  | `submission/hash-mismatch`                                                                                                                                                   | `definitionHash` missing, malformed, or unequal to the served definition.     |
+| `413`  | `submission/body-too-large`                                                                                                                                                  | Streamed body exceeded `maxBodyBytes`.                                        |
+| `415`  | `submission/unsupported-media-type`                                                                                                                                          | `Content-Type` is not `application/json`.                                     |
+| `429`  | `submission/rate-limited`                                                                                                                                                    | `rateLimit` or `submissionLimit` rejected; includes `Retry-After` in seconds. |
+| `500`  | `submission/internal-error`                                                                                                                                                  | Unexpected server error or throwing `onSubmit`; no error detail is returned.  |
 
 ## Bot protection layers
 
@@ -70,7 +70,7 @@ Every layer is opt-in; with no guards, the handler accepts any valid submission.
 | `honeypot()`             | Form-filling bots that fill every input.                                  | A hidden input on the page copied into `meta.client.honeypot`.                                            | None for respondents; trivially bypassed by a targeted script.                       |
 | `minTime({ secret })`    | Instant submits and submits without a token served by your page.          | A server secret and a start token embedded in each served page.                                           | A short wait; does not stop scripts that fetch a token and wait (see Quick start).   |
 | `rateLimit({ limiter })` | Bursts from one key (address, route, or anything a `key` function picks). | A `RateLimiter` shared by every instance that serves the endpoint, and a trusted `key` (see `rateLimit`). | One limiter call per submission; shared networks (offices, carrier NAT) share a key. |
-| Per-respondent limit     | Repeat submissions from the same respondent over a long window.           | A second `rateLimit` with a durable `RateLimiter` and a per-respondent `key`.                             | A storage write per submission; respondents behind one address are limited together. |
+| `submissionLimit(...)`   | Repeat submissions from the same respondent over a long window.           | A server secret, a durable `SubmissionLimitStore`, and a trusted client address.                          | A storage write per submission; respondents behind one address are limited together. |
 | CAPTCHA guard            | Most scripted submissions, including token replay.                        | A provider account, its widget on the page, and a server-side verify call.                                | A widget interaction for some respondents and a network call per submission.         |
 
 `turnstile` is the built-in CAPTCHA guard. For hCaptcha, reCAPTCHA, or a self-hosted proof-of-work check, write a [custom guard](#custom-guards). Platform-specific wiring for Cloudflare (default rate-limit key, Workers rate-limit binding, Turnstile widget, D1) is in [Cloudflare Workers](#cloudflare-workers).
@@ -149,18 +149,6 @@ Outside Cloudflare, always pass a `key` function. Without one, requests that lac
 `createMemoryRateLimiter({ limit, windowMs?, maxKeys?, now? })` is exported for tests and local development. It is a fixed-window in-memory limiter: the first `limit` calls per key in each window succeed, rejected calls do not increment the count, `maxKeys` (default `10000`) evicts the oldest inserted key, `windowMs` defaults to `60000`, and `reset()` clears all windows. It is process-local and lost on restart; in production use a limiter shared by every instance (see [Custom rate limiters](#custom-rate-limiters) and [Workers rate-limit binding](#workers-rate-limit-binding)).
 
 Because guards run after validation, invalid or hash-mismatched requests do not consume guard rate limits or call siteverify. Put a platform-level rate limit in front of the endpoint if malformed traffic needs limiting too.
-
-### Per-respondent limits
-
-To accept only `N` submissions per respondent (once ever, or once per window), add a second `rateLimit` as the last guard, with its own durable limiter, a `key` function that identifies the respondent, and `retryAfterSeconds` set to the window length. Each `rateLimit` has its own limiter, so the burst limit and the per-respondent limit count independently.
-
-- It counts submissions that passed validation and every earlier guard, so put it last: a request that fails Turnstile or `minTime` does not use up the respondent's slot. A slot is still used if `onSubmit` then fails; the respondent's retry gets `429`.
-- Key IPv6 clients by their `/64` prefix: one connection usually controls a whole `/64`, so per-address keys let a client rotate addresses freely. Key IPv4 clients by address. Throw from `key` when the address is missing instead of returning a shared key; the handler then fails closed with `500`.
-- `key` runs synchronously, so hash inside the limiter: `limit({ key })` computes an HMAC of the key with a server secret and stores only the digest. A digest without the secret cannot be reversed to the address.
-- A forever limit (`N` with no window) needs a store that keeps rows. `createMemoryRateLimiter` is process-local and evicts the oldest key past `maxKeys`, so in development a forever limit resets on restart or after `maxKeys` other respondents.
-- Respondents behind one address (offices, schools, carrier NAT) share a limit, and a respondent who changes networks gets a new one. It reduces repeat submissions; it does not prove identity.
-
-The [sample survey](../examples/sample-survey/README.md#per-respondent-limit) implements this on D1 with a `SUBMISSION_LIMIT` setting.
 
 ## Cloudflare Workers
 
@@ -376,7 +364,44 @@ export function sqliteRateLimiter(db: Database, limit: number, windowSeconds: nu
 
 A rejected call matches no row, so it changes nothing. With Redis, send `SET <key> 0 EX <windowSeconds> NX` and then `INCR <key>`, and succeed while the result is at most `limit`; `INCR` keeps the expiry the first command set.
 
-For a per-respondent limit, see [Per-respondent limits](#per-respondent-limits).
+## Per-respondent limits
+
+`submissionLimit(options)` accepts at most `max` submissions per respondent network for each survey, either forever or per window:
+
+```ts
+import { createMemorySubmissionLimitStore, submissionLimit } from '@surveysmith/server';
+
+export const oncePerHalfHour = (secret: string) =>
+  submissionLimit({ limit: '1/1800', secret, store: createMemorySubmissionLimitStore() });
+```
+
+| `limit`                                         | Effect                                                 | `Retry-After` on `429` |
+| ----------------------------------------------- | ------------------------------------------------------ | ---------------------- |
+| `'unlimited'`                                   | Always accepts; the store is never called.             | none                   |
+| `'1'` or `{ max: 1 }`                           | One submission per network, forever. `'N'` allows `N`. | `86400`                |
+| `'1/1800'` or `{ max: 1, windowSeconds: 1800 }` | One submission per network per 30 minutes.             | `1800`                 |
+
+Options:
+
+- `limit`: a setting string (`unlimited`, `N` or `N/SECONDS`, with `N` from `1` to `999999` and `SECONDS` from `1` to `999999999`) or the object form. `parseSubmissionLimit(raw)` parses the string form, so an environment variable can be passed straight in.
+- `secret`: a non-empty server secret for the key HMAC. It may be the `minTime` secret, because the two HMAC inputs cannot collide. Rotating it resets every limit.
+- `store`: a `SubmissionLimitStore` (below).
+- `ip(request)`: returns the client address. The default is the trimmed `CF-Connecting-IP` header; off Cloudflare, read a trusted source as for [`rateLimit`](#ratelimitoptions).
+- `retryAfterSeconds`: overrides the `Retry-After` value.
+
+An invalid `limit`, an empty `secret`, or a store without `consume` throws a `TypeError` when the guard is created. A missing, empty, or unparsable address throws during `check`, so the handler fails closed with `500` `submission/internal-error` instead of sharing one bucket. A store that throws or rejects also fails closed with `500`. A rejection is `429` `submission/rate-limited` at `""`.
+
+The key is the lowercase hex HMAC-SHA256 under `secret` of `submission-limit:` followed by the JSON array `[surveyId, network]` (for example `submission-limit:["feedback","203.0.113.1"]`), so each survey has its own limit and the store never sees the address. Keys are pseudonymous, not anonymous: anyone holding `secret` can test candidate addresses, such as every IPv4 address, against stored keys. The network is the IPv4 address, or the `/64` prefix of an IPv6 address (one connection usually controls a whole `/64`, and many ISPs hand out a `/56` or `/48`, so one client can control 256 to 65,536 keys). Notation does not matter: case, `::` compression, and leading zeros in IPv6 groups are normalized (an IPv4 octet with a leading zero, such as `203.0.113.01`, is rejected), and IPv4-mapped IPv6 (`::ffff:203.0.113.1` or `::ffff:cb00:7101`) counts as the IPv4 address. Addresses with zone IDs, out-of-range octets, or other malformed input are rejected.
+
+Guards run in array order; put `submissionLimit` last, after `turnstile`. Then a request that fails validation or an earlier guard does not use up a slot. The consequences of that order: a slot is used even if `onSubmit` then fails, so the respondent's retry gets `429`; and a blocked repeat has already spent its single-use Turnstile token, so reset the widget on `429`.
+
+Respondents behind one address (offices, schools, carrier NAT) share a limit, and a respondent who changes networks gets a new one. It reduces repeat submissions; it does not prove identity.
+
+### Stores
+
+`SubmissionLimitStore` is `{ consume({ key, max, windowSeconds, nowSeconds }): Promise<boolean> }`, with `nowSeconds` in epoch seconds and `windowSeconds` `undefined` in forever mode. Resolve `true` to take a slot and `false` when the key already has `max` in its current window. Make the check-and-take atomic across every instance that serves the endpoint, do not change anything on a rejected call (so repeats cannot extend a window), start a new window once `nowSeconds` reaches the window start plus `windowSeconds`, and store no timestamp in forever mode so rows cannot be ordered against stored responses.
+
+`createMemorySubmissionLimitStore({ maxKeys? })` is process-local and lost on restart, and past `maxKeys` (default `10000`) it evicts the oldest key, so a forever limit resets after that many other respondents. Use it for tests and development. For production, use a shared store such as the D1 store in the [sample survey](../examples/sample-survey/README.md#per-respondent-limit), or adapt the SQLite limiter in [Custom rate limiters](#custom-rate-limiters).
 
 ## Testing and Node smoke
 

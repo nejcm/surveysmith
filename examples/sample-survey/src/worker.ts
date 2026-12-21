@@ -1,16 +1,23 @@
 import { hashDefinition } from '@surveysmith/core';
 import type { Submission, SurveyDefinition } from '@surveysmith/core';
-import { createSubmitHandler, honeypot, issueStartToken, minTime, rateLimit, turnstile } from '@surveysmith/server';
+import {
+  createSubmitHandler,
+  honeypot,
+  issueStartToken,
+  minTime,
+  rateLimit,
+  submissionLimit,
+  turnstile,
+} from '@surveysmith/server';
 import type { Guard, SubmitHandler } from '@surveysmith/server';
 import definitionJson from '../survey.json';
 import type { D1Database, Env } from './env';
-import { clientNetwork, createD1SubmissionLimiter, parseSubmissionLimit } from './limit';
+import { createD1SubmissionLimitStore } from './limit';
 
 const definition = definitionJson as SurveyDefinition;
 const TEXT_LIMIT = 5000;
 const MAX_JSON_BYTES_PER_CODE_POINT = '\\u0000'.length;
 const ENVELOPE_BYTES = 16 * 1024;
-const FOREVER_RETRY_AFTER_SECONDS = 86_400;
 const handlers = new WeakMap<Env, SubmitHandler>();
 let definitionHashPromise: Promise<string> | undefined;
 
@@ -101,17 +108,14 @@ function submitGuards(env: Env): Guard[] {
       }),
     );
   }
-  const limit = parseSubmissionLimit(env.SUBMISSION_LIMIT);
-  if (limit !== 'unlimited') {
-    // shortcut: the slot is consumed even if onSubmit then fails; move it to a post-submit hook if retries matter.
-    guards.push(
-      rateLimit({
-        limiter: createD1SubmissionLimiter(env.DB, limit, env.START_TOKEN_SECRET),
-        key: clientNetwork,
-        retryAfterSeconds: limit.windowSeconds ?? FOREVER_RETRY_AFTER_SECONDS,
-      }),
-    );
-  }
+  // shortcut: the slot is consumed even if onSubmit then fails; move it to a post-submit hook if retries matter.
+  guards.push(
+    submissionLimit({
+      limit: env.SUBMISSION_LIMIT ?? 'unlimited',
+      secret: env.START_TOKEN_SECRET,
+      store: createD1SubmissionLimitStore(env.DB),
+    }),
+  );
   return guards;
 }
 

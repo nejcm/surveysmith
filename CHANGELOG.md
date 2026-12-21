@@ -5,6 +5,15 @@
 ### Example
 
 - Add a light/dark theme button to the sample survey. The page follows the system theme until you choose one, then remembers it in local storage.
+- Stop storing `meta.client` with sample survey responses; only `outcome` and `prefilled` (without `email`) are kept in `meta`.
+- Serve the sample survey page with a per-request nonce `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+- Add the sample survey `TURNSTILE_ENABLED` setting (`"true"` by default; `"false"` omits the Turnstile guard and widget). An invalid value, or `"true"` without both Turnstile keys, makes every request return `500`.
+- Add the sample survey `SUBMISSION_LIMIT` setting (`unlimited` by default, `N` or `N/SECONDS`), enforced by `submissionLimit` with a D1 store in the `submission_limits` table of `migrations/0001_init.sql`. A local database that applied the older `0001` must be deleted or re-created.
+- Cap sample survey submit bodies at a size computed from the survey's text limits plus 16 KiB, instead of a fixed 256 KiB.
+
+### Server
+
+- Add the `submissionLimit({ limit, secret, store, ip?, retryAfterSeconds? })` guard for per-respondent limits: `limit` is `'unlimited'`, `'N'` (forever) or `'N/SECONDS'` (per window), or `{ max, windowSeconds? }`, parsed by the new `parseSubmissionLimit`. It keys a `SubmissionLimitStore` by an HMAC of the survey id and the client's IPv4 address or IPv6 `/64` (default from `CF-Connecting-IP`), so each survey has its own limit, answers repeats with `429` `submission/rate-limited` and `Retry-After`, and fails closed with `500` without a client address. `createMemorySubmissionLimitStore({ maxKeys? })` is a process-local store for tests and development.
 
 ### DOM and React
 
