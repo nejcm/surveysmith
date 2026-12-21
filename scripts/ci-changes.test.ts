@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { selectJobs } from './ci-changes';
+import { playwrightFromLock, selectJobs } from './ci-changes';
 
 const script = join(import.meta.dir, 'ci-changes.ts');
 
@@ -48,6 +48,17 @@ describe('selectJobs', () => {
   });
 });
 
+describe('playwrightFromLock', () => {
+  test('reads the resolved @playwright/test version', () => {
+    const lock = '"@playwright/test": ["@playwright/test@1.2.3", "", { "dependencies": { "playwright": "1.2.3" } }],';
+    expect(playwrightFromLock(lock)).toBe('1.2.3');
+  });
+
+  test('ignores the workspace range', () => {
+    expect(() => playwrightFromLock('"@playwright/test": "^1.2.3",')).toThrow('@playwright/test');
+  });
+});
+
 describe('ci-changes CLI', () => {
   test('runs everything for an all-zero push base', () => {
     expect(runCli(['0000000000000000000000000000000000000000', 'HEAD'])).toContain('e2e=true\nexample=true\n');
@@ -63,6 +74,12 @@ describe('ci-changes CLI', () => {
 
   test('prints the browser matrix', () => {
     expect(runCli([])).toContain('browsers=["chromium","webkit"]\n');
+  });
+
+  test('prints the locked Playwright version', async () => {
+    const lock = await Bun.file(join(import.meta.dir, '..', 'bun.lock')).text();
+    expect(runCli([])).toContain(`playwright=${playwrightFromLock(lock)}\n`);
+    expect(runCli([])).toMatch(/^playwright=\d+\.\d+\.\d+\S*$/m);
   });
 });
 

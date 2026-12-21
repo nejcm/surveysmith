@@ -41,6 +41,12 @@ export function selectJobs(files: readonly string[]): CiSelection {
   return { e2e: needs(files, browserSuiteSkips), example: needs(files, exampleSkips) };
 }
 
+export function playwrightFromLock(lock: string): string {
+  const version = /"@playwright\/test": \["@playwright\/test@([^"]+)"/.exec(lock)?.[1];
+  if (!version) throw new Error('bun.lock has no "@playwright/test" entry');
+  return version;
+}
+
 function changedFiles(base: string, head: string): string[] | null {
   if (!base || /^0+$/.test(base)) return null;
   const diff = Bun.spawnSync(['git', 'diff', '--no-renames', '--name-only', '-z', base, head], { stderr: 'pipe' });
@@ -59,4 +65,5 @@ if (import.meta.main) {
   console.log(`e2e=${selection.e2e}`);
   console.log(`example=${selection.example}`);
   console.log(`browsers=${JSON.stringify(ciBrowsers)}`);
+  console.log(`playwright=${playwrightFromLock(await Bun.file(new URL('../bun.lock', import.meta.url)).text())}`);
 }
