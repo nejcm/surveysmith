@@ -275,6 +275,21 @@ describe('Draft.save and clear', () => {
     expect(memory.map.get(KEY)).toBe(lastInProgress);
   });
 
+  test('a terminal transition without prior edits writes nothing', () => {
+    const single: SurveyDefinition = {
+      schemaVersion: 1,
+      id: 'draft',
+      title: 'Draft',
+      sections: [{ id: 's1', questions: [{ id: 'q1', type: 'text', title: 'Q1' }] }],
+    };
+    const memory = memoryStorage();
+    const { survey } = start(single, memory.storage);
+    survey.next();
+    expect(survey.getState().status).toBe('complete');
+    expect(memory.writes).toHaveLength(0);
+    expect(memory.map.has(KEY)).toBe(false);
+  });
+
   test('swallows setItem failures', () => {
     const storage: DraftStorage = {
       getItem: () => null,

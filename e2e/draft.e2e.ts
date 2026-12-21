@@ -9,6 +9,8 @@ type PageGlobals = {
   mounted: { destroy(): void };
 };
 
+type Submission = { answers: Record<string, unknown>; meta: { prefilled: Record<string, unknown> } };
+
 const DRAFT_KEY = 'surveysmith:draft:draft-resume';
 
 async function load(page: Page, query: string): Promise<void> {
@@ -89,9 +91,33 @@ test.describe('draft persistence', () => {
     await load(page, '&draft=session');
     await expect(heading(page)).toHaveText('End');
     await page.getByRole('button', { name: 'Submit' }).click();
-    const submission = (await waitForSubmission(page)) as { answers: Record<string, unknown> };
+    const submission = (await waitForSubmission(page)) as Submission;
     expect(submission.answers).toMatchObject({ name: 'Ada', colors: ['blue'], pick: 'b' });
+    expect(submission.meta.prefilled).toEqual({});
     expect(await storedDraft(page, 'sessionStorage')).toBeNull();
+  });
+
+  test('draft answers override #prefill= key by key and are not reported as prefilled', async ({ page }) => {
+    await load(page, '&draft=session');
+    await answerStart(page);
+
+    const prefill = encodeURIComponent(JSON.stringify({ name: 'Grace', pick: 'a' }));
+    await load(page, `&draft=session&src=a#prefill=${prefill}`);
+    await expect(heading(page)).toHaveText('Middle');
+    await expect(page.getByLabel('Option A')).toBeChecked();
+    await expect(page.locator('[data-sv-id="pick"]')).toHaveAttribute('data-sv-prefilled', 'true');
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByLabel('Your name')).toHaveValue('Ada');
+    await expect(page.locator('[data-sv-id="name"]')).not.toHaveAttribute('data-sv-prefilled', 'true');
+    await expect(page.locator('[data-sv-id="colors"]')).not.toHaveAttribute('data-sv-prefilled', 'true');
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Submit' }).click();
+    const submission = (await waitForSubmission(page)) as Submission;
+    expect(submission.answers).toMatchObject({ name: 'Ada', colors: ['blue'], pick: 'a' });
+    expect(submission.meta.prefilled).toEqual({ name: 'Grace', pick: 'a' });
   });
 
   test('a different hidden value discards the draft', async ({ page }) => {
