@@ -159,12 +159,12 @@ function pageNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 }
 
-function contentSecurityPolicy(nonce: string): string {
+function contentSecurityPolicy(nonce: string, withTurnstile: boolean): string {
   return [
     "default-src 'none'",
-    `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com`,
+    `script-src 'self' 'nonce-${nonce}'${withTurnstile ? ' https://challenges.cloudflare.com' : ''}`,
     `style-src 'self' 'nonce-${nonce}'`,
-    'frame-src https://challenges.cloudflare.com',
+    ...(withTurnstile ? ['frame-src https://challenges.cloudflare.com'] : []),
     "connect-src 'self'",
     "img-src 'self' data:",
     "base-uri 'none'",
@@ -309,7 +309,7 @@ export default {
           headers: {
             'content-type': 'text/html; charset=utf-8',
             'cache-control': 'no-store',
-            'content-security-policy': contentSecurityPolicy(nonce),
+            'content-security-policy': contentSecurityPolicy(nonce, turnstileEnabled(env)),
             'x-content-type-options': 'nosniff',
             'referrer-policy': 'no-referrer',
           },

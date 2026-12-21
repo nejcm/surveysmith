@@ -75,6 +75,11 @@ describe('submissionLimit key', () => {
     expect(await keyFor('203.0.113.1', 'other-secret')).not.toBe(key);
   });
 
+  test('derives fixed keys for a fixed secret, survey id and address', async () => {
+    expect(await keyFor('203.0.113.1')).toBe('b6b5f16ecb6f3dc63171f78ff303108002c9c99d60cb04e0e7f4ae9812f85cc9');
+    expect(await keyFor('2001:db8:0:1::1')).toBe('876ba42a1beb56067e7712652d3fc07c4d761c9ac98bf73eeec0761f6768ce72');
+  });
+
   test('groups an IPv6 /64 regardless of notation', async () => {
     const network = await expectedKey('2001:db8:0:1::/64');
     expect(await keyFor('2001:db8:0:1::1')).toBe(network);
@@ -156,6 +161,12 @@ describe('submissionLimit guard', () => {
     expect((await submit()).headers.get('retry-after')).toBe('60');
   });
 
+  test('sends Retry-After 0 when retryAfterSeconds is 0', async () => {
+    const { submit } = await limitedHandler({ limit: '1/1800', retryAfterSeconds: 0 });
+    await submit();
+    expect((await submit()).headers.get('retry-after')).toBe('0');
+  });
+
   test('retryAfterSeconds overrides the window length in windowed mode', async () => {
     const { submit } = await limitedHandler({ limit: '1/1800', retryAfterSeconds: 60 });
     await submit();
@@ -229,6 +240,18 @@ describe('submissionLimit guard', () => {
     expect(missing.calls.length + emptyIp.calls.length + throwing.calls.length).toBe(0);
   });
 
+  test.each([undefined, null, '', 42])('fails closed on survey id %p without calling the store', async (surveyId) => {
+    const { store, inputs } = recordingStore();
+    const guard = submissionLimit({ limit: '1', secret: SECRET, store });
+    const check = guard.check({
+      request: request('203.0.113.1'),
+      submission: { surveyId } as unknown as Submission,
+      now: 0,
+    });
+    await expect(check).rejects.toThrow('submissionLimit has no survey id');
+    expect(inputs).toEqual([]);
+  });
+
   test('validates configuration without exposing the secret', () => {
     const store = createMemorySubmissionLimitStore();
     const secret = 'CONFIG_SECRET_91';
@@ -237,6 +260,7 @@ describe('submissionLimit guard', () => {
     }
     expect(() => submissionLimit({ limit: 'unlimited', secret: '', store })).toThrow(TypeError);
     expect(() => submissionLimit({ limit: '1', secret, store: {} as SubmissionLimitStore })).toThrow(TypeError);
+    expect(() => submissionLimit({ limit: '1', secret, store, ip: 'cf-connecting-ip' as never })).toThrow(TypeError);
     expect(() => submissionLimit({ limit: '1', secret, store, retryAfterSeconds: -1 })).toThrow(TypeError);
     expect(() => submissionLimit({ limit: 'unlimited', secret, store, retryAfterSeconds: 1.5 })).toThrow(TypeError);
     expect(() => createMemorySubmissionLimitStore({ maxKeys: 0 })).toThrow(TypeError);
@@ -257,5 +281,16 @@ describe('createMemorySubmissionLimitStore', () => {
     expect(await consume('a')).toBe(false);
     expect(await consume('c')).toBe(true);
     expect(await consume('a')).toBe(true);
+  });
+
+  test('reset() clears every window', async () => {
+    const store = createMemorySubmissionLimitStore();
+    const consume = (key: string) => store.consume({ key, max: 1, windowSeconds: undefined, nowSeconds: 0 });
+    expect(await consume('a')).toBe(true);
+    expect(await consume('b')).toBe(true);
+    expect(await consume('a')).toBe(false);
+    store.reset();
+    expect(await consume('a')).toBe(true);
+    expect(await consume('b')).toBe(true);
   });
 });

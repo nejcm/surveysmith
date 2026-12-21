@@ -20,3 +20,5 @@ CREATE TABLE submission_limits (
   window_start INTEGER NOT NULL,
   count INTEGER NOT NULL CHECK (count >= 1)
 ) WITHOUT ROWID;
+
+CREATE INDEX submission_limits_window_start ON submission_limits (window_start);

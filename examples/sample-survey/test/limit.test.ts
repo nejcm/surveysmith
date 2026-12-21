@@ -66,6 +66,12 @@ describe('createD1SubmissionLimitStore', () => {
     expect(store.rows()).toEqual([expect.objectContaining({ key: 'key-b', window_start: start + 60 })]);
   });
 
+  test('deletes expired windows through the window_start index', () => {
+    const { sqlite } = createTestD1();
+    const plan = sqlite.query('EXPLAIN QUERY PLAN DELETE FROM submission_limits WHERE window_start <= ?').all(0);
+    expect(JSON.stringify(plan)).toContain('SEARCH submission_limits USING INDEX submission_limits_window_start');
+  });
+
   test('stores the HMAC key from the library guard, not the address', async () => {
     const store = storeAt({ max: 1 });
     const guard = submissionLimit({ limit: '1', secret: 'test-secret', store: createD1SubmissionLimitStore(store.db) });

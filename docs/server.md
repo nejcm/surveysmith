@@ -43,7 +43,7 @@ Options:
 4. Invalid JSON (including an empty body or invalid UTF-8 bytes, decoded with `TextDecoder` in fatal mode) gets `400` (`submission/invalid-json`, path `""`).
 5. For a JSON object body, `definitionHash` is compared with `hashDefinition(definition)` (cached per handler after first use). A missing, non-string, or different hash gets `409` (`submission/hash-mismatch`, path `/definitionHash`) before answer validation.
 6. `validateSubmission(definition, parsed, { maxClientBytes?, types? })` runs the core gate. Failure returns `400` with `{"ok":false,"issues":[...]}` (plus `"truncated":true` when core truncated at 100 issues). Non-object JSON bodies fall through to core and get `400` `submission/invalid-shape`.
-7. Guards run in array order on the clean submission. A guard rejection returns its issue/status/headers; built-in guards use `400`, except `rateLimit` (`429`).
+7. Guards run in array order on the clean submission. A guard rejection returns its issue/status/headers; built-in guards use `400`, except `rateLimit` and `submissionLimit` (`429`).
 8. `onSubmit(clean, { request, now })` is called. A returned `Response` is sent as-is; otherwise the handler returns `200 {"ok":true}`. Any thrown/rejected `onSubmit` or unexpected error produces `500 {"ok":false,"issues":[{"code":"submission/internal-error",...}]}` with no exception text, stack, secret, or untrusted input in the body or headers.
 
 Generated JSON responses use `content-type: application/json; charset=utf-8` and `cache-control: no-store`. Issues follow the core `Issue` shape `{ code, severity, path, message, hint? }`; their paths are JSON pointers (`""` at the root).
@@ -362,7 +362,7 @@ export function sqliteRateLimiter(db: Database, limit: number, windowSeconds: nu
 }
 ```
 
-A rejected call matches no row, so it changes nothing. With Redis, send `SET <key> 0 EX <windowSeconds> NX` and then `INCR <key>`, and succeed while the result is at most `limit`; `INCR` keeps the expiry the first command set.
+A rejected call matches no row, so it changes nothing. With Redis, send `SET <key> 0 EX <windowSeconds> NX` and then `INCR <key>`, and succeed while the result is at most `limit`; `INCR` keeps the expiry the first command set. The two commands are not atomic; for strict atomicity run them in one Lua script with `EVAL`.
 
 ## Per-respondent limits
 
@@ -401,7 +401,7 @@ Respondents behind one address (offices, schools, carrier NAT) share a limit, an
 
 `SubmissionLimitStore` is `{ consume({ key, max, windowSeconds, nowSeconds }): Promise<boolean> }`, with `nowSeconds` in epoch seconds and `windowSeconds` `undefined` in forever mode. Resolve `true` to take a slot and `false` when the key already has `max` in its current window. Make the check-and-take atomic across every instance that serves the endpoint, do not change anything on a rejected call (so repeats cannot extend a window), start a new window once `nowSeconds` reaches the window start plus `windowSeconds`, and store no timestamp in forever mode so rows cannot be ordered against stored responses.
 
-`createMemorySubmissionLimitStore({ maxKeys? })` is process-local and lost on restart, and past `maxKeys` (default `10000`) it evicts the oldest key, so a forever limit resets after that many other respondents. Use it for tests and development. For production, use a shared store such as the D1 store in the [sample survey](../examples/sample-survey/README.md#per-respondent-limit), or adapt the SQLite limiter in [Custom rate limiters](#custom-rate-limiters).
+`createMemorySubmissionLimitStore({ maxKeys? })` is process-local and lost on restart, and past `maxKeys` (default `10000`) it evicts the oldest key, so a forever limit resets after that many other respondents, and `reset()` clears all windows. Use it for tests and development. For production, use a shared store such as the D1 store in the [sample survey](../examples/sample-survey/README.md#per-respondent-limit), or adapt the SQLite limiter in [Custom rate limiters](#custom-rate-limiters).
 
 ## Testing and Node smoke
 

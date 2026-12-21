@@ -57,10 +57,19 @@ test('serves the page with a per-request CSP nonce and security headers', async 
   const csp = first.headers.get('content-security-policy') ?? '';
   const nonce = /'nonce-([A-Za-z0-9+/=]{24})'/.exec(csp)?.[1];
   expect(nonce).toBeDefined();
-  expect(csp).toContain(`script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com`);
-  expect(csp).toContain("default-src 'none'");
-  expect(csp).toContain('frame-src https://challenges.cloudflare.com');
-  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toBe(
+    [
+      "default-src 'none'",
+      `script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com`,
+      `style-src 'self' 'nonce-${nonce}'`,
+      'frame-src https://challenges.cloudflare.com',
+      "connect-src 'self'",
+      "img-src 'self' data:",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join('; '),
+  );
   expect(second.headers.get('content-security-policy')).not.toBe(csp);
   expect(first.headers.get('x-content-type-options')).toBe('nosniff');
   expect(first.headers.get('referrer-policy')).toBe('no-referrer');
@@ -74,8 +83,12 @@ test('serves the page with a per-request CSP nonce and security headers', async 
 
 test('omits the Turnstile widget and guard when TURNSTILE_ENABLED is false', async () => {
   const { env, sqlite } = testEnv();
-  const html = await (await worker.fetch(new Request('https://survey.test/'), env)).text();
-  expect(html).not.toContain('challenges.cloudflare.com');
+  const page = await worker.fetch(new Request('https://survey.test/'), env);
+  const csp = page.headers.get('content-security-policy') ?? '';
+  expect(csp).not.toContain('challenges.cloudflare.com');
+  expect(csp).not.toContain('frame-src');
+  expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]{24}';/);
+  expect(await page.text()).not.toContain('challenges.cloudflare.com');
   const response = await worker.fetch(post(await submission({ client: {} })), env);
   expect(response.status).toBe(200);
   expect(sqlite.query('SELECT count(*) AS count FROM responses').get()).toEqual({ count: 1 });

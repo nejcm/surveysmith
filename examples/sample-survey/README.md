@@ -5,7 +5,7 @@ A small, copyable reference deployment for `examples/sample-survey`:
 - Worker (`src/worker.ts`): serves the page with a signed start token (and `GET /start-token` to refresh an expired token without reloading), handles `POST /submit` with `@surveysmith/server` (`honeypot`, `minTime`, `rateLimit` on the Workers rate-limit binding, fail-closed `turnstile`, then the optional per-respondent limit), and writes to D1. The page is served with a nonce-based Content Security Policy, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and `POST /submit` bodies are capped at the largest answer set the survey allows.
 - Settings in `wrangler.jsonc` `vars`: `TURNSTILE_ENABLED` (`"true"` by default; `"false"` omits the Turnstile guard and widget) and `SUBMISSION_LIMIT` (see [Data and anonymity](#data-and-anonymity)). An invalid value, or `TURNSTILE_ENABLED: "true"` without both Turnstile keys, makes every request return `500`.
 - Browser entry (`src/app.ts`) built to `public/assets/app.js` by `scripts/build-assets.ts`; `mount` from `@surveysmith/dom` renders the survey.
-- D1 schema in `migrations/0001_init.sql`: `responses`, an unlinked `contacts` table, and `submission_limits` for the per-respondent limit.
+- D1 schema in `migrations/0001_init.sql`: `responses`, an unlinked `contacts` table, and `submission_limits` (indexed on `window_start`) for the per-respondent limit.
 - `scripts/dump.ts`: dumps local D1 `responses` rows to JSON Lines for `surveysmith export`.
 - `scripts/analyze.ts`: sample analysis reading the normalized `survey.json` (never `survey.yaml`, per risk R2) plus the exported CSV.
 - `survey.json`: normalized output of `surveysmith validate survey.yaml --out survey.json`. Commit it with `survey.yaml`; the Workers bundles it and `analyze.ts` reads it.
@@ -39,7 +39,7 @@ Open the local URL Wrangler prints (normally `http://localhost:8787/`). To try a
 bunx wrangler d1 migrations apply DB --local --force
 ```
 
-`migrations/0001_init.sql` gained the `submission_limits` table after it was first published, and D1 does not re-run an applied migration. If your local database applied the older `0001`, delete `.wrangler/state` (or re-create the database) before starting the Worker.
+`migrations/0001_init.sql` gained the `submission_limits` table and its index after it was first published, and D1 does not re-run an applied migration. If your local database applied the older `0001`, delete `.wrangler/state` (or re-create the database) before starting the Worker.
 
 After editing `survey.yaml`, regenerate the normalized definition (run `bun run build` at the repo root first so the CLI is built):
 

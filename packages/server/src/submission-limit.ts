@@ -1,5 +1,6 @@
 import type { Guard } from './guards.js';
 import { issue } from './issues.js';
+import { bytesToHex, importKey } from './token.js';
 
 export type SubmissionLimitSetting = 'unlimited' | { max: number; windowSeconds?: number };
 
@@ -16,6 +17,8 @@ export type SubmissionLimitOptions = {
 };
 
 export type MemorySubmissionLimitStoreOptions = { maxKeys?: number };
+
+export type MemorySubmissionLimitStore = SubmissionLimitStore & { reset(): void };
 
 const FOREVER_RETRY_AFTER_SECONDS = 86_400;
 
@@ -117,12 +120,12 @@ export function submissionLimit(options: SubmissionLimitOptions): Guard {
     async check({ request, submission, now }) {
       const ip = ipOf(request);
       if (typeof ip !== 'string') throw new Error('submissionLimit has no client address');
-      hmacKey ??= crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
-        'sign',
-      ]);
-      const scope = JSON.stringify([submission.surveyId, clientNetwork(ip)]);
+      const surveyId = submission.surveyId;
+      if (typeof surveyId !== 'string' || surveyId === '') throw new Error('submissionLimit has no survey id');
+      hmacKey ??= importKey(secret);
+      const scope = JSON.stringify([surveyId, clientNetwork(ip)]);
       const mac = await crypto.subtle.sign('HMAC', await hmacKey, encoder.encode(`submission-limit:${scope}`));
-      const key = Array.from(new Uint8Array(mac), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const key = bytesToHex(new Uint8Array(mac));
       if ((await store.consume({ key, max, windowSeconds, nowSeconds: Math.floor(now / 1000) })) === true)
         return { ok: true };
       return {
@@ -138,7 +141,7 @@ export function submissionLimit(options: SubmissionLimitOptions): Guard {
 // shortcut: process-local and evicts the oldest key past maxKeys, so forever limits reset; use a shared store in production.
 export function createMemorySubmissionLimitStore(
   options: MemorySubmissionLimitStoreOptions = {},
-): SubmissionLimitStore {
+): MemorySubmissionLimitStore {
   const maxKeys = options.maxKeys ?? 10_000;
   if (!Number.isSafeInteger(maxKeys) || maxKeys <= 0) {
     throw new TypeError('memory submission limit store maxKeys must be a positive integer');
@@ -166,6 +169,9 @@ export function createMemorySubmissionLimitStore(
       if (entry.count >= max) return false;
       entry.count += 1;
       return true;
+    },
+    reset() {
+      entries.clear();
     },
   };
 }
