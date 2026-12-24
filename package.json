@@ -2,7 +2,7 @@
   "name": "surveysmith",
   "version": "0.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "workspaces": [
     "packages/*",
     "examples/*"

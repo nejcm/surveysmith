@@ -381,32 +381,32 @@ test('real release commits manifests, lockfile and changelog, tags, and writes G
     );
     const internal = { '@nejcm/surveysmith-core': '^0.1.0' };
     const manifests: Record<string, Record<string, unknown>> = {
-      core: { name: '@nejcm/surveysmith-core', version: '0.1.0', license: 'MIT' },
+      core: { name: '@nejcm/surveysmith-core', version: '0.1.0', license: 'LicenseRef-MITNC-1.0' },
       dom: {
         name: '@nejcm/surveysmith-dom',
         version: '0.1.0',
-        license: 'MIT',
+        license: 'LicenseRef-MITNC-1.0',
         peerDependencies: internal,
         devDependencies: internal,
       },
       react: {
         name: '@nejcm/surveysmith-react',
         version: '0.1.0',
-        license: 'MIT',
+        license: 'LicenseRef-MITNC-1.0',
         peerDependencies: internal,
         devDependencies: internal,
       },
       server: {
         name: '@nejcm/surveysmith-server',
         version: '0.1.0',
-        license: 'MIT',
+        license: 'LicenseRef-MITNC-1.0',
         peerDependencies: internal,
         devDependencies: internal,
       },
       cli: {
         name: '@nejcm/surveysmith-cli',
         version: '0.1.0',
-        license: 'MIT',
+        license: 'LicenseRef-MITNC-1.0',
         dependencies: internal,
       },
     };

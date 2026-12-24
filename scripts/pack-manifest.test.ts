@@ -56,7 +56,10 @@ test('pack policy catches workspace protocol, exact peer pins, wrong fields and 
   ).toBe(true);
 
   expect(validatePackageManifest('core', { ...core, license: 'Apache-2.0', types: './dist/index.js' })).toEqual(
-    expect.arrayContaining(['core: license must be MIT', 'core: top-level types must be ./dist/index.d.ts']),
+    expect.arrayContaining([
+      'core: license must be LicenseRef-MITNC-1.0',
+      'core: top-level types must be ./dist/index.d.ts',
+    ]),
   );
 
   expect(

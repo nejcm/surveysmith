@@ -97,7 +97,7 @@ For larger surveys, [write YAML](docs/authoring.md), run `surveysmith validate s
 - [Styling](site/styling.md) — default and Aurora themes, customizing with CSS variables, writing your own theme, cascade layers and stable selectors
 - [Custom types](site/custom.md) — `defineQuestionType` and renderers
 - [Specification](docs/spec.md) — conditions, prefill, validation and CSV
-- [Agent index](llms.txt) · [MIT license](LICENSE)
+- [Agent index](llms.txt) · [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
 
 ## Styling and browsers
 

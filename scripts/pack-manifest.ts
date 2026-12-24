@@ -154,7 +154,7 @@ export function validatePackageManifest(
   } else if (options.version !== undefined && manifest.version !== options.version) {
     violations.push(`${prefix} version ${manifest.version} is not lockstep ${options.version}`);
   }
-  if (manifest.license !== 'MIT') violations.push(`${prefix} license must be MIT`);
+  if (manifest.license !== 'LicenseRef-MITNC-1.0') violations.push(`${prefix} license must be LicenseRef-MITNC-1.0`);
   if (manifest.type !== 'module') violations.push(`${prefix} type must be module`);
   if (!sameValue(manifest.files, ['dist', 'LICENSE'])) violations.push(`${prefix} files must be ["dist", "LICENSE"]`);
   if (manifest.types !== './dist/index.d.ts') violations.push(`${prefix} top-level types must be ./dist/index.d.ts`);
