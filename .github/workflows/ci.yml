@@ -31,7 +31,8 @@ jobs:
           bun-version-file: package.json
       - id: select
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+          # An empty base selects every job. publish.yml releases on a green main run, so a docs push must not skip e2e after a red one.
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: bun scripts/ci-changes.ts "$BASE" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   check:
