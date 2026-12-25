@@ -12,6 +12,7 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
@@ -29,6 +30,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       # ci runs can finish out of order, so an older one must not overwrite newer docs.
       - id: head
+        shell: bash
         run: |
           main="$(git ls-remote origin refs/heads/main | cut -f1)"
           if [ "$main" = "$(git rev-parse HEAD)" ]; then

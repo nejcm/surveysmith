@@ -9,7 +9,7 @@ Releases are cut from `main` by `.github/workflows/publish.yml` after the `ci` w
 3. `bun run release` finds the last reachable stable `vX.Y.Z` tag with `git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*'` (which must match the lockstep manifest version) and reads non-merge commits in `tag..HEAD` touching `packages/` or `schema/`. Commits outside those paths, including docs and example-only commits, never cut a release.
 4. The script chooses the next version, updates the five publishable `package.json` manifests and their `@nejcm/surveysmith-core` ranges, runs `bun install --lockfile-only`, checks that the `bun.lock` diff contains only the expected version and range lines, cuts `CHANGELOG.md`, formats it with `oxfmt`, makes the `chore(release): v<version>` commit and creates the annotated tag `v<version>`.
 5. The `version` job verifies the release commit with a frozen install, `release:check`, `format:check`, `pack:check` and `pack:smoke`, and hands the commit to the `push` job as a git bundle.
-6. The `push` job checks that the bundle is one release commit on the tested commit and touches only the changelog, lockfile and package manifests, then pushes it and the tag together with `git push --atomic`. That push starts `ci` on the release commit; the `publish` run that follows it does nothing.
+6. The `push` job checks that the bundle is one release commit on the tested commit and changes only the changelog and version numbers in the lockfile and package manifests, then pushes it and the tag together with `git push --atomic`. That push starts `ci` on the release commit; the `publish` run that follows it does nothing.
 7. The `build` job checks out the tag, builds and packs the packages. It has no publishing rights.
 8. The `publish` job publishes the tarballs for `core`, `dom`, `react`, `server` and `cli` in that order with npm trusted publishing (OIDC, no `NPM_TOKEN`), skipping any package version already on npm. It then creates a GitHub release from the matching `CHANGELOG.md` section, skipping creation if the release already exists.
 
@@ -17,7 +17,7 @@ Releases are cut from `main` by `.github/workflows/publish.yml` after the `ci` w
 
 - The `main` ruleset requires `ci-ok` and an up-to-date branch. The release commit has no check yet when it is pushed, so deploy keys are a bypass actor. Every deploy key on the repository can bypass the rule; keep the release key the only one.
 - The `release` environment is limited to `main` and holds the write deploy key as `RELEASE_DEPLOY_KEY`. To rotate it, generate a new key pair, add the public half as a write deploy key, replace the secret and delete the old key.
-- The `npm` environment is limited to `main`. Set `npm` as the environment name in each package's trusted publisher, so a `publish.yml` edited on another branch cannot publish.
+- The `npm` environment is limited to `main`. Each package's trusted publisher should name it, so a `publish.yml` edited on another branch cannot publish. npm cannot edit a connection, only delete and recreate it: do that just before a release, allow `npm publish` (new connections allow only `npm stage publish` by default), and publish within 2 days or the connection expires. If publishing fails, fix the connection and re-run the failed `publish` job.
 - A `v*` tag ruleset blocks moving or deleting release tags.
 
 ## Commit to version rules
