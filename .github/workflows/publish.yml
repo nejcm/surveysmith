@@ -27,19 +27,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      actions: read
+      contents: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      created: ${{ steps.tag.outputs.created }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - name: Guard superseded and release commits
         id: preflight
         env:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_AS: ${{ github.event_name == 'workflow_dispatch' && inputs['release-as'] || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             main_sha="$(git rev-parse origin/main)"
@@ -56,6 +61,14 @@ jobs:
                 exit 0
                 ;;
             esac
+          elif [ -n "$RELEASE_AS" ] || [ -z "$(git tag --points-at HEAD --list 'v[0-9]*.[0-9]*.[0-9]*')" ]; then
+            # A manual release ships only what ci passed; a tagged HEAD is a publish retry.
+            conclusion="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+              --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion // ""')"
+            if [ "$conclusion" != "success" ]; then
+              echo "::error::ci has not passed on $GITHUB_SHA (conclusion: ${conclusion:-none})"
+              exit 1
+            fi
           fi
           echo "run=true" >> "$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -107,20 +120,63 @@ jobs:
           bun run format:check
           bun run pack:check
           bun run pack:smoke
-      - name: Push release commit and tag
+      - name: Bundle release commit
         if: steps.tag.outputs.created == 'true'
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: git push --atomic origin HEAD:main "refs/tags/$TAG"
+        run: git bundle create "$RUNNER_TEMP/release.bundle" HEAD^..HEAD
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.tag.outputs.created == 'true'
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}/release.bundle
+          if-no-files-found: error
+          retention-days: 7
 
-  publish:
+  # A separate job so the deploy key, which bypasses the main ruleset, never shares a runner with dependency code.
+  push:
     needs: version
-    if: needs.version.outputs.tag != ''
+    if: needs.version.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: ${{ runner.temp }}
+      - name: Push release commit and tag
+        env:
+          BASE: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          git fetch "$RUNNER_TEMP/release.bundle" HEAD
+          sha="$(git rev-parse FETCH_HEAD)"
+          # The bundle comes from a job that ran dependency code, so accept only a release commit on the tested one.
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-list --parents -n 1 "$sha")" = "$sha $BASE"
+          test "$(git log -1 --format=%s "$sha")" = "chore(release): $TAG"
+          files="$(git diff --no-renames --name-only "$BASE" "$sha")"
+          if grep -vxE 'CHANGELOG\.md|bun\.lock|packages/(core|dom|react|server|cli)/package\.json' <<< "$files"; then
+            echo "::error::the release commit touches the files above"
+            exit 1
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "$TAG" -m "$TAG" "$sha"
+          git push --atomic origin "$sha:refs/heads/main" "refs/tags/$TAG"
+
+  build:
+    needs: [version, push]
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.tag != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
-      id-token: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,15 +191,52 @@ jobs:
           node-version: '24'
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run build
-      - name: Publish packages
+      - name: Pack packages
         run: |
+          mkdir "$RUNNER_TEMP/tarballs"
           for pkg in core dom react server cli; do
-            version="$(node -p "require('./packages/$pkg/package.json').version")"
+            npm pack --pack-destination "$RUNNER_TEMP/tarballs" "./packages/$pkg"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [version, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Node 24 bundles npm >= 11.5.1 for trusted publishing without a global npm install.
+          node-version: '24'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+      - name: Publish packages
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          for pkg in core dom react server cli; do
             spec="@nejcm/surveysmith-$pkg@$version"
             if [ "$(npm view "$spec" version 2>/dev/null || true)" = "$version" ]; then
               echo "$spec already published"
             else
-              (cd "packages/$pkg" && npm publish --provenance --access public)
+              npm publish "$RUNNER_TEMP/tarballs/nejcm-surveysmith-$pkg-$version.tgz" --provenance --access public
             fi
           done
       - name: Publish GitHub release
