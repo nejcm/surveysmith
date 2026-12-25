@@ -76,6 +76,14 @@ describe('ci-changes CLI', () => {
     expect(runCli([])).toContain('browsers=["chromium","webkit"]\n');
   });
 
+  test('lists every shard up to the total', () => {
+    const output = runCli([]);
+    const total = Number(/^shard_total=(\d+)$/m.exec(output)?.[1]);
+    const shards = JSON.parse(/^shards=(.*)$/m.exec(output)?.[1] ?? '[]') as number[];
+    expect(total).toBeGreaterThan(0);
+    expect(shards).toEqual(Array.from({ length: total }, (_, index) => index + 1));
+  });
+
   test('prints the locked Playwright version', async () => {
     const lock = await Bun.file(join(import.meta.dir, '..', 'bun.lock')).text();
     expect(runCli([])).toContain(`playwright=${playwrightFromLock(lock)}\n`);

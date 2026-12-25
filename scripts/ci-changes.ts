@@ -2,6 +2,9 @@ export type CiSelection = { e2e: boolean; example: boolean };
 
 export const ciBrowsers = ['chromium', 'webkit'] as const;
 
+// Per browser. Two browsers of 8 plus check and e2e-example stay under GitHub Free's 20 concurrent jobs.
+const shardTotal = 8;
+
 const runEverything: CiSelection = { e2e: true, example: true };
 
 const neverE2e = [
@@ -65,5 +68,7 @@ if (import.meta.main) {
   console.log(`e2e=${selection.e2e}`);
   console.log(`example=${selection.example}`);
   console.log(`browsers=${JSON.stringify(ciBrowsers)}`);
+  console.log(`shards=${JSON.stringify(Array.from({ length: shardTotal }, (_, index) => index + 1))}`);
+  console.log(`shard_total=${shardTotal}`);
   console.log(`playwright=${playwrightFromLock(await Bun.file(new URL('../bun.lock', import.meta.url)).text())}`);
 }
