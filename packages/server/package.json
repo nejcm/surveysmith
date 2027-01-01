@@ -2,6 +2,17 @@
   "name": "@nejcm/surveysmith-server",
   "version": "0.2.0",
   "description": "Fetch-standard server submit handler for surveysmith surveys.",
+  "keywords": [
+    "cloudflare-workers",
+    "fetch",
+    "forms",
+    "rate-limit",
+    "survey",
+    "surveys",
+    "turnstile",
+    "typescript",
+    "validation"
+  ],
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {
     "url": "https://github.com/nejcm/surveysmith/issues"

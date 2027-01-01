@@ -58,6 +58,7 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
   expect(readFileSync(join(root, 'logo.png'))).toEqual(readFileSync('assets/surveysmith.png'));
   const pages = new Map<string, Set<string>>();
   const links = new Set<string>();
+  const descriptions = new Set<string>();
   const base = 'https://nejcm.github.io/surveysmith/';
   for (const file of [...new Bun.Glob('*.html').scanSync(root)].toSorted()) {
     const ids = new Set<string>();
@@ -67,9 +68,26 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
       ids.add(id!);
     }
     pages.set(file, ids);
+    const canonical = file === 'index.html' ? base : base + file;
     expect(html, file).toContain('<link rel="icon" href="logo.png">');
+    expect(html, file).toContain(`<link rel="canonical" href="${canonical}">`);
+    expect(html, file).toContain(`<meta property="og:url" content="${canonical}">`);
+    expect(html, file).toContain('<meta property="og:image" content="https://nejcm.github.io/surveysmith/logo.png">');
+    expect(html, file).toContain('<meta name="twitter:card" content="summary">');
+    expect(html, file).not.toContain('href="index.html"');
+    const descMatch = html.match(/<meta name="description" content="([^"]+)">/);
+    expect(descMatch?.[1], file + ' description').toBeTruthy();
+    descriptions.add(descMatch![1]!);
     for (const [, href] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) links.add(new URL(href!, base + file).href);
   }
+  expect(descriptions.size).toBe(pages.size);
+  const sitemap = readFileSync(join(root, 'sitemap.xml'), 'utf8');
+  for (const file of pages.keys()) {
+    const loc = file === 'index.html' ? base : base + file;
+    expect(sitemap, file).toContain(`<loc>${loc}</loc>`);
+  }
+  const robots = readFileSync(join(root, 'robots.txt'), 'utf8');
+  expect(robots).toContain(`Sitemap: ${base}sitemap.xml`);
   for (const [, href] of readFileSync(join(root, 'llms.txt'), 'utf8').matchAll(/\]\(([^)]+)\)/g))
     links.add(new URL(href!, base).href);
   const sources = [...new Bun.Glob('*.md').scanSync('site')].toSorted();
@@ -85,7 +103,7 @@ test('Pages artifact preserves the schema and resolves relative links and fragme
     const url = new URL(link);
     if (url.origin !== new URL(base).origin) continue;
     expect(link.startsWith(base), link).toBe(true);
-    const file = url.pathname.slice('/surveysmith/'.length);
+    const file = url.pathname.slice('/surveysmith/'.length) || 'index.html';
     expect(await Bun.file(join(root, file)).exists(), link).toBe(true);
     if (url.hash) expect(pages.get(file)?.has(decodeURIComponent(url.hash.slice(1))), link).toBe(true);
   }

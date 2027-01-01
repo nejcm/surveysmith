@@ -9,8 +9,8 @@ Recipe and route map. Links are relative to the surveysmith repository; outside 
 
 ## Install
 
-- After npm publication: `npm install @nejcm/surveysmith-core @nejcm/surveysmith-dom`, or `@nejcm/surveysmith-core @nejcm/surveysmith-react react@19 react-dom@19`. Add `@nejcm/surveysmith-server` for the endpoint and `@nejcm/surveysmith-cli` as a dev dependency.
-- Until then: clone the repository, run `bun install --frozen-lockfile` and `bun run build`, and run the CLI as `bun <checkout>/packages/cli/dist/cli.js`. `bun add <checkout>/packages/dom` fails because the `@nejcm/surveysmith-core` peer resolves from npm. See [From a checkout](../../../README.md#from-a-checkout).
+- From npm: `npm install @nejcm/surveysmith-core @nejcm/surveysmith-dom`, or `@nejcm/surveysmith-core @nejcm/surveysmith-react react@19 react-dom@19`. Add `@nejcm/surveysmith-server` for the endpoint and `@nejcm/surveysmith-cli` as a dev dependency.
+- From a repository checkout: run `bun install --frozen-lockfile` and `bun run build`, and run the CLI as `bun <checkout>/packages/cli/dist/cli.js`. See [From a checkout](../../../README.md#from-a-checkout).
 
 ## Fastest path
 

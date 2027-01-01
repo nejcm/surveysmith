@@ -21,7 +21,7 @@ test('static docs under a project path', async ({ page, request }, info) => {
   for (const file of readdirSync('build/site').filter((name) => name.endsWith('.html'))) {
     await page.goto(root + file);
     const current = page.locator('nav [aria-current]');
-    await expect(current).toHaveAttribute('href', file);
+    await expect(current).toHaveAttribute('href', file === 'index.html' ? './' : file);
     const idle = await current.evaluate((el) => getComputedStyle(el).backgroundColor);
     await current.hover();
     await expect(current).toHaveCSS('background-color', idle);

@@ -2,6 +2,17 @@
   "name": "@nejcm/surveysmith-core",
   "version": "0.2.0",
   "description": "Accessible, schema-validated survey state machine.",
+  "keywords": [
+    "forms",
+    "headless",
+    "json-schema",
+    "questionnaire",
+    "state-machine",
+    "survey",
+    "surveys",
+    "typescript",
+    "yaml"
+  ],
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {
     "url": "https://github.com/nejcm/surveysmith/issues"
