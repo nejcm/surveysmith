@@ -2,6 +2,17 @@
   "name": "@nejcm/surveysmith-dom",
   "version": "0.2.0",
   "description": "DOM adapter for surveysmith surveys.",
+  "keywords": [
+    "accessibility",
+    "dom",
+    "forms",
+    "json-schema",
+    "survey",
+    "surveys",
+    "typescript",
+    "wcag",
+    "yaml"
+  ],
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {
     "url": "https://github.com/nejcm/surveysmith/issues"

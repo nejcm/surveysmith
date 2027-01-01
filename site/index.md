@@ -1,6 +1,6 @@
 # surveysmith
 
-Write one definition for your form and your server, by hand or with a coding agent. Choose a DOM or React view, then send validated answers to your own storage.
+Write one definition for your form and your server, by hand or with a coding agent. Modular by design, you can render it with the DOM adapter in plain JavaScript (no framework needed), use the React 19 package for easier integration in React apps, or build your own UI on the headless core. Then send validated answers to your own storage.
 
 [Build your first survey](quick-start.md) or [explore the 15 question types](config.md#question-types).
 

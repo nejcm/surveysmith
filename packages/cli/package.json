@@ -2,6 +2,17 @@
   "name": "@nejcm/surveysmith-cli",
   "version": "0.2.0",
   "description": "CLI for validating, linting, exporting and prompting surveysmith surveys.",
+  "keywords": [
+    "ai-agents",
+    "cli",
+    "csv",
+    "json-schema",
+    "survey",
+    "surveys",
+    "typescript",
+    "validation",
+    "yaml"
+  ],
   "homepage": "https://nejcm.github.io/surveysmith/",
   "bugs": {
     "url": "https://github.com/nejcm/surveysmith/issues"

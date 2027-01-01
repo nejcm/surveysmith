@@ -1,6 +1,6 @@
 # Quick start
 
-Use a browser bundler with JSON and CSS imports. In a checkout, run `bun install --frozen-lockfile` and `bun run site`, then serve `build/site/` on localhost. For a separate project after npm publication, install `@nejcm/surveysmith-core` and `@nejcm/surveysmith-dom` together, or follow the [React setup](react.md).
+Use a browser bundler with JSON and CSS imports. Install `@nejcm/surveysmith-core` and `@nejcm/surveysmith-dom` together (`npm install @nejcm/surveysmith-core @nejcm/surveysmith-dom`), or follow the [React setup](react.md). In a repository checkout, run `bun install --frozen-lockfile` and `bun run site`, then serve `build/site/` on localhost.
 
 In the checkout, put scratch files in `site/` so Bun and TypeScript resolve package imports through `site/tsconfig.json`. A file at the repository root can instead import `./packages/dom/dist/index.js` and `./packages/dom/dist/styles.css` directly.
 
@@ -21,7 +21,7 @@ Pass `draft: () => sessionStorage` to `mount` to restore answers and the current
 
 ## Start from YAML
 
-In the checkout, invoke the CLI from the root as `bun packages/cli/dist/cli.js`. After publication, install `@nejcm/surveysmith-cli` as a dev dependency. Save this as `survey.yaml` and run `surveysmith validate survey.yaml --out survey.json`. The CLI checks the schema and branching rules. The TypeScript assertion above assumes validated input.
+Install `@nejcm/surveysmith-cli` as a dev dependency (`npm install -D @nejcm/surveysmith-cli`), or in a checkout invoke it from the root as `bun packages/cli/dist/cli.js`. Save this as `survey.yaml` and run `surveysmith validate survey.yaml --out survey.json`. The CLI checks the schema and branching rules. The TypeScript assertion above assumes validated input.
 
 ```yaml
 schemaVersion: 1
